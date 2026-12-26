@@ -12,10 +12,16 @@
 // is ordinary search: no name, no count, and nothing is drawn when it has
 // nothing. "Describe search", the counted one, is on iPhone only.
 //
+// When the matches go first they are the answer: the chips count (and
+// filter) them, and the results by name, which only share a word with what
+// was typed, wait behind a quiet "Titles named …" link
+// (searchMatchesView in @plot/core/searchMatches.js).
+//
 // Mobile: apps/mobile/app/(app)/search.tsx (same rules from @plot/core/searchStageB.js).
 import { useState } from 'react';
 import { SEARCH_STAGE_B } from '@plot/core/copy/searchStageB.js';
 import { SEARCH_MEDIA_KINDS, searchKindHasTrending } from '@plot/core/searchStageB.js';
+import { searchMatchesView } from '@plot/core/searchMatches.js';
 import StateStageB from './StateStageB.jsx';
 import { titleForView } from '@plot/core/navigation.js';
 import Icon from '../Icon.jsx';
@@ -222,12 +228,20 @@ export default function SearchStageBView({ query, recent, onQuery, kind, onKind,
   const lead = !!block && matches.lead;
   // Shown, or on its way and going first: the "No matches" page stays out of it.
   const answered = !!matches && (matches.loading ? matches.lead : matches.items.length > 0);
+  // "Titles named …" opened, for this text only: new words close it again.
+  const typed = query.trim();
+  const [byNameFor, setByNameFor] = useState(/** @type {string|null} */ (null));
+  const view = searchMatchesView(
+    matches && { placement: matches.lead ? 'lead' : 'below', loading: matches.loading, items: matches.items },
+    { byName: results?.counts, byNameOpen: byNameFor === typed, kindOf: cards.kindOf },
+  );
+  const byNameLink = view.matchesFirst && !!results && results.counts.all > 0;
   return (
     <div className={`sb-page${results ? ' sb-page--results' : ''}`}>
       <h1 className="sb-heading">{titleForView('search')}</h1>
       <SearchField value={query} onChange={onQuery} placeholder={S.placeholder} className="sb-field" autoFocus={autoFocus} />
       {readOnlyNote && <ReadOnlyLine className="read-only-line" text={readOnlyNote} />}
-      <KindChips kind={kind} counts={results && results.searched ? results.counts : null} settled={!!results && results.searched && !results.loading} onKind={onKind} />
+      <KindChips kind={kind} counts={results && results.searched ? view.counts : null} settled={!!results && results.searched && !results.loading && !matches?.loading} onKind={onKind} />
 
       {!results && recent?.items.length > 0 && (
         <section>
@@ -247,7 +261,13 @@ export default function SearchStageBView({ query, recent, onQuery, kind, onKind,
       ) : (
         <>
           {lead && block}
-          {answered && results.rows.length === 0 && !results.saveFailed ? null : (
+          {byNameLink && (
+            <button type="button" className="sb-see-all" onClick={() => setByNameFor(view.byNameHidden ? typed : null)} aria-expanded={!view.byNameHidden}>
+              <span>{S.titlesNamed(typed)}</span>
+              <Icon name="chevronRight" size={16} />
+            </button>
+          )}
+          {view.byNameHidden ? (results.saveFailed ? <p className="sb-note" role="alert">{S.saveError}</p> : null) : answered && results.rows.length === 0 && !results.saveFailed ? null : (
             <section className="sb-results" aria-label={S.results} aria-busy={results.loading}>
               {results.saveFailed && <p className="sb-note" role="alert">{S.saveError}</p>}
               {lead && results.rows.length > 0 && <h2 className="sb-section-title">{S.byName}</h2>}

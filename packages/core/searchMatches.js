@@ -94,6 +94,45 @@ export function searchMatchesPlacement(text, titles = []) {
   return held ? 'below' : 'lead';
 }
 
+/** The chip kinds (searchStageB.js SEARCH_MEDIA_KINDS), each at 0. */
+const noCounts = () => ({ all: 0, movie: 0, tv: 0, anime: 0, book: 0, game: 0 });
+
+/**
+ * What the Search page shows once the matches are in, so the chips and the
+ * results by name agree with what the person is looking at.
+ *
+ * When the matches go first (`lead`: no title found by name holds the words
+ * typed), the text was a description and the matches are the answer. The
+ * results by name are then titles that only share a word ("80s horror on
+ * Netflix" finds sitcoms with "80s" in the name), so they wait behind a link
+ * (`byNameHidden`), and the chips count the matches, which is what they
+ * filter. Opened, the results by name are counted too.
+ *
+ * Under a title search (`below`) or with no matches (`none`), nothing changes:
+ * the chips count the results by name and they are shown.
+ *
+ * While matches that go first are still loading, `counts` is null: the chips
+ * show no numbers rather than a 0 that is about to change.
+ *
+ * @param {{ placement: 'none'|'below'|'lead', loading: boolean, items: any[] } | null} matches
+ * @param {{ byName: Record<string, number>, byNameOpen?: boolean, kindOf: (item: any) => string }} opts
+ *   `byName`: countSearchKinds of the results by name. `kindOf`: a match's chip (onboardingPick5.js pickKind).
+ * @returns {{ matchesFirst: boolean, byNameHidden: boolean, counts: Record<string, number> | null }}
+ */
+export function searchMatchesView(matches, { byName, byNameOpen = false, kindOf }) {
+  const matchesFirst = !!matches && matches.placement === 'lead' && (matches.loading || matches.items.length > 0);
+  if (!matchesFirst) return { matchesFirst: false, byNameHidden: false, counts: byName };
+  if (matches.loading) return { matchesFirst, byNameHidden: !byNameOpen, counts: null };
+  const counts = noCounts();
+  for (const item of matches.items) {
+    counts.all += 1;
+    const kind = kindOf(item);
+    if (kind in counts) counts[kind] += 1;
+  }
+  if (byNameOpen) for (const kind of Object.keys(counts)) counts[kind] += byName?.[kind] ?? 0;
+  return { matchesFirst, byNameHidden: !byNameOpen, counts };
+}
+
 /**
  * The matches for what is typed in Search, as state. Waits for the search by
  * name to answer (the rule needs its titles), then for the typing to stop,
