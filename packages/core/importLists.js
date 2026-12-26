@@ -26,7 +26,11 @@ export async function writeImportedList({ userId, resolved, onProgress, retry = 
     try {
       if (batch.some(row => !Number.isSafeInteger(row.tmdbId) || row.tmdbId <= 0 || !['movie','tv'].includes(row.mediaType) || !row.tmdbTitle)) throw new Error('A confirmed title is required');
       records = batch.map(row => ({ source_key: importEventIdentity(row), note: row.listNote || null, source_rating: row.rating ?? null, source_rated_at: row.ratedAt || null, source_metadata: row.sourceMetadata || null,
-        summary: { tmdb_id: row.tmdbId, media_type: row.mediaType, title: row.tmdbTitle, poster_path: row.posterPath || null } }));
+        // release_date and genre_ids ride along so a watchlist row is saved like
+        // one saved in the app (import_saved_list reads them when present).
+        summary: { tmdb_id: row.tmdbId, media_type: row.mediaType, title: row.tmdbTitle, poster_path: row.posterPath || null,
+          release_date: /^\d{4}-\d{2}-\d{2}$/.test(row.releaseDate || '') ? row.releaseDate : null,
+          genre_ids: Array.isArray(row.genreIds) ? row.genreIds.filter(id => Number.isInteger(id) && id > 0) : [] } }));
     } catch { records = null; }
     if (!records) { failed += batch.length; noteImportFailure(failures, IMPORT_NOT_SENT, batch.length); }
     else {

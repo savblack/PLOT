@@ -2822,7 +2822,16 @@ async function writeImportedList({ userId, resolved, onProgress, retry = createI
         source_rating: row.rating ?? null,
         source_rated_at: row.ratedAt || null,
         source_metadata: row.sourceMetadata || null,
-        summary: { tmdb_id: row.tmdbId, media_type: row.mediaType, title: row.tmdbTitle, poster_path: row.posterPath || null }
+        // release_date and genre_ids ride along so a watchlist row is saved like
+        // one saved in the app (import_saved_list reads them when present).
+        summary: {
+          tmdb_id: row.tmdbId,
+          media_type: row.mediaType,
+          title: row.tmdbTitle,
+          poster_path: row.posterPath || null,
+          release_date: /^\d{4}-\d{2}-\d{2}$/.test(row.releaseDate || "") ? row.releaseDate : null,
+          genre_ids: Array.isArray(row.genreIds) ? row.genreIds.filter((id) => Number.isInteger(id) && id > 0) : []
+        }
       }));
     } catch {
       records = null;
@@ -2936,6 +2945,7 @@ function chooseImportMatch(entry, candidateKey) {
     tmdbTitle: match.title || match.name,
     posterPath: match.poster_path ?? null,
     genreIds: genreIdsFromItem(match),
+    releaseDate: match.release_date || match.first_air_date || null,
     duplicateDecision: null
   };
   if (entry.episodeTitle && entry.episodeResolvedFor !== match.id) chosen.episodeNumber = void 0;
