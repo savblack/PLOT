@@ -18,7 +18,9 @@ test('premium price copy is US$3/month or US$24/year, taxes included', () => {
 test('the trial note says the charge is 7 days later', () => {
   assert.equal(PLANS_PAGE.premium.trialNote, TRIAL);
   assert.match(PLANS_PAGE.fineprint, /14 days of everything/);
-  assert.match(PLANS_PAGE.fineprint, /local currency/);
+  // Checkout is US dollars only (Adaptive Pricing is off in stripe-billing).
+  assert.match(PLANS_PAGE.fineprint, /US\$3 a month or US\$24 a year/);
+  assert.doesNotMatch(PLANS_PAGE.fineprint, /local currency/);
   for (const line of [
     '7-day free trial for new subscribers',
     'You won’t be charged until 7 days after you start',

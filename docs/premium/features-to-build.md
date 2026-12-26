@@ -64,7 +64,7 @@ Also since September: Just Decide is now called **Decide** and Free gets one pic
 
 ## 2. Price and trial
 
-**Price (decided, fixed):** US$3 monthly or US$24 yearly, taxes included. USD is primary; Stripe Adaptive Pricing shows local currency at checkout (header comment in `packages/core/copy/plansPage.js`; `docs/billing/stripe-launch.md`). Earlier A$5/A$40 and US$25/year figures are superseded. Nothing in the app fetches prices from Stripe.
+**Price (decided, fixed):** US$3 monthly or US$24 yearly, taxes included. Checkout shows and charges USD everywhere: `supabase/functions/_shared/checkout.ts` sends `adaptive_pricing: { enabled: false }` on every session (decided 26 Dec 2026), so Stripe never converts to local currency. Earlier A$5/A$40 and US$25/year figures are superseded. Nothing in the app fetches prices from Stripe.
 
 **Trial: two states.** Describe both; do not present either as the only truth.
 

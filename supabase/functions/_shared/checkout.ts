@@ -78,7 +78,9 @@ export async function subscriptionCheckout(admin: Admin, stripe: Stripe, userId:
         const sub = id ? await stripe.subscriptions.retrieve(id) : null;
         if (!sub || !['canceled', 'incomplete_expired'].includes(sub.status)) throw new CheckoutPendingError('Your previous payment is being confirmed. Please try again shortly.');
       }
-      if (session.status === 'open' && attempt.price_id === price && attempt.managed_payments && session.managed_payments?.enabled) return { url: session.url!, destination: 'checkout' as const, session };
+      // A link opened before local-currency pricing was turned off is replaced,
+      // not reused, so nobody is shown a converted price.
+      if (session.status === 'open' && attempt.price_id === price && attempt.managed_payments && session.managed_payments?.enabled && session.adaptive_pricing?.enabled !== true) return { url: session.url!, destination: 'checkout' as const, session };
       if (session.status === 'open') {
         // The signed expiry webhook must distinguish a replaced link from abandonment.
         // Persist the reason first; if that fails, leave the usable old link intact.
@@ -107,10 +109,16 @@ export async function subscriptionCheckout(admin: Admin, stripe: Stripe, userId:
     // plot_platform is analytics only. Stripe rejects a replayed idempotency key
     // whose parameters differ, so an uncertain attempt started before this field
     // existed, or from another device, is replayed with the tag it was first sent with.
-    const createSession = (tag: 'web' | 'ios' | 'android' | null) => stripe.checkout.sessions.create({
+    // The same goes for adaptive_pricing: an attempt started before it was sent
+    // is replayed without it, and the converted link it returns is refused below.
+    const createSession = (tag: 'web' | 'ios' | 'android' | null, usdOnly: boolean) => stripe.checkout.sessions.create({
       mode: 'subscription', customer,
       // Omit new parameters when recovering a pre-migration idempotency key.
       ...(attempt.managed_payments ? { managed_payments: { enabled: true }, integration_identifier: 'plot_managed_qvtnzark' } : {}),
+      // Plot charges and shows US$3 a month or US$24 a year everywhere. Stripe's
+      // Adaptive Pricing would convert that to the visitor's currency (A$4.78 in
+      // Australia, say). Turned off here so it never depends on a dashboard setting.
+      ...(usdOnly ? { adaptive_pricing: { enabled: false } } : {}),
       line_items: [{ price: attempt.price_id, quantity: 1 }],
       client_reference_id: userId, metadata: { supabase_user_id: userId, ...(tag ? { plot_platform: tag } : {}) },
       subscription_data: tag
@@ -120,19 +128,23 @@ export async function subscriptionCheckout(admin: Admin, stripe: Stripe, userId:
       allow_promotion_codes: true,
     }, { idempotencyKey: `plot-checkout-${attempt.operation_id}` });
     const tags = [platform, ...([null, 'web', 'ios', 'android'] as const).filter(tag => tag !== platform)];
+    const variants = [true, false].flatMap(usdOnly => tags.map(tag => ({ tag, usdOnly })));
     let session: Stripe.Checkout.Session | null = null;
-    for (const [index, tag] of tags.entries()) {
+    for (const [index, { tag, usdOnly }] of variants.entries()) {
       try {
-        session = await createSession(tag);
+        session = await createSession(tag, usdOnly);
         break;
       } catch (err) {
-        if (index === tags.length - 1 || (err as { type?: string } | null)?.type !== 'StripeIdempotencyError') throw err;
+        if (index === variants.length - 1 || (err as { type?: string } | null)?.type !== 'StripeIdempotencyError') throw err;
       }
     }
     if (!session) throw new Error('Checkout session was not created');
     await update({ session_id: session.id });
     if (!attempt.managed_payments) throw new CheckoutPendingError('Your checkout was updated. Please choose your plan again.');
     if (attempt.price_id !== price) throw new CheckoutPendingError('A previous plan checkout was recovered. Please choose your plan again.');
+    // A replayed pre-change attempt can come back converted. Never hand that link
+    // out: the next try expires it and opens a US-dollar one.
+    if (session.adaptive_pricing?.enabled) throw new CheckoutPendingError('Your checkout was updated. Please choose your plan again.');
     return { url: session.url!, destination: 'checkout' as const, session };
   } finally {
     // A stale worker cannot release a newer worker's lease.

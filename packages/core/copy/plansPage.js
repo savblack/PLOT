@@ -10,7 +10,8 @@
 //   upgradeSheet.trialTitle, afterTrial and the trialAfter* reasons) is drawn only for an account
 //   whose billing read says it can still have that trial. Keep it that way: do not put the 7 days
 //   in a string everyone sees.
-// Stripe Adaptive Pricing shows the price in local currency at checkout. $24/year is exactly
+// Checkout always shows and charges US dollars: stripe-billing turns Stripe Adaptive Pricing off
+// on every session (decided 26 Dec 2026), so never say checkout converts. $24/year is exactly
 // four months free against monthly. On web the Upgrade button starts Stripe checkout when
 // billing-availability says checkout is open. When it is closed, that button is a waitlist
 // mailto instead of a failed checkout; mobile's Upgrade does the same. There is no
@@ -360,10 +361,10 @@ export const PLANS_PAGE = {
     { q: 'What happens to Free?', a: FREE_ANSWER },
     { q: 'How many lists are included in Free?', a: 'Free includes up to five lists including smart lists.' },
     { q: 'Can I get a refund?', a: 'Not happy? Ask within 30 days of a payment for a full refund: email support@theplot.tv. iPhone purchases follow Apple’s refund rules. Cancel anytime and keep Premium until the end of the period you’ve paid for. Your rights under consumer law are not affected, including the Australian Consumer Law and, in the EU and UK, the right to cancel a new subscription within 14 days where it applies.' },
-    { q: 'What currency will I pay in?', a: 'Prices are in US dollars and include tax. At checkout, Stripe shows the price in your local currency, so you see the exact amount before you pay.' },
+    { q: 'What currency will I pay in?', a: 'US dollars, everywhere: US$3 a month or US$24 a year, taxes included. Checkout shows and charges that same amount. If your card is in another currency, your bank converts it and may add its own fee.' },
     { q: 'Are these alerts available now?', a: 'Live calendar subscription is available with Plot Premium. A private link keeps upcoming releases updated in your calendar app. Following actors and directors is part of Premium too: when someone you follow has a new film or series announced or out, it shows in Notifications. New episode notifications are free and arrive in the app. Streaming alerts for films on your watchlist are free and arrive in the app.' },
   ]; },
-  fineprint: 'Prices in US dollars, taxes included. Every account starts with 14 days of everything, no credit card needed. At checkout, Stripe shows the price in your local currency. Payments are processed securely by Stripe. Need a hand? support@theplot.tv',
+  fineprint: 'Prices in US dollars, taxes included. Every account starts with 14 days of everything, no credit card needed. Checkout charges US$3 a month or US$24 a year, in US dollars. Payments are processed securely by Stripe. Need a hand? support@theplot.tv',
   terms: 'Terms',
   privacy: 'Privacy',
 };

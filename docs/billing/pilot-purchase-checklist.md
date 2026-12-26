@@ -70,8 +70,8 @@ attempt is still open, so wait a minute and retry.
 
 ## 3. On the Stripe checkout page (stop here if anything is wrong)
 
-- [ ] Plan and price: US$3 per month, shown in your local currency with the conversion note
-  (Adaptive Pricing). The total shows tax included.
+- [ ] Plan and price: US$3 per month, shown and charged in US dollars in every country (Adaptive
+  Pricing is turned off per session since 26 Dec 2026). The total shows tax included.
 - [ ] The 7-day free trial is shown and **today's charge is US$0**.
 - [ ] The first charge date is 7 days from today.
 - [ ] Merchant and support details look right (Plot, `support@theplot.tv`).

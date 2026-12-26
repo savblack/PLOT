@@ -14,7 +14,7 @@ function fixture(managed = true) {
   let customerEmail: string | null = null;
   let emailUpdates = 0;
   let failEmail = false;
-  const sessions = new Map<string, { id: string; status: string; url: string; subscription?: string; managed_payments?: { enabled: boolean }; trial_period_days?: number; metadata?: Record<string, string>; subscription_metadata?: Record<string, string> }>();
+  const sessions = new Map<string, { id: string; status: string; url: string; subscription?: string; managed_payments?: { enabled: boolean }; adaptive_pricing?: { enabled: boolean }; sent_adaptive_pricing?: { enabled: boolean }; trial_period_days?: number; metadata?: Record<string, string>; subscription_metadata?: Record<string, string> }>();
   const subs: { status: string }[] = [];
   const admin = {
     rpc: () => {
@@ -52,11 +52,12 @@ function fixture(managed = true) {
     },
     subscriptions: { list: async function* () { yield* subs; }, retrieve: async () => ({ status: 'canceled' }) },
     checkout: { sessions: {
-      create: async (params: { managed_payments?: { enabled: boolean }; metadata?: Record<string, string>; subscription_data?: { trial_period_days?: number; metadata?: Record<string, string> } }, options: { idempotencyKey: string }) => {
-        if (!sessions.has(options.idempotencyKey)) { creates++; sessions.set(options.idempotencyKey, { managed_payments: params.managed_payments, trial_period_days: params.subscription_data?.trial_period_days, metadata: params.metadata, subscription_metadata: params.subscription_data?.metadata, id: `cs_${creates}`, status: 'open', url: `https://checkout.example.invalid/${creates}` }); }
+      create: async (params: { managed_payments?: { enabled: boolean }; adaptive_pricing?: { enabled: boolean }; metadata?: Record<string, string>; subscription_data?: { trial_period_days?: number; metadata?: Record<string, string> } }, options: { idempotencyKey: string }) => {
+        // Omitting adaptive_pricing falls back to the dashboard setting, which converts.
+        if (!sessions.has(options.idempotencyKey)) { creates++; sessions.set(options.idempotencyKey, { managed_payments: params.managed_payments, adaptive_pricing: params.adaptive_pricing ?? { enabled: true }, sent_adaptive_pricing: params.adaptive_pricing, trial_period_days: params.subscription_data?.trial_period_days, metadata: params.metadata, subscription_metadata: params.subscription_data?.metadata, id: `cs_${creates}`, status: 'open', url: `https://checkout.example.invalid/${creates}` }); }
         const existing = sessions.get(options.idempotencyKey)!;
         // Stripe rejects a replayed idempotency key whose parameters differ.
-        if (existing.metadata?.plot_platform !== params.metadata?.plot_platform) throw Object.assign(new Error('idempotency mismatch'), { type: 'StripeIdempotencyError' });
+        if (existing.metadata?.plot_platform !== params.metadata?.plot_platform || JSON.stringify(existing.sent_adaptive_pricing) !== JSON.stringify(params.adaptive_pricing)) throw Object.assign(new Error('idempotency mismatch'), { type: 'StripeIdempotencyError' });
         return existing;
       },
       retrieve: async (id: string) => [...sessions.values()].find(s => s.id === id)!,
@@ -72,7 +73,9 @@ function fixture(managed = true) {
     } },
   };
   const call = (price = 'monthly', expectTrial = false, platform: 'web' | 'ios' | 'android' | null = null, email: string | null = null) => subscriptionCheckout(admin as unknown as Parameters<typeof subscriptionCheckout>[0], stripe as unknown as Parameters<typeof subscriptionCheckout>[1], 'qa', price, 'https://example.invalid/settings', async () => 'portal', expectTrial, platform, email);
-  return { call, customerEmail: () => customerEmail, emailUpdates: () => emailUpdates, setCustomerEmail: (value: string | null) => { customerEmail = value; }, loseEmail: () => { failEmail = true; }, startRule: () => { ruleOn = true; }, loseRule: () => { failRule = true; }, subs, sessions, creates: () => creates, loseResponse: () => { failPersist = true; }, loseMetadata: () => { failMetadata = true; }, loseExpiry: () => { failExpire = true; }, age: () => { attempt!.started_at = new Date(Date.now() - 25 * 3600000).toISOString(); } };
+  return { call, customerEmail: () => customerEmail, emailUpdates: () => emailUpdates, setCustomerEmail: (value: string | null) => { customerEmail = value; }, loseEmail: () => { failEmail = true; }, startRule: () => { ruleOn = true; }, loseRule: () => { failRule = true; }, subs, sessions, creates: () => creates, loseResponse: () => { failPersist = true; },
+    // An uncertain creation sent before adaptive_pricing was: Stripe holds a converted session under the key.
+    seedPreChangeAttempt: () => { creates++; sessions.set('plot-checkout-operation', { managed_payments: { enabled: true }, adaptive_pricing: { enabled: true }, id: `cs_${creates}`, status: 'open', url: `https://checkout.example.invalid/${creates}`, metadata: { supabase_user_id: 'qa' } }); }, loseMetadata: () => { failMetadata = true; }, loseExpiry: () => { failExpire = true; }, age: () => { attempt!.started_at = new Date(Date.now() - 25 * 3600000).toISOString(); } };
 }
 function assert(value: unknown, message: string) { if (!value) throw Error(message); }
 Deno.test('simultaneous first checkouts cannot create two sessions', async () => {
@@ -124,6 +127,27 @@ Deno.test('legacy uncertain attempts recover without returning an unmanaged paym
 Deno.test('new sessions use Managed Payments', async () => {
   const f = fixture(); await f.call();
   assert([...f.sessions.values()][0].managed_payments?.enabled, 'managed checkout required');
+});
+Deno.test('new sessions turn off local-currency pricing so checkout shows US dollars', async () => {
+  const f = fixture(); await f.call();
+  const session = [...f.sessions.values()][0];
+  assert(session.sent_adaptive_pricing?.enabled === false && session.adaptive_pricing?.enabled === false, 'adaptive_pricing.enabled false must be sent');
+});
+Deno.test('an open link created with local-currency pricing is replaced, not reused', async () => {
+  const f = fixture(); await f.call();
+  const first = [...f.sessions.values()][0]; first.adaptive_pricing = { enabled: true };
+  const retried = await f.call();
+  assert(first.status === 'expired' && first.metadata?.plot_expiry_reason === 'superseded', 'converted link is expired as replaced');
+  assert(retried.destination === 'checkout' && retried.session.id === 'cs_2' && f.creates() === 2, 'a new US-dollar link is returned');
+  assert([...f.sessions.values()][1].adaptive_pricing?.enabled === false, 'replacement is US dollars only');
+});
+Deno.test('an uncertain attempt sent before the change recovers without handing out a converted link', async () => {
+  const f = fixture(); f.seedPreChangeAttempt();
+  const recovered = await Promise.allSettled([f.call()]);
+  assert(recovered[0].status === 'rejected' && recovered[0].reason instanceof CheckoutPendingError && f.creates() === 1, 'replayed under the old parameters, no duplicate, no URL');
+  const next = await f.call();
+  const sessions = [...f.sessions.values()];
+  assert(sessions[0].status === 'expired' && next.destination === 'checkout' && sessions[1].adaptive_pricing?.enabled === false, 'converted link expired before a US-dollar replacement');
 });
 Deno.test('new sessions stamp platform on the session and subscription only when supplied', async () => {
   const withPlatform = fixture(); await withPlatform.call('monthly', false, 'ios');

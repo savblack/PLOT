@@ -112,7 +112,7 @@ export const PLANS_PAGE = {
           { q: 'Can I switch between monthly and annual?', a: 'Yes, any time, from Manage subscription in Settings.' },
           { q: 'Can I cancel anytime?', a: 'Yes. Cancel from Manage subscription in Settings and keep Premium until the end of the period you’ve paid for.' },
           { q: 'Can I get a refund?', a: 'Not happy? Ask within 30 days of a payment for a full refund: email support@theplot.tv. iPhone purchases follow Apple’s refund rules. Cancel anytime and keep Premium until the end of the period you’ve paid for. Your rights under consumer law are not affected, including the Australian Consumer Law and, in the EU and UK, the right to cancel a new subscription within 14 days where it applies.' },
-          { q: 'What currency am I charged in?', a: 'Prices are in US dollars and include tax. Checkout runs through Stripe, which shows your total in your local currency where it’s supported, so you see exactly what you’ll pay before you confirm.' },
+          { q: 'What currency am I charged in?', a: 'US dollars, everywhere: US$3 a month or US$24 a year, taxes included. Checkout runs through Stripe and shows and charges that same amount. If your card is in another currency, your bank converts it and may add its own fee.' },
           { q: 'How do you take payment?', a: 'Securely, through Stripe. Plot never sees or stores your card details.' },
           { q: 'Something else?', a: 'Email support@theplot.tv and a person will get back to you.' },
         ],
