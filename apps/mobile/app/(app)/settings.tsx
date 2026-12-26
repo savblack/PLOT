@@ -13,8 +13,9 @@ import { THEME_FAMILIES, THEME_MODES, isPremiumFamily, type ThemeFamily } from '
 import { useState, useEffect, useMemo, useCallback } from 'react';
 import {
   View, Text, ScrollView, TouchableOpacity, Image,
-  Modal, StyleSheet, Platform, Linking,
+  Modal, StyleSheet, Platform, Linking, Alert,
 } from 'react-native';
+import { AUTH_PAGE } from '@plot/core/copy/authPage.js';
 import { TextInput } from '../../components/TextInput';
 import GlassHeader, { useGlassOnScroll } from '../../components/GlassHeader';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -1178,6 +1179,8 @@ function LiveSettingsScreen() {
       onDeleted: async () => {
         track(EVENTS.ACCOUNT_DELETED, {});
         router.replace('/');
+        // The system alert survives the route change to the sign-in screen.
+        Alert.alert(AUTH_PAGE.accountDeleted);
       },
     });
     if (result.ok) setShowDeleteAccount(false);

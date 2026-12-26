@@ -23,7 +23,7 @@ import { useHistory } from '../hooks/useHistory.js';
 import { usePremium } from '../hooks/usePremium.js';
 import { takePremiumCheckoutIntent } from '../utils/premiumCheckoutIntent.js';
 import { SHOW_PRICING_PAGE } from '../launchFeatures.js';
-import { writeOnboardingStash, takeOnboardingStash } from '../utils/onboardingStash.js';
+import { writeOnboardingStash, takeOnboardingStash, clearOnboardingStash } from '../utils/onboardingStash.js';
 import { notifyOnboardingCompleted } from '@plot/core/brevoLifecycleClient.js';
 import { readStorage, writeStorage } from '../utils/storage.js';
 import { clearPremiumTrialPrompt, requestPremiumTrialPrompt } from '@plot/core/premiumTrialPrompt.js';
@@ -61,11 +61,16 @@ export default function OnboardingFlow() {
 
   const [region, setRegion] = useState(guessRegionFromTimezone);
 
-  // The same-tab Trakt fallback parks the picks in sessionStorage on the way
-  // out (utils/onboardingStash.js); ?import=trakt is the way back in.
-  const [stash] = useState(() => (searchParams.get('import') ? takeOnboardingStash() : null));
+  // The picks live in sessionStorage as well as here (utils/onboardingStash.js),
+  // so a reload, or the same-tab Trakt fallback coming back as ?import=trakt,
+  // starts with them. Continue and Skip clear them.
+  const [stash] = useState(() => takeOnboardingStash());
   // Each pick is a title and an answer, want or seen (@plot/core/onboardingPick5.js).
   const [picks, setPicks] = useState(() => stash?.picks ?? []);
+  useEffect(() => {
+    if (picks.length) writeOnboardingStash({ picks });
+    else clearOnboardingStash();
+  }, [picks]);
   const pickTitles = useOnboardingPickTitles(tmdb, { active: true });
 
   // Switching apps. The import itself starts here: a file is uploaded and
@@ -260,7 +265,7 @@ export default function OnboardingFlow() {
   const skipToHome = () => {
     runGuardedExit({
       guard: committedRef,
-      onStart: () => completeStep(step, { skipped: true }),
+      onStart: () => { clearOnboardingStash(); completeStep(step, { skipped: true }); },
       persist: () => save({ seeds: [], providers: [] }),
       resolvePath: exitPath,
       navigate: (path) => navigate(path, { replace: true }),
@@ -277,6 +282,7 @@ export default function OnboardingFlow() {
     const { want, seen } = splitPicks(picks);
     const ok = await save({ seeds: want, seen, providers: [] });
     if (!ok) { committedRef.current = false; return; }
+    clearOnboardingStash();
     const path = await exitPath();
     if (path) navigate(path, { replace: true });
   };

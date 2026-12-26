@@ -1,5 +1,8 @@
 /**
- * Onboarding's in-memory picks, parked for a same-tab round trip. The Trakt
+ * Onboarding's picks, parked in this tab. OnboardingFlow keeps the stash in
+ * step with every pick, so a reload of the page keeps them, and clears it on
+ * Continue or Skip (found in the 26 Dec 2026 launch rehearsal: a reload lost
+ * every pick). It started as the parking spot for a same-tab round trip. The Trakt
  * sign-in opens in a popup so the page stays alive; when a browser blocks the
  * popup the whole tab goes to Trakt instead, and the titles picked on step one
  * would be lost. They are stashed here before leaving and taken back when
@@ -17,6 +20,12 @@ export function writeOnboardingStash(picks) {
   const store = storage();
   if (!store) return false;
   try { store.setItem(KEY, JSON.stringify({ ...picks, at: Date.now() })); return true; } catch { return false; }
+}
+
+/** Forget the stash: setup is finished or skipped, or nothing is picked. */
+export function clearOnboardingStash() {
+  const store = storage();
+  try { store?.removeItem(KEY); } catch { /* nothing to clear */ }
 }
 
 /** Returns the stash once and clears it. Null when there is none or it is stale. */
