@@ -36,7 +36,10 @@ const STAGE_B_HIDDEN = [
 // Four tabs on the phone (Savannah, 18 Dec 2026). Search is at the top of every
 // screen, and your profile opens from your picture on the Library page
 // (Figma "Proposal / Library + Profile · Option 1"), so neither has a tab.
-const STAGE_B_PHONE_ITEMS = STAGE_B_NAV_ITEMS.filter(item => item.id !== 'search');
+// The phone's own order (Savannah, 27 Dec 2026): Home, For You, Calendar, then
+// Library last. Web keeps the order in STAGE_B_NAV_ITEMS.
+const STAGE_B_PHONE_ORDER = ['home', 'for-you', 'calendar', 'my-lists'];
+const STAGE_B_PHONE_ITEMS = STAGE_B_PHONE_ORDER.flatMap(id => STAGE_B_NAV_ITEMS.filter(item => item.id === id));
 
 function StageBTabsLayout() {
   const insets = useSafeAreaInsets();

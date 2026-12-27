@@ -66,11 +66,18 @@ export default function HomeStageB() {
   const [setupState, setSetupState] = useState(() => parseHomeSetup(userId ? readStorage(homeSetupKey(userId)) : null));
   const alerts = useHomeSetupAlerts(userId);
   const titlesCount = useMemo(() => countOwnTitles(watchlist.items, watching.items, history.entries), [watchlist.items, watching.items, history.entries]);
-  const setup = useMemo(() => deriveHomeSetup({ titlesCount, servicesCount: services.length, alertsOn: alerts.on }), [titlesCount, services.length, alerts.on]);
+  // The same read the Library makes, shared with it (useMediaLibrary userId),
+  // so opening Home then the Library is one request.
+  const media = useMediaLibrary({ signedIn: Boolean(userId), userId });
+  // The setup card and Home's face count books, games and anime too (Savannah,
+  // 27 Dec 2026). The tips keep the two counts apart (appHints.js).
+  // rows, not homeMediaCount: the rows stay up through a reload, so the count never dips.
+  const ownCount = titlesCount + media.rows.length;
+  const setup = useMemo(() => deriveHomeSetup({ titlesCount: ownCount, servicesCount: services.length, alertsOn: alerts.on }), [ownCount, services.length, alerts.on]);
   // Until the lists and the alerts choice have loaded nobody is "new": the
   // card would flash for someone who finished it long ago.
-  const settled = listsReady && !history.loading && !alerts.loading;
-  const mode = settled ? homeStageBMode({ setup, state: setupState, titlesCount, readOnly: screenReadOnly }) : 'returning';
+  const settled = listsReady && !history.loading && !alerts.loading && !(media.loading && media.rows.length === 0);
+  const mode = settled ? homeStageBMode({ setup, state: setupState, titlesCount: ownCount, readOnly: screenReadOnly }) : 'returning';
   const isNew = mode !== 'returning';
   const [servicesOpen, setServicesOpen] = useState(false);
 
@@ -107,9 +114,6 @@ export default function HomeStageB() {
   }, [watchlist]);
 
   /* ── Books, games and anime ── */
-  // The same read the Library makes, shared with it (useMediaLibrary userId),
-  // so opening Home then the Library is one request.
-  const media = useMediaLibrary({ signedIn: Boolean(userId), userId });
 
   /* ── Up next ── */
   const { events } = useCalendar(watchlist.items, watching.items, watching.fetchSeason, reminders.reminders, { ready: listsReady });
@@ -350,7 +354,7 @@ export default function HomeStageB() {
         } : null}
         upNext={{
           rows: upNextRows,
-          sub: isNew ? H.upNext.subNew(titlesCount) : H.upNext.subReturning,
+          sub: isNew ? H.upNext.subNew(ownCount) : H.upNext.subReturning,
           seeAll: titleForView('my-lists'),
           onSeeAll: isNew ? undefined : () => navigateTo('my-lists'),
           onOpen: (row) => (row.source === 'media' ? navigate(mediaItemPath(row.mediaItemId)) : openPanel(row.tmdbId, row.mediaType, 'home_up_next')),

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  HOME_SETUP_TITLE_TARGET, parseHomeSetup, serialiseHomeSetup, deriveHomeSetup, homeStageBMode,
+  parseHomeSetup, serialiseHomeSetup, deriveHomeSetup, homeStageBMode,
   countOwnTitles, greetingPart, runtimeLabel, homeUpNextRows,
   savedSeed, railTitles, serviceNames,
 } from '../../homeStageB.js';
@@ -19,19 +19,20 @@ test('setup steps tick from data and the first open one is current', () => {
   assert.equal(fresh.doneCount, 0);
   assert.deepEqual(fresh.steps.map(s => s.current), [true, false, false]);
 
-  const fivePicked = deriveHomeSetup({ titlesCount: HOME_SETUP_TITLE_TARGET });
-  assert.equal(fivePicked.doneCount, 1);
-  assert.equal(fivePicked.steps.find(s => s.current)?.id, 'services');
+  // No number to reach: one title ticks the first step.
+  const onePicked = deriveHomeSetup({ titlesCount: 1 });
+  assert.equal(onePicked.doneCount, 1);
+  assert.equal(onePicked.steps.find(s => s.current)?.id, 'services');
 
-  // Four titles is not five, and a later step can be done first.
-  const outOfOrder = deriveHomeSetup({ titlesCount: 4, alertsOn: true });
+  // Nothing added yet, and a later step can be done first.
+  const outOfOrder = deriveHomeSetup({ titlesCount: 0, alertsOn: true });
   assert.equal(outOfOrder.steps.find(s => s.current)?.id, 'titles');
-  assert.equal(outOfOrder.titlesCount, 4);
+  assert.equal(outOfOrder.titlesCount, 0);
   assert.equal(outOfOrder.doneCount, 1);
 
   const all = deriveHomeSetup({ titlesCount: 12, servicesCount: 2, alertsOn: true });
   assert.equal(all.allDone, true);
-  assert.equal(all.titlesCount, HOME_SETUP_TITLE_TARGET);
+  assert.equal(all.titlesCount, 12);
   assert.equal(all.steps.some(s => s.current), false);
 });
 

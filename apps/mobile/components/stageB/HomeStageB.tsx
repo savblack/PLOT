@@ -29,7 +29,7 @@ import { localDateStr } from '@plot/core/date.js';
 import {
   countOwnTitles, deriveHomeSetup, greetingPart, homeForYouPicks,
   homeSetupKey, homeStageBMode, homeUpNextRows, parseHomeSetup, serialiseHomeSetup, outThisWeek, railTitles, runtimeLabel, savedSeed, serviceForTitle,
-  serviceNames, upNextText, weekdayShort, HOME_SETUP_TITLE_TARGET,
+  serviceNames, upNextText, weekdayShort,
   HOME_UP_NEXT_MIXED_LIMIT, homeMediaCount, homeMediaReleases, homeMediaUpNext, homeUpNextMixed, mergeReleases,
   type HomeSetupStep, type HomeUpNextRow, type HomeMediaRow,
 } from '@plot/core/homeStageB.js';
@@ -109,13 +109,19 @@ export default function HomeStageB() {
     () => countOwnTitles(watchlist.items, watching.items, history.entries),
     [watchlist.items, watching.items, history.entries],
   );
+  // The same read the Library makes, shared with it (useMediaLibrary userId).
+  const media = useMediaLibrary({ enabled: MEDIA_CATALOG_ENABLED, signedIn: Boolean(userId), userId });
+  // The setup card and Home's face count books, games and anime too (Savannah,
+  // 27 Dec 2026). The tips keep the two counts apart (appHints.js).
+  // rows, not homeMediaCount: the rows stay up through a reload, so the count never dips.
+  const ownCount = titlesCount + media.rows.length;
   const setup = useMemo(
-    () => deriveHomeSetup({ titlesCount, servicesCount: services.length, alertsOn: alerts.on }),
-    [titlesCount, services.length, alerts.on],
+    () => deriveHomeSetup({ titlesCount: ownCount, servicesCount: services.length, alertsOn: alerts.on }),
+    [ownCount, services.length, alerts.on],
   );
   // Until the lists and the alerts choice have loaded nobody is "new": the
   // card would flash for someone who finished it long ago.
-  const settled = listsReady && !history.loading && !alerts.loading;
+  const settled = listsReady && !history.loading && !alerts.loading && !(media.loading && media.rows.length === 0);
   // The X on the card, stored per account as web stores it (homeSetupKey).
   // Without it someone who never picked services or turned on alerts kept
   // the card for good and never reached Finishing touches or Rate Plot.
@@ -136,7 +142,7 @@ export default function HomeStageB() {
     void writeStorage(homeSetupKey(userId), serialiseHomeSetup({ dismissed: true }));
     track(EVENTS.HOME_SETUP_DISMISSED, { done_count: setup.doneCount });
   }, [userId, setup.doneCount]);
-  const mode: Mode = settled && dismissedRead ? homeStageBMode({ setup, state: { dismissed }, titlesCount, readOnly: !!screenReadOnly }) : 'returning';
+  const mode: Mode = settled && dismissedRead ? homeStageBMode({ setup, state: { dismissed }, titlesCount: ownCount, readOnly: !!screenReadOnly }) : 'returning';
   const isNew = mode !== 'returning';
   const [servicesOpen, setServicesOpen] = useState(false);
   const [alertsBusy, setAlertsBusy] = useState(false);
@@ -175,8 +181,6 @@ export default function HomeStageB() {
   }, [router, turnOnAlerts]);
 
   /* ── Books, games and anime ── */
-  // The same read the Library makes, shared with it (useMediaLibrary userId).
-  const media = useMediaLibrary({ enabled: MEDIA_CATALOG_ENABLED, signedIn: Boolean(userId), userId });
   const openMediaItem = useCallback((id: string) => {
     router.push({ pathname: '/(app)/media/[id]', params: { id } } as unknown as Href);
   }, [router]);
@@ -565,7 +569,7 @@ export default function HomeStageB() {
           <View style={styles.shelf}>
             <ShelfHeader
               title={H.upNext.title}
-              sub={isNew ? H.upNext.subNew(titlesCount) : H.upNext.subReturning}
+              sub={isNew ? H.upNext.subNew(ownCount) : H.upNext.subReturning}
               seeAll={isNew ? undefined : titleForView('my-lists')}
               onSeeAll={() => router.push('/(app)/my-lists' as Href)}
               styles={styles}
@@ -762,9 +766,9 @@ function SetupStep({ step, titlesCount, servicesCount, shelfBelow, alertsBusy, a
   let title: string;
   let sub: string;
   if (step.id === 'titles') {
-    title = S.titles.title(HOME_SETUP_TITLE_TARGET);
+    title = S.titles.title;
     // With no shelf under the card the phone's way in is Search, not a field on the card.
-    sub = (step.done ? S.titles.subDone : shelfBelow ? S.titles.subOpen : S.titles.subOpenSearch)(titlesCount, HOME_SETUP_TITLE_TARGET);
+    sub = step.done ? S.titles.subDone(titlesCount) : shelfBelow ? S.titles.subOpen : S.titles.subOpenSearch;
   } else if (step.id === 'services') {
     title = S.services.title;
     sub = step.done ? S.services.subDone(servicesCount) : S.services.sub;

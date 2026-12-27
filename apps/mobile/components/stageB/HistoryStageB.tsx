@@ -40,7 +40,6 @@ const H = HISTORY_STAGE_B;
 const KINDS = HISTORY_KINDS as readonly HistoryKind[];
 const CHIP_LABELS: Record<HistoryKind, string> = H.kinds;
 const KIND_NAMES: Record<HistoryRow['kind'], string> = H.kindNames;
-const KIND_ICONS = { movie: 'film', tv: 'tv', anime: 'bolt' } as const;
 const STAR = '12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2';
 const STAR_SIZE = 14;
 const HIT = { top: 6, bottom: 6, left: 6, right: 6 };
@@ -157,12 +156,8 @@ function Row({ row, img, onOpen, styles, colors }: {
       <View style={styles.rowText}>
         <Text style={styles.rowTitle} numberOfLines={1}>{row.title}</Text>
         <View style={styles.rowMeta}>
-          {/* Neutral on purpose: what kind a title is is information, not a signal. */}
-          <View style={styles.kind}>
-            <Icon name={KIND_ICONS[row.kind]} size={12} color={colors.textSecondary} />
-            <Text style={styles.kindText} numberOfLines={1}>{KIND_NAMES[row.kind].toUpperCase()}</Text>
-          </View>
-          <Text style={styles.when} numberOfLines={1}>{H.watchedOn(row.day)}</Text>
+          {/* No kind chip (Savannah, 27 Dec 2026): the kind is plain text in the line under the title. */}
+          <Text style={styles.when} numberOfLines={1}>{`${KIND_NAMES[row.kind]} · ${H.watchedOn(row.day)}`}</Text>
           {row.dnf ? <Text style={styles.when} numberOfLines={1}>{H.didNotFinish}</Text> : null}
         </View>
       </View>
@@ -220,8 +215,6 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
   rowText: { flex: 1, minWidth: 0, gap: spacing.xs },
   rowTitle: { fontFamily: fontFamily.sansBold, fontSize: fontSize.md, lineHeight: 22, color: colors.textPrimary },
   rowMeta: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, overflow: 'hidden' },
-  kind: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingVertical: 3, paddingHorizontal: spacing.sm, borderRadius: radii.badge, backgroundColor: colors.surfaceRaised },
-  kindText: { fontFamily: fontFamily.sansBold, fontSize: fontSize.xs, lineHeight: 14, letterSpacing: 0.88, color: colors.textSecondary },
   when: { fontFamily: fontFamily.sansMedium, fontSize: fontSize.sm, lineHeight: 18, color: colors.textMuted },
 
   // ── Stars: shown, not set ──

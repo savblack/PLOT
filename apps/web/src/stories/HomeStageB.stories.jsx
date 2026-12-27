@@ -12,7 +12,7 @@ import { ONBOARDING_FLOW } from '../copy/onboardingFlow.js';
 import { HOME_STAGE_B } from '@plot/core/copy/homeStageB.js';
 import { FOR_YOU } from '@plot/core/copy/forYou.js';
 import { STATE_STAGE_B } from '@plot/core/copy/stateStageB.js';
-import { deriveHomeSetup, HOME_SETUP_TITLE_TARGET } from '@plot/core/homeStageB.js';
+import { deriveHomeSetup } from '@plot/core/homeStageB.js';
 import { pickKind } from '@plot/core/onboardingPick5.js';
 import { figma } from './figma.js';
 
@@ -167,7 +167,7 @@ export default {
   parameters: { ...figma('HomeStageB'), layout: 'fullscreen' },
 };
 
-export const NewUserFiveSaved = { render: () => <Preview mode="new" titlesCount={HOME_SETUP_TITLE_TARGET} /> };
+export const NewUserFiveSaved = { render: () => <Preview mode="new" titlesCount={5} /> };
 export const NewUserSkipped = { render: () => <Preview mode="skipped" /> };
 export const Returning = { render: () => <Preview mode="returning" titlesCount={12} servicesCount={3} alertsOn /> };
 // Movies and TV are read-only on the free plan: nothing on Home saves, and one line says why.
@@ -202,18 +202,18 @@ export const Loading = { render: () => <StatePreview kind="loading" /> };
 export const Empty = { render: () => <StatePreview kind="empty" /> };
 export const LoadError = { render: () => <StatePreview kind="error" /> };
 
-// Saving from the shelf counts toward "Add 5 titles", and the step ticks at five.
+// Saving from the shelf ticks the first step at one title, and the count keeps going.
 export const SkippedSavesFive = {
   tags: ['interaction-test'],
   render: () => <Preview mode="skipped" />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const S = H.setup.steps.titles;
-    await expect(canvas.getByText(S.subOpen(0, HOME_SETUP_TITLE_TARGET))).toBeInTheDocument();
+    await expect(canvas.getByText(S.subOpen)).toBeInTheDocument();
     for (const title of ['Quiet Days', 'Night Shift', 'Rainy Sunday', 'Paper Lanterns', 'Late Trains']) {
       await userEvent.click(canvas.getByRole('button', { name: H.save(title) }));
     }
-    await expect(canvas.getByText(S.subDone(HOME_SETUP_TITLE_TARGET, HOME_SETUP_TITLE_TARGET))).toBeInTheDocument();
+    await expect(canvas.getByText(S.subDone(5))).toBeInTheDocument();
     await expect(canvas.getByText(H.setup.progress(1, 3))).toBeInTheDocument();
   },
 };
@@ -221,7 +221,7 @@ export const SkippedSavesFive = {
 // Finishing the last two steps turns Home into the returning screen.
 export const SetupFinishes = {
   tags: ['interaction-test'],
-  render: () => <Preview mode="new" titlesCount={HOME_SETUP_TITLE_TARGET} />,
+  render: () => <Preview mode="new" titlesCount={5} />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await userEvent.click(canvas.getByRole('button', { name: new RegExp(H.setup.steps.services.title) }));
@@ -240,7 +240,7 @@ export const QuickAdd = {
     const canvas = within(canvasElement);
     await userEvent.type(canvas.getByRole('searchbox', { name: H.setup.searchLabel }), 'second');
     await userEvent.click(canvas.getByRole('button', { name: H.setup.addTitle('Second Wind') }));
-    await expect(canvas.getByText(H.setup.steps.titles.subOpen(1, HOME_SETUP_TITLE_TARGET))).toBeInTheDocument();
+    await expect(canvas.getByText(H.setup.steps.titles.subDone(1))).toBeInTheDocument();
   },
 };
 

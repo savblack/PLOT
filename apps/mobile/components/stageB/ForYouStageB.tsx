@@ -200,7 +200,7 @@ export default function ForYouStageB({ initialFilter = null }: { initialFilter?:
   const { state } = feed;
   const title: string = current.item.title;
   // A book, game or anime from the catalog: a whole cover address, its own
-  // page, and wording by kind ("Want to read", "Beaten").
+  // page, and wording by kind ("Want to read", "Finished").
   const catalogKind: string | null = current.catalog ? current.item.kind : null;
   const poster = catalogKind
     ? current.item.coverUrl

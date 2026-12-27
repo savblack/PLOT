@@ -5,7 +5,7 @@
 - Status: active
 - Owner: Claude Code (bb thread thr_d8aek5989c)
 - Branch: `bb/mobile-app-ui-and-feature-refinements-thr_d8aek5989c` (a bb-managed worktree, outside the main checkout)
-- Last updated: 2026-12-26 (after the sign-up and onboarding batch)
+- Last updated: 2026-12-26 (27 Dec, after the follow-up batch)
 
 ## Savannah's answers (26 Dec 2026)
 
@@ -71,6 +71,17 @@
 - Seen on the simulator with a third Staging throwaway (`trial3-20261226@plot-staging.test`): glass Create account, the new onboarding with Books and Games, one movie, one book and two games picked, Continue, and all four in the Library under Want and Finished. Pictures in bb thread storage `sim/ob2/`. Sign in was not re-captured (same panel).
 - Still says five: Home's "Add 5 titles" setup step and "Tap + to save. Five gets you started." It counted only the movie ("1 of 5") after four picks.
 
+## Follow-up batch (27 Dec 2026, Savannah: "action all of these")
+
+- Home's setup step has no number: "Add your first title", ticked by one title, and books, games and anime count (`deriveHomeSetup` in `packages/core/homeStageB.js`; `HOME_SETUP_TITLE_TARGET` is gone; both apps add `media.rows.length`). The shelf line is "Save anything that looks good." with no icon named, because web's button is a plus and iPhone's a bookmark. This wording and rule reach the website too.
+- No kind chip on Search (poster tiles and result rows), History rows or the title page. The kind is plain text in the line under the title ("Movie · 1989 · Fantasy", "Movie · Watched Dec 26", "Movie · 2026 · 2h 32m"). The book and game page (`media/[id]`) still has a small "Game" chip beside the cover, not on it; left alone.
+- A finished game says "Finished", not "Beaten", everywhere (`STATUS_LABELS` in `packages/core/mediaCatalog.js`). `supabase/functions/_shared/mediaCatalog.generated.js` was regenerated, so merging redeploys the functions that use it.
+- Create account has no line under its heading, and the magic link is on Sign in only (`app/(auth)/index.tsx`).
+- Netflix import sheet reads "Viewing activity with dates. Netflix exports don't include ratings."
+- Her next message, same day: the services sheet's Save button is on the right (and the import sheet's main button, same rule). Tab order on iPhone is Home, For You, Calendar, Library (`STAGE_B_PHONE_ORDER` in `app/(app)/_layout.tsx`; web's order is unchanged).
+- Mock-ups for "Library becomes your profile picture, Library reached through the profile": bb thread storage `sim/nav-mockups.html`, three options (A library is the profile, B profile with Library / Activity / Insights, C profile first with Library as a row). Recommended A. Nothing built; waiting for her pick.
+- Seen on the simulator (pictures in `sim/ob3/`), with a fourth Staging throwaway `trial4-202@plot-staging.test`. Possible bug, not confirmed: in onboarding, Continue did nothing while the "Import instead" panel was open; it worked once the panel was closed.
+
 ## Waiting on Savannah
 
 - **Simulator run: she said "not now" (26 Dec 2026).** Two Dayzie simulators were running on the Mac. Until it is run, nothing above has been seen on a screen, and there are no before and after pictures. Ask again before starting one.
@@ -80,7 +91,7 @@
 
 ## Next action
 
-Savannah has more updates coming. Open with her: Home's "Tap + to save" and "Add 5 titles" wording, whether the kind label should also leave Search, History and the title page, "Beaten" versus "Finished" in the library, and the rest of the Create account simplification (sub-heading, magic link). Settings is not started.
+Savannah picks a profile-tab option from `sim/nav-mockups.html`; build that one. Settings is not started. More updates are coming from her.
 
 ## Checks
 
@@ -89,3 +100,4 @@ Savannah has more updates coming. Open with her: Home's "Tap + to save" and "Add
 - `pnpm run edge:check`: every function type-checks and 398 shared tests pass; the script's last step writes to `/tmp`, which the sandbox refuses, so `deno lint` was run directly (195 files, clean). `pnpm run mobile:deps`: pass.
 - `pnpm run test:unit`: pass except `scripts/tests/titlePageIndexWrite.test.mjs`, which starts a local Postgres the sandbox refuses (unrelated to this branch).
 - After the sign-up and onboarding batch: `pnpm run check` pass, mobile `tsc --noEmit` pass, `copy:check` pass, `onboardingPick5.test.js` 14 pass. Storybook's interaction tests for the web onboarding story were not run.
+- After the 27 Dec follow-up batch: `pnpm run check` pass, mobile `tsc --noEmit` pass, `copy:check` pass, `pnpm run test:unit` pass (823 + 2374 + 159). `edge:check`: types and 398 tests pass; its lint step cannot write to `/tmp` in the sandbox. Storybook interaction tests not run.

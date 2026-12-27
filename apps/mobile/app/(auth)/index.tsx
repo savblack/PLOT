@@ -892,7 +892,8 @@ export default function AuthScreen() {
     : mode === 'inbox' ? AUTH_PAGE.inbox.title
     : AUTH_PAGE.heading.forgot;
   const subheading = mode === 'signin' ? AUTH_PAGE.subheading.login
-    : mode === 'signup' ? AUTH_PAGE.subheading.signup
+    // Create account has no line under its heading (Savannah, 27 Dec 2026: "too much going on").
+    : mode === 'signup' ? null
     : mode === 'inbox' ? null
     : AUTH_PAGE.subheading.forgot;
   const social = mode === 'signin' || mode === 'signup';
@@ -1152,8 +1153,9 @@ export default function AuthScreen() {
                     </TouchableOpacity>
                   </View>
 
-                  {/* Magic link */}
-                  <TouchableOpacity
+                  {/* Magic link: on Sign in only (Savannah, 27 Dec 2026). A new
+                      account is made with the form above or Apple or Google. */}
+                  {mode === 'signin' ? (<TouchableOpacity
                     onPress={handleMagicLink}
                     style={[styles.magicLinkBtn, ctaDisabled && { opacity: 0.5 }]}
                     disabled={ctaDisabled}
@@ -1161,7 +1163,7 @@ export default function AuthScreen() {
                     accessibilityState={{ disabled: ctaDisabled }}
                   >
                     <Text style={styles.magicLinkText}>{AUTH_PAGE.magicLinkInstead}</Text>
-                  </TouchableOpacity>
+                  </TouchableOpacity>) : null}
 
                   {/* The same sentence the web sign-up shows. Signing up or
                       in is what accepts the terms, so they have to be

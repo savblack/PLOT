@@ -13,7 +13,6 @@ import { posterUrl, backdropUrl } from '../../utils/images.js';
 import Icon from '../Icon.jsx';
 import { HOME_STAGE_B } from '@plot/core/copy/homeStageB.js';
 import { FOR_YOU } from '@plot/core/copy/forYou.js';
-import { HOME_SETUP_TITLE_TARGET } from '@plot/core/homeStageB.js';
 import StateStageB, { StateStageBSkeleton } from './StateStageB.jsx';
 import { MEDIA } from '@plot/core/copy/media.js';
 import './HomeStageB.css';
@@ -55,9 +54,9 @@ export function ShelfHeader({ id, title, sub, seeAll, onSeeAll }) {
 
 function SetupStep({ step, setup }) {
   const S = H.setup.steps[step.id];
-  const title = step.id === 'titles' ? S.title(HOME_SETUP_TITLE_TARGET) : S.title;
+  const title = S.title;
   let sub;
-  if (step.id === 'titles') sub = (step.done ? S.subDone : setup.shelfBelow ? S.subOpen : S.subOpenSearch)(setup.titlesCount, HOME_SETUP_TITLE_TARGET);
+  if (step.id === 'titles') sub = step.done ? S.subDone(setup.titlesCount) : setup.shelfBelow ? S.subOpen : S.subOpenSearch;
   else if (step.id === 'services') sub = step.done ? S.subDone(setup.servicesCount) : S.sub;
   else sub = setup.alertsFailed ? S.error : step.done ? S.subDone : S.sub;
   const dot = (

@@ -23,7 +23,6 @@ import { DISPLAY_MAX_FONT_SCALE, useAccessibilityTextSize } from '../../lib/a11y
 
 const T = TITLE_STAGE_B;
 const KIND_NAMES: Record<TitleKind, string> = T.kinds;
-const KIND_ICON = { movie: 'film', tv: 'tv', anime: 'bolt' } as const;
 const DETAIL_LABELS: Record<TitleDetailRow['key'], string> = T.detailRows;
 // Charcoal behind a title with no artwork, so the cream text still reads (web's .tb-hero).
 const HERO_GROUND = palettes.light.imageHeroGround;
@@ -84,12 +83,9 @@ export function Hero({ title, topInset = 0, onBack, onShare, onMore, styles, col
       </View>
       {title ? (
         <View style={styles.heroText}>
-          <View style={styles.kind}>
-            <Icon name={KIND_ICON[title.kind]} size={12} color={colors.imageTextPrimary} />
-            <Text style={styles.kindText} numberOfLines={1}>{KIND_NAMES[title.kind]}</Text>
-          </View>
           <Text style={styles.title} accessibilityRole="header" maxFontSizeMultiplier={DISPLAY_MAX_FONT_SCALE}>{title.name}</Text>
-          {title.facts ? <Text style={styles.facts}>{title.facts}</Text> : null}
+          {/* No kind chip over the artwork (Savannah, 27 Dec 2026): the kind leads the facts line. */}
+          <Text style={styles.facts}>{[KIND_NAMES[title.kind], title.facts].filter(Boolean).join(' · ')}</Text>
         </View>
       ) : null}
     </View>
@@ -580,8 +576,6 @@ export const makeTitleStyles = (colors: Palette) => StyleSheet.create({
   heroTop: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between' },
   heroActions: { flexDirection: 'row', gap: spacing.sm },
   heroText: { alignItems: 'flex-start', gap: 6 },
-  kind: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, paddingVertical: 3, paddingHorizontal: spacing.sm, borderRadius: radii.badge, backgroundColor: colors.imageScrim },
-  kindText: { ...TAG, color: colors.imageTextPrimary },
   title: { fontFamily: fontFamily.display, fontSize: 32, lineHeight: 36, letterSpacing: -0.64, color: colors.imageTextPrimary },
   facts: { fontFamily: fontFamily.sans, fontSize: fontSize.md, lineHeight: 22, color: colors.imageTextSecondary },
 

@@ -146,7 +146,7 @@ export default function ImportSourceSheet({ start, onContinue, continueLabel = I
   const name = src.name;
   const { phase, plex, pendingFiles } = start;
   const cta = (label: string, onPress: () => void, disabled = false, centered = false) => (
-    <Button variant="primary" label={label} onPress={onPress} disabled={disabled} style={centered ? styles.centered : undefined} />
+    <Button variant="primary" label={label} onPress={onPress} disabled={disabled} style={centered ? styles.centered : styles.trailing} />
   );
   const link = (label: string, onPress: () => void) => (
     <TextLink quiet label={label} onPress={onPress} style={styles.centered} />
@@ -169,7 +169,8 @@ export default function ImportSourceSheet({ start, onContinue, continueLabel = I
     const noRatings = src.noRatings ? (S.noRatings as Record<string, string>)[src.id] : null;
     body = (
       <View style={styles.stack}>
-        <Text style={styles.lead}>{src.hint}{noRatings ? ` ${noRatings}` : ''}</Text>
+        {/* The hint has no full stop of its own (it is also a tile's caption), so the join adds one. */}
+        <Text style={styles.lead}>{noRatings ? `${src.hint}. ${noRatings}` : src.hint}</Text>
         {start.error ? <Text style={styles.error}>{start.error}</Text> : null}
         {ready && !uploading ? (
           <View style={[styles.drop, styles.dropReady]} accessibilityLiveRegion="polite">
@@ -293,4 +294,6 @@ export const makeStyles = (colors: Palette) => StyleSheet.create({
   doneCheck: { width: 44, height: 44, borderRadius: 22, backgroundColor: colors.success, alignItems: 'center', justifyContent: 'center' },
   doneTitle: { fontFamily: fontFamily.display, fontSize: fontSize.lg, letterSpacing: -0.3, color: colors.textPrimary, textAlign: 'center' },
   centered: { alignSelf: 'center' },
+  // A sheet's main action sits on the right (Savannah, 27 Dec 2026).
+  trailing: { alignSelf: 'flex-end' },
 });

@@ -37,10 +37,11 @@ export const HOME_STAGE_B = {
     stepNumber: (n) => `Step ${n}`,
     steps: {
       titles: {
-        title: (target) => `Add ${target} titles`,
-        subDone: (count, target) => `${count} of ${target} · nice start`,
-        subOpen: (count, target) => `${count} of ${target} · pick from the shelf below`,
-        subOpenSearch: (count, target) => `${count} of ${target} · search below to add`,
+        // No number to reach (Savannah, 27 Dec 2026): one title ticks the step.
+        title: 'Add your first title',
+        subDone: (count) => `${count} added · nice start`,
+        subOpen: 'Pick from the shelf below',
+        subOpenSearch: 'Search below to add',
       },
       services: {
         title: 'Pick your services',
@@ -95,11 +96,12 @@ export const HOME_STAGE_B = {
 
   becauseSaved: {
     title: (name) => `Because you saved ${name}`,
-    sub: 'Tap + to save. Each one sharpens your picks.',
+    // No icon named: web's shelf button is a plus, iPhone's a bookmark.
+    sub: 'Save anything that looks good. Each one sharpens your picks.',
   },
   popular: {
     title: 'Popular this week',
-    sub: 'Tap + to save. Five gets you started.',
+    sub: 'Save anything that looks good.',
   },
   outThisWeek: {
     meta: (kind, label, day) => [kind, label, day].filter(Boolean).join(' · '),

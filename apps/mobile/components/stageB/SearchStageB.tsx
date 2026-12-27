@@ -40,7 +40,7 @@ import { SEARCH_STAGE_B } from '@plot/core/copy/searchStageB.js';
 import { tmdb } from '../../lib/tmdb';
 import { TAB_BAR_CLEARANCE } from '../../lib/tabBar';
 import { useAccessibilityTextSize } from '../../lib/a11y';
-import { posterUrl, profileUrl, Palette, alpha, fontFamily, fontSize, palettes, radii, spacing } from '../../lib/tokens';
+import { posterUrl, profileUrl, Palette, fontFamily, fontSize, palettes, radii, spacing } from '../../lib/tokens';
 import { track, EVENTS } from '../../lib/analytics';
 import { useTheme } from '../../contexts/ThemeContext';
 import { useAppData } from '../../contexts/AppDataContext';
@@ -351,10 +351,7 @@ function TrendingCard({ item, kind, width, saved, onOpen, onToggleSave, styles, 
             {img
               ? <Image source={{ uri: img }} style={StyleSheet.absoluteFill} resizeMode="cover" />
               : <Text style={styles.coverTitle} numberOfLines={3}>{item.title}</Text>}
-            {/* A scrim behind the kind label only, so it reads on any poster. */}
-            <View style={[styles.coverKindWrap, !!img && styles.coverKindScrim]}>
-              <Text style={[styles.coverKind, !img && styles.coverKindBare]} numberOfLines={1}>{kind.toUpperCase()}</Text>
-            </View>
+            {/* No kind label on the artwork (Savannah, 27 Dec 2026): the line under the title says it. */}
           </View>
         </TouchableOpacity>
         {onToggleSave ? (
@@ -380,7 +377,6 @@ function ResultRow({ row, text, busy, onOpen, onToggleSave, styles, colors }: {
   row: SearchRow; text: RowText; busy: boolean; onOpen: () => void; onToggleSave?: () => void; styles: Styles; colors: Palette;
 }) {
   const isTitle = row.type === 'title';
-  const kind = isTitle ? row.kind as Kind | null : null;
   // At the accessibility text sizes the status button moves under the title, so
   // the title keeps the row's width instead of being squeezed to nothing.
   const large = useAccessibilityTextSize();
@@ -402,13 +398,8 @@ function ResultRow({ row, text, busy, onOpen, onToggleSave, styles, colors }: {
         <View style={styles.rowText}>
           <Text style={styles.rowTitle} numberOfLines={large ? 3 : 1}>{text.title}</Text>
           <View style={[styles.rowMeta, large && styles.rowMetaWraps]}>
-            {text.kind ? (
-              <View style={styles.badge}>
-                {kind ? <Icon name={KIND_ICON[kind]} size={12} color={colors.textSecondary} /> : null}
-                <Text style={styles.badgeText} numberOfLines={1}>{text.kind.toUpperCase()}</Text>
-              </View>
-            ) : null}
-            {text.meta ? <Text style={styles.rowMetaText} numberOfLines={large ? undefined : 1}>{text.meta}</Text> : null}
+            {/* No kind chip (Savannah, 27 Dec 2026): the kind is plain text in the line under the title. */}
+            {text.kind || text.meta ? <Text style={styles.rowMetaText} numberOfLines={large ? undefined : 1}>{[text.kind, text.meta].filter(Boolean).join(' · ')}</Text> : null}
           </View>
         </View>
       </TouchableOpacity>
@@ -472,10 +463,6 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
   grid: { flexDirection: 'row', flexWrap: 'wrap', columnGap: spacing.md, rowGap: spacing.lg },
   cover: { aspectRatio: 2 / 3, borderRadius: radii.md, overflow: 'hidden', backgroundColor: colors.surfaceSunken },
   coverTitle: { position: 'absolute', left: spacing.md, right: spacing.md, bottom: spacing.md, fontFamily: fontFamily.displaySemi, fontSize: 18, lineHeight: 24, color: colors.textPrimary },
-  coverKindWrap: { position: 'absolute', top: 0, left: 0, right: 0, paddingTop: spacing.md, paddingLeft: spacing.md, paddingRight: 48, paddingBottom: spacing.xl },
-  coverKindScrim: { backgroundColor: alpha(colors.imageInk, 0.32) },
-  coverKind: { fontFamily: fontFamily.sansBold, fontSize: fontSize.xs, lineHeight: 14, letterSpacing: 0.88, color: colors.imageTextSecondary },
-  coverKindBare: { color: colors.textSecondary },
   cardSave: { position: 'absolute', top: spacing.sm, right: spacing.sm, width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center', backgroundColor: ON_ART },
   cardSaveOn: { backgroundColor: colors.accentFill },
   cardTitle: { marginTop: spacing.sm, fontFamily: fontFamily.sansBold, fontSize: fontSize.md, lineHeight: 22, color: colors.textPrimary },
@@ -500,8 +487,6 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
   rowTitle: { fontFamily: fontFamily.sansBold, fontSize: fontSize.md, lineHeight: 22, color: colors.textPrimary },
   rowMeta: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   rowMetaText: { flexShrink: 1, fontFamily: fontFamily.sans, fontSize: fontSize.sm, lineHeight: 18, color: colors.textSecondary },
-  badge: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingVertical: 2, paddingHorizontal: spacing.sm, borderRadius: radii.pill, backgroundColor: colors.surfaceRaised },
-  badgeText: { fontFamily: fontFamily.sansBold, fontSize: fontSize.xs, lineHeight: 14, letterSpacing: 0.88, color: colors.textSecondary },
   status: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 28, paddingVertical: 4, paddingHorizontal: 10, borderRadius: radii.pill },
   // Lines the moved button up with the title: the thumbnail's width plus the gap.
   statusUnder: { marginLeft: 48 + spacing.md, flexShrink: 1 },
