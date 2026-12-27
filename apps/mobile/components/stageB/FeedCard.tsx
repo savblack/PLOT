@@ -98,7 +98,9 @@ function CardFace({ face, base, onNext, styles, colors }: {
   const { artUri, actions, eyebrow, title, meta, line, extra, footer, nextLabel, children } = face;
   return (
     <>
-      {artUri ? <Image source={{ uri: artUri }} style={StyleSheet.absoluteFill} resizeMode="cover" /> : null}
+      {/* Keyed by its address: without it the last pick's picture stays up until the
+          new one has loaded, under the new pick's name (seen 28 Dec 2026). */}
+      {artUri ? <Image key={artUri} source={{ uri: artUri }} style={StyleSheet.absoluteFill} resizeMode="cover" /> : null}
       <LinearGradient colors={SCRIM_TOP} locations={[0, 0.55, 1]} style={styles.scrimTop} pointerEvents="none" />
       <LinearGradient colors={SCRIM_BOTTOM} locations={[0, 0.5, 1]} style={styles.scrimBottom} pointerEvents="none" />
 

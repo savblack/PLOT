@@ -347,7 +347,7 @@ export default function ForYouStageB({ initialFilter = null }: { initialFilter?:
         onPrevious={hasPrevious ? previous : undefined}
         nextLabel={F.nextLabel}
         onRefresh={() => { tapLight(); feed.refresh(); }}
-        media={trailersOn ? <FeedTrailer videoKeys={focused ? trailerKeys : NO_TRAILERS} onPlayed={() => track(EVENTS.FOR_YOU_TRAILER_PLAYED, { media_type: current.item.media_type })} /> : undefined}
+        media={trailersOn ? <FeedTrailer videoKeys={focused ? trailerKeys : NO_TRAILERS} primeKey={focused ? null : trailerKeys[0] ?? null} onPlayed={() => track(EVENTS.FOR_YOU_TRAILER_PLAYED, { media_type: current.item.media_type })} /> : undefined}
         refreshLabel={F.refreshHint}
       >
         {state.seen && !state.hidden ? <RateBox feed={feed} title={title} styles={styles} /> : state.hidden ? <HiddenBox feed={feed} title={title} styles={styles} /> : undefined}
@@ -365,7 +365,13 @@ export default function ForYouStageB({ initialFilter = null }: { initialFilter?:
  * title's next one. The card must be still for a moment first, so swiping
  * through picks does not start a video for each one passed.
  */
-function FeedTrailer({ videoKeys, onPlayed }: { videoKeys: string[]; /** Once per pick, when its video first plays. */ onPlayed: () => void }) {
+function FeedTrailer({ videoKeys, primeKey, onPlayed }: {
+  videoKeys: string[];
+  /** The pick's first video while the tab is not on screen, so it is ready when it is. */
+  primeKey: string | null;
+  /** Once per pick, when its video first plays. */
+  onPlayed: () => void;
+}) {
   const list = videoKeys.join(',');
   // Which of the pick's videos is being tried; past the end means none would play.
   const [turn, setTurn] = useState({ list, at: 0, settled: false });
@@ -404,6 +410,7 @@ function FeedTrailer({ videoKeys, onPlayed }: { videoKeys: string[]; /** Once pe
       <Animated.View style={[trailerStyles.frame, { opacity: shown }]} pointerEvents={isPlaying ? 'auto' : 'none'}>
         <TrailerDeck
           videoKey={wanted}
+          primeKey={primeKey}
           onPlaying={key => { if (key === wanted && playing !== key) { onPlayed(); setPlaying(key); } }}
           onFailed={key => { if (key === wanted) setTurn(now => (now.list === list ? { ...now, at: now.at + 1 } : now)); }}
         />

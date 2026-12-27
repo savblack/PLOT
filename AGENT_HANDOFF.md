@@ -129,6 +129,16 @@ Open question from Savannah ("where is the rest of home?"): by design a new acco
 - Trailers: `TrailerDeck` in `TrailerPlayer.tsx` is one WebView kept loaded for the whole feed; each pick calls `loadVideoById` instead of building a new player. Wait before starting cut 700ms to 250ms. `titleTrailerKeys` (core, tested) gives up to three candidates; a refused video, or one not playing after 8s, is followed by the next. Timed on the simulator: first trailer about 8s after first opening For You, later picks about 2.5 to 3.5s after the swipe. Two picks showed no trailer and no pill (no YouTube video listed, most likely; not confirmed).
 - Metro restarted for this (task `bykrpbysa`, 2h limit).
 
+## Four follow-ups (28 Dec 2026, Savannah: "fix all of these")
+
+- First trailer: `TrailerDeck` takes `primeKey`; while For You is not on screen the first pick's video is started, paused on its first frame and wound back (`plotPrime`). Timed on the simulator: first trailer about 5s after opening For You (was about 8s); later picks about 3s.
+- Tip card hidden while the setup card shows, unless it is one that must be seen now (`topCard.opensPage`).
+- Old short-Home code deleted from `HomeStageB.tsx` (rails, `forYouCard`, `PosterCard`, `Mode`, the flag). Web still has its short page.
+- Staging now has this week's Netflix Top 10 (`scripts/sync-netflix-top10.mjs` run against PLOT Staging with Staging's secret key, fetched through `SUPABASE_STAGING_ACCESS_TOKEN`; the other platforms need the paid-quota script and were not loaded). Chart and banner seen on the simulator.
+- "Picks are getting personal" seen on the fourth pick (with a temporary storage key in the build worktree, since restored).
+- Found and fixed: a pick could show the previous pick's picture until its own loaded (`key={artUri}` on the art in `FeedCard.tsx`). Fix not yet looked at on the simulator.
+- Metro restarted (task `bbav7xlkv`, 2h limit).
+
 ## Waiting on Savannah
 
 - **Simulator run: she said "not now" (26 Dec 2026).** Two Dayzie simulators were running on the Mac. Until it is run, nothing above has been seen on a screen, and there are no before and after pictures. Ask again before starting one.

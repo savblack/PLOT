@@ -68,7 +68,10 @@ export function TrailerPlayer({ videoKey, muted = false, onPlaying, onFailed }: 
 
 // One page that stays loaded and is handed a video at a time. YouTube's player
 // code is fetched once, so each trailer after the first only has to fetch the
-// video itself. `plotLoad(key)` plays a video muted; `plotStop()` stops it.
+// video itself. `plotLoad(key)` plays a video muted; `plotStop()` pauses it.
+// `plotPrime(key)` gets a video ready without showing it: it starts, is paused
+// on its first frame and wound back, so a later plotLoad of the same key plays
+// at once.
 const deckHtml = `<!DOCTYPE html><html><head>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <link rel="preconnect" href="https://www.youtube.com"><link rel="preconnect" href="https://i.ytimg.com">
@@ -76,32 +79,38 @@ const deckHtml = `<!DOCTYPE html><html><head>
 .wrap{position:absolute;top:0;left:0;right:0;bottom:0}iframe{width:100%;height:100%;border:0}</style>
 </head><body><div class="wrap"><div id="p"></div></div>
 <script>
-var player=null,ready=false,want=null;
+var player=null,ready=false,cur=null,mode='stop',pending=null;
 function post(m){if(window.ReactNativeWebView)window.ReactNativeWebView.postMessage(m)}
-function plotLoad(k){want=k;if(ready){player.mute();player.loadVideoById(k)}}
-function plotStop(){want=null;if(ready)player.stopVideo()}
+function start(k){cur=k;player.mute();player.loadVideoById(k)}
+function plotLoad(k){if(!ready){pending=['play',k];return}mode='play';if(cur===k)player.playVideo();else start(k)}
+function plotPrime(k){if(!ready){pending=['prime',k];return}if(cur===k)return;mode='prime';start(k)}
+function plotStop(){pending=null;mode='stop';if(ready)player.pauseVideo()}
 function onYouTubeIframeAPIReady(){player=new YT.Player('p',{width:'100%',height:'100%',
 playerVars:{autoplay:1,mute:1,playsinline:1,rel:0,modestbranding:1,fs:1,origin:'${BASE_URL}'},
-events:{onReady:function(){ready=true;post('ready');if(want)plotLoad(want)},
-onStateChange:function(e){if(e.data===1&&want)post('playing:'+want)},
-onError:function(){if(want)post('failed:'+want)}}})}
+events:{onReady:function(){ready=true;post('ready');var p=pending;pending=null;if(p){if(p[0]==='play')plotLoad(p[1]);else plotPrime(p[1])}},
+onStateChange:function(e){if(e.data!==1)return;if(mode==='play')post('playing:'+cur);else{player.pauseVideo();if(mode==='prime')player.seekTo(0,true)}},
+onError:function(){var k=cur;cur=null;if(mode==='play'&&k)post('failed:'+k)}}})}
 </script><script src="https://www.youtube.com/iframe_api"></script></body></html>`;
 
 /**
  * A trailer player that is kept loaded and shown one video after another
- * (For You's feed). `videoKey` null stops it. `onPlaying` and `onFailed` name
+ * (For You's feed). `videoKey` null pauses it. `onPlaying` and `onFailed` name
  * the video they are about, so a late report for an earlier one can be ignored.
  */
-export function TrailerDeck({ videoKey, onPlaying, onFailed }: {
-  videoKey: string | null; onPlaying: (key: string) => void; onFailed: (key: string) => void;
+export function TrailerDeck({ videoKey, primeKey = null, onPlaying, onFailed }: {
+  videoKey: string | null;
+  /** A video to get ready while nothing is playing (the first pick, before For You is opened). */
+  primeKey?: string | null;
+  onPlaying: (key: string) => void; onFailed: (key: string) => void;
 }) {
   const web = useRef<WebView>(null);
   const [ready, setReady] = useState(false);
   const key = videoKey && isValidVideoKey(videoKey) ? videoKey : null;
+  const prime = !key && primeKey && isValidVideoKey(primeKey) ? primeKey : null;
   useEffect(() => {
     if (!ready) return;
-    web.current?.injectJavaScript(key ? `plotLoad('${key}');true;` : 'plotStop();true;');
-  }, [ready, key]);
+    web.current?.injectJavaScript(key ? `plotLoad('${key}');true;` : prime ? `plotPrime('${prime}');true;` : 'plotStop();true;');
+  }, [ready, key, prime]);
   return (
     <WebView
       ref={web}
