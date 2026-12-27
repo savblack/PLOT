@@ -93,6 +93,20 @@
 - The onboarding "Continue does nothing" report was NOT an app bug. Reproduced with a fresh account: the simulator's developer gear, dragged just above Continue, swallowed the taps; a tap clear of it worked with the import panel open. Turn the gear off in the developer menu ("Tools button") after each reinstall.
 - Staging throwaways made today: `trial4-202@`, `trial5-1227@`, `trial6-1227@plot-staging.test`. Pictures: `sim/ob4/`.
 
+## Seven notes on Home, pop-ups and import (27 Dec 2026, Savannah, with screenshots)
+
+Her screenshots (taken 12:38 to 12:43) showed things already changed in `c2c71499c` and `d12f2a412` ("Add 5 titles", the MOVIE band, the pink bookmark, the "0 of 5" meter), so the simulator she looked at was not on the latest code. Not explained yet.
+
+1. Pop-ups: `apps/mobile/components/Dialog.tsx` now uses the system `Alert` (confirm, notice) and `ActionSheetIOS` (choose). All 16 `useDialog()` callers convert with no change; `dialog` is always null. A lowercase "plot" in a title becomes "Plot" because a system alert cannot draw the wordmark.
+2. Rate card (`HomeTopCard.tsx`): card padding 16 to 12, gap 12 to 8, stars 34 to 30. This is the shared `card` style, so the list, import and rate-the-app cards tighten too.
+3. Get set up (`HomeStageB.tsx`): card padding 20/16 to 8, rows 14/16 to 10/12. Open steps now state the benefit (`packages/core/copy/homeStageB.js`, shared with web).
+4. Greeting removed from iPhone Home only. Web still shows it; the copy and `greetingPart` stay in core for web.
+5. Image band: already gone in the current code (`Cover` in `HomeStageB.tsx` draws no label). No change.
+6. Import button: already right-aligned in `c2c71499c`; label is now "Import" (`onboardingFlow.js`, web too).
+7. "0 of 5" meter: already removed from iPhone onboarding in `d12f2a412`. No change.
+
+NOT seen on the simulator: Metro was stopped at its time limit and not restarted.
+
 ## Waiting on Savannah
 
 - **Simulator run: she said "not now" (26 Dec 2026).** Two Dayzie simulators were running on the Mac. Until it is run, nothing above has been seen on a screen, and there are no before and after pictures. Ask again before starting one.

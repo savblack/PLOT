@@ -27,7 +27,7 @@ import { logLastEpisodeSeen } from '@plot/core/watchingProgress.js';
 import { titleForView } from '@plot/core/navigation.js';
 import { localDateStr } from '@plot/core/date.js';
 import {
-  countOwnTitles, deriveHomeSetup, greetingPart, homeForYouPicks,
+  countOwnTitles, deriveHomeSetup, homeForYouPicks,
   homeSetupKey, homeStageBMode, homeUpNextRows, parseHomeSetup, serialiseHomeSetup, outThisWeek, railTitles, runtimeLabel, savedSeed, serviceForTitle,
   serviceNames, upNextText, weekdayShort,
   HOME_UP_NEXT_MIXED_LIMIT, homeMediaCount, homeMediaReleases, homeMediaUpNext, homeUpNextMixed, mergeReleases,
@@ -47,7 +47,6 @@ import { tmdb } from '../../lib/tmdb';
 import { readStorage, writeStorage } from '../../lib/storage';
 import { registerPushToken } from '../../lib/pushNotifications';
 import { TAB_BAR_CLEARANCE } from '../../lib/tabBar';
-import { DISPLAY_MAX_FONT_SCALE } from '../../lib/a11y';
 import { backdropUrl, posterUrl, Palette, alpha, fontFamily, fontSize, radii, spacing } from '../../lib/tokens';
 import { track, EVENTS } from '../../lib/analytics';
 import { useTheme } from '../../contexts/ThemeContext';
@@ -326,13 +325,6 @@ export default function HomeStageB() {
   const [wantBusy, setWantBusy] = useState(false);
   const hasNext = picks.length > 1;
 
-  /* ── Greeting ── */
-  const head = useMemo(() => {
-    // Every account gets the same greeting, standing alone: no line above or
-    // below it (Savannah, 23 Dec 2026). The mockup's headline is not used.
-    return { title: H.greeting[greetingPart(new Date())](profile?.first_name || '') };
-  }, [profile?.first_name]);
-
   const releases = useMemo(() => {
     if (mode !== 'returning') return null;
     const names = serviceNames(services);
@@ -521,10 +513,7 @@ export default function HomeStageB() {
             <Text style={styles.backText}>{H.feed.backToFeed}</Text>
           </TouchableOpacity>
         ) : null}
-        <View style={styles.greeting}>
-          {/* A display heading grows on iOS's Large Title curve, so "afternoon," stays one word. */}
-          <Text style={styles.headline} accessibilityRole="header" maxFontSizeMultiplier={DISPLAY_MAX_FONT_SCALE}>{head.title}</Text>
-        </View>
+        {/* No "Good evening" heading on iPhone: the page opens on its content (Savannah, 27 Dec 2026). */}
 
         {/* The tip (or other top card) sits close above Get set up, not a page gap away. */}
         {topCard.node || isNew ? (
@@ -854,20 +843,20 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
   backPill: { alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 32, paddingVertical: 4, paddingLeft: spacing.sm, paddingRight: spacing.md, borderRadius: radii.pill, backgroundColor: colors.surfaceRaised, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.border },
   backIcon: { transform: [{ rotate: '-90deg' }] },
   backText: { fontFamily: fontFamily.sansBold, fontSize: fontSize.sm, lineHeight: 18, color: colors.textPrimary },
-  greeting: { gap: spacing.sm },
   eyebrow: { fontFamily: fontFamily.sansBold, fontSize: fontSize.xs, lineHeight: 14, letterSpacing: 0.88, color: colors.textMuted },
   eyebrowAccent: { color: colors.accentText },
   headline: { fontFamily: fontFamily.display, fontSize: 30, lineHeight: 34, letterSpacing: -0.75, color: colors.textPrimary },
 
   // Apple glass (GlassSurface draws the material and its edge; Savannah, 23 Dec 2026).
-  setup: { gap: spacing.lg, paddingVertical: 20, paddingHorizontal: spacing.lg },
+  // The steps carry their own inset, so the card's is small: one indent, not two (Savannah, 27 Dec 2026).
+  setup: { gap: spacing.sm, padding: spacing.sm },
   topGroup: { gap: spacing.md },
-  setupHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.md },
+  setupHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.md, paddingTop: spacing.sm, paddingHorizontal: spacing.md },
   setupEnd: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   setupClose: { width: 28, height: 28, marginRight: -4, alignItems: 'center', justifyContent: 'center' },
   setupCount: { fontFamily: fontFamily.sansMedium, fontSize: fontSize.sm, lineHeight: 18, color: colors.textMuted },
-  steps: { gap: 4 },
-  step: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 14, paddingHorizontal: spacing.lg, borderWidth: 1, borderColor: 'transparent', borderRadius: 16 },
+  steps: { gap: 2 },
+  step: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingVertical: 10, paddingHorizontal: spacing.md, borderWidth: 1, borderColor: 'transparent', borderRadius: 16 },
   stepCurrent: { backgroundColor: colors.surfaceRaised, borderColor: colors.borderStrong },
   stepDot: { width: 28, height: 28, borderRadius: 14, borderWidth: 2, borderColor: colors.borderStrong, alignItems: 'center', justifyContent: 'center' },
   stepDotCurrent: { borderColor: 'transparent', backgroundColor: colors.accentFill },

@@ -40,17 +40,18 @@ export const HOME_STAGE_B = {
         // No number to reach (Savannah, 27 Dec 2026): one title ticks the step.
         title: 'Add your first title',
         subDone: (count) => `${count} added · nice start`,
-        subOpen: 'Pick from the shelf below',
-        subOpenSearch: 'Search below to add',
+        // Each open step says what you get for doing it (Savannah, 27 Dec 2026).
+        subOpen: 'Your picks start matching your taste',
+        subOpenSearch: 'Search for one. Your picks start matching your taste',
       },
       services: {
         title: 'Pick your services',
-        sub: 'So we can tell you where to watch',
+        sub: 'See where to watch without opening every app',
         subDone: (n) => `${n} ${n === 1 ? 'service' : 'services'} picked`,
       },
       alerts: {
         title: EPISODE_ALERTS.promptAction,
-        sub: 'New episodes and release days',
+        sub: 'Know the day a new episode or release lands',
         subDone: 'Alerts are on',
         error: 'Couldn’t turn on alerts. Try again.',
       },

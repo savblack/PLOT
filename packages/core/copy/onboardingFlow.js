@@ -174,7 +174,9 @@ export const ONBOARDING_FLOW = {
     chooseTitle: 'Choose your export file',
     dropFormats: (formats) => `${formats}, unmodified`,
     fileReady: (name, count) => (count ? `${name} · ${count.toLocaleString()} rows · ready to import` : `${name} · ready to import`),
-    importRows: (count) => (count ? `Import ${count.toLocaleString()} rows` : 'Import it'),
+    // One word, not "Import it" (Savannah, 27 Dec 2026). Other modules also say
+    // 'Import'; moving it to common.js would rebuild two server bundles for one word.
+    importRows: (count) => (count ? `Import ${count.toLocaleString()} rows` : 'Import'),
     changeFile: 'Choose a different file',
   },
   services: {
