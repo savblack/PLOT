@@ -135,6 +135,23 @@ export function parseSimklNeverWatched(movieResponse, showResponse, animeRespons
   return /** @type {SimklTitleRef[]} */ (simklEntries(movieResponse, showResponse, animeResponse).map(neverWatchedFromEntry).filter(Boolean));
 }
 
+// When Plot started reading Simkl's anime bucket: the production deploy of
+// #2174. A connection whose last sync is older than this has never had its
+// anime read, and an ordinary sync only asks Simkl for what changed since the
+// last one, so anime the person already had would never arrive.
+export const SIMKL_ANIME_AT = '2026-12-27T02:46:00Z';
+
+/**
+ * Does this connection still owe one whole read of the anime bucket?
+ * A connection that has never synced does not: its first sync reads everything.
+ * @param {string | null | undefined} lastSyncAt the connection's last_sync_at
+ * @returns {boolean}
+ */
+export function simklAnimeCatchUpDue(lastSyncAt) {
+  const last = typeof lastSyncAt === 'string' ? Date.parse(lastSyncAt) : NaN;
+  return Number.isFinite(last) && last < Date.parse(SIMKL_ANIME_AT);
+}
+
 // When the import stopped saving unwatched Simkl titles as watched: the
 // production deploy of #2163. No row made after this can be one of them, so
 // the repair below can never reach anything newer.

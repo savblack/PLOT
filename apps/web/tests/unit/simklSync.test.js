@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  parseSimklHistory, parseSimklNeverWatched, parseSimklWatchlist, simklAutoSyncDue, simklAnimeMediaType, simklHistoryRowWasMisimported,
-  SIMKL_AUTO_SYNC_MIN_MS, SIMKL_STATUS_FIX_AT,
+  parseSimklHistory, parseSimklNeverWatched, parseSimklWatchlist, simklAutoSyncDue, simklAnimeCatchUpDue, simklAnimeMediaType, simklHistoryRowWasMisimported,
+  SIMKL_ANIME_AT, SIMKL_AUTO_SYNC_MIN_MS, SIMKL_STATUS_FIX_AT,
 } from '../../../../supabase/functions/_shared/simklSync.js';
 
 test('parseSimklHistory reads completed movies and shows with TMDB ids', () => {
@@ -198,4 +198,17 @@ test('when a title is listed twice, the latest watch and any rating are kept', (
     anime(3, 'tv', { last_watched_at: null }, -1),
   ] });
   assert.deepEqual(parsed.map(item => [item.tmdb_id, item.watched_at, item.rating]), [[-1, '2026-03-09', 8]]);
+});
+
+test('a connection last synced before anime was read owes one whole anime read', () => {
+  const at = Date.parse(SIMKL_ANIME_AT);
+  assert.equal(simklAnimeCatchUpDue(new Date(at - 1000).toISOString()), true);
+  assert.equal(simklAnimeCatchUpDue('2026-09-26T09:42:04.896+00:00'), true);
+  // Synced since: its anime has been read, by that sync or by this catch-up.
+  assert.equal(simklAnimeCatchUpDue(SIMKL_ANIME_AT), false);
+  assert.equal(simklAnimeCatchUpDue(new Date(at + 1000).toISOString()), false);
+  // Never synced: the first sync reads every bucket anyway.
+  assert.equal(simklAnimeCatchUpDue(null), false);
+  assert.equal(simklAnimeCatchUpDue(undefined), false);
+  assert.equal(simklAnimeCatchUpDue('not a date'), false);
 });

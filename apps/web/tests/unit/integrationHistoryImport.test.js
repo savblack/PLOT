@@ -149,6 +149,13 @@ test('Simkl brings watches in on both apps and sends nothing back', () => {
   // Only the full import the person asked for puts a removed title back.
   assert.match(edge, /watchlist = await addToMyList\(admin, integration\.user_id, parseSimklWatchlist\(movies, shows, anime\), \{ source: 'simkl', again: full \}\)/);
   assert.match(edge, /\/sync\/all-items\?date_from=/);
+  // A connection from before anime was read gets the whole anime bucket once,
+  // on an ordinary sync, even when Simkl says nothing changed. If the watchlist
+  // cannot finish, the stamp is cleared so the next sync reads everything.
+  assert.match(edge, /const animeCatchUp = !full && !!integration\.simkl_last_activity && simklAnimeCatchUpDue\(integration\.last_sync_at\)/);
+  assert.match(edge, /const unchanged = !full && !animeCatchUp && /);
+  assert.match(edge, /anime = animeCatchUp \? await simklRequest\('\/sync\/all-items\/anime', token\) \?\? \{\} : changes/);
+  assert.match(edge, /\} else if \(\(full \|\| animeCatchUp\) && integration\.simkl_last_activity\) \{/);
   assert.doesNotMatch(edge, /setInterval|cron/);
   for (const source of [webImport, mobileImport]) {
     assert.match(source, /id: 'simkl'/);
