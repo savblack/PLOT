@@ -29,3 +29,25 @@ Deno.test('Trakt watchlist rows never masquerade as watch events', async () => {
   assert(traktWatchlistRecord({show:{title:'Missing identifiers'}},'account','show') === null);
   assert(retryDelay(0,'30.5') === 31);
 });
+
+Deno.test('a Trakt watchlist record takes its poster, release date and genres from TMDB', async () => {
+  const { traktWatchlistRecord, watchlistRecordsWithFacts } = await import('./trackingPolicy.ts');
+  const show = traktWatchlistRecord({ show: { title: series.result.name, ids: { tmdb: series.result.id, trakt: 123 } } },'account','show')!;
+  // Placeholder ids below zero: never a real TMDB title.
+  const gone = { ...show, source_key: 'gone', summary: { ...show.summary, tmdb_id: -1 } };
+  const unreached = { ...show, source_key: 'unreached', summary: { ...show.summary, tmdb_id: -2 } };
+  const watch = { kind: 'watch', source_key: 'watch' };
+  const facts = new Map([
+    [`tv:${series.result.id}`, { known: true, poster_path: '/p.jpg', release_date: '2020-01-02', genre_ids: [18, 9648] }],
+    ['tv:-1', { known: false, poster_path: null, release_date: null, genre_ids: [] }],
+  ]);
+  const out = watchlistRecordsWithFacts([show, gone, unreached, watch], facts) as Array<Record<string, any>>;
+  assert(out.length === 3 && !out.some(record => record.source_key === 'gone'));
+  assert(out[0].summary.poster_path === '/p.jpg' && out[0].summary.release_date === '2020-01-02');
+  assert(JSON.stringify(out[0].summary.genre_ids) === '[18,9648]' && out[0].summary.title === series.result.name);
+  // Not reached: saved as Trakt sent it. A watch record is never touched.
+  assert(out[1].source_key === 'unreached' && out[1].summary.poster_path === null && !('release_date' in out[1].summary));
+  assert(out[2] === watch);
+  // The same key for a film must not fill in a series.
+  assert(watchlistRecordsWithFacts([show], new Map([[`movie:${series.result.id}`, facts.get(`tv:${series.result.id}`)!]]))[0] === show);
+});
