@@ -180,7 +180,19 @@ export function parseSimklWatchlist(movieResponse, showResponse, animeResponse) 
 
 /** The watched titles in a Simkl all-items answer, one per title. @returns {SimklWatched[]} */
 export function parseSimklHistory(movieResponse, showResponse, animeResponse) {
-  return onePerTitle(simklEntries(movieResponse, showResponse, animeResponse).map(itemFromEntry));
+  // When Simkl lists a title twice, or two anime seasons share one series, the
+  // latest watch is the one kept, as the history insert has always chosen.
+  /** @type {Map<string, SimklWatched>} */
+  const byTitle = new Map();
+  for (const item of simklEntries(movieResponse, showResponse, animeResponse).map(itemFromEntry)) {
+    if (!item) continue;
+    const key = `${item.media_type}:${item.tmdb_id}`;
+    const kept = byTitle.get(key);
+    if (!kept) byTitle.set(key, item);
+    else if ((item.watched_at || '') > (kept.watched_at || '')) byTitle.set(key, { ...item, rating: item.rating ?? kept.rating });
+    else if (kept.rating == null && item.rating != null) byTitle.set(key, { ...kept, rating: item.rating });
+  }
+  return [...byTitle.values()];
 }
 
 // Automatic sync runs when Plot opens or comes back on screen, which can be

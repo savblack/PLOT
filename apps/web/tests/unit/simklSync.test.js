@@ -181,7 +181,7 @@ test('a changes-only answer carries movies, shows and anime together, and each t
   const changes = {
     movies: [listed('movie', 1, { status: 'completed', last_watched_at: '2026-09-20T12:00:00Z' })],
     shows: [listed('show', 2, { status: 'completed', last_watched_at: '2026-09-21T12:00:00Z' })],
-    anime: [anime(3, 'tv'), anime(4, 'tv', {}, -3), anime(5, 'movie', {}, -1)],
+    anime: [anime(3, 'tv'), anime(4, 'tv', {}, -3), anime(5, 'movie', { last_watched_at: '2026-01-01T00:00:00Z' }, -1)],
   };
   const parsed = parseSimklHistory(changes, changes, changes);
   // Two seasons sharing one series are one title; an anime film already listed as a movie is not repeated.
@@ -189,4 +189,13 @@ test('a changes-only answer carries movies, shows and anime together, and each t
   assert.equal(parsed[0].anime, undefined);
   // Callers that pass no anime answer get what they always got.
   assert.deepEqual(parseSimklHistory(changes, changes).map(item => item.tmdb_id), [-1, -2]);
+});
+
+test('when a title is listed twice, the latest watch and any rating are kept', () => {
+  const parsed = parseSimklHistory({}, {}, { anime: [
+    anime(1, 'tv', { last_watched_at: '2024-01-05T00:00:00Z', user_rating: 8 }),
+    anime(2, 'tv', { last_watched_at: '2026-03-09T00:00:00Z' }, -1),   // a later season of the same series
+    anime(3, 'tv', { last_watched_at: null }, -1),
+  ] });
+  assert.deepEqual(parsed.map(item => [item.tmdb_id, item.watched_at, item.rating]), [[-1, '2026-03-09', 8]]);
 });

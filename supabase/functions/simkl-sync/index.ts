@@ -288,10 +288,13 @@ async function pullFromSimkl(admin: Db, integration: Integration, token: string,
   const parsed = parseSimklHistory(movies, shows, anime)
   // Like the watchlist, the repair never fails the sync: it is tried again on
   // the next full read.
+  // Anime is deliberately not part of the repair: the old import never read
+  // the anime bucket, so no anime row is one of its mistakes. `parsed` does
+  // include anime, and a title it lists as watched is always kept.
   let removedCount = 0
   if (full) {
     try {
-      removedCount = await removeMisimportedHistory(admin, integration, parseSimklNeverWatched(movies, shows, anime), parsed)
+      removedCount = await removeMisimportedHistory(admin, integration, parseSimklNeverWatched(movies, shows), parsed)
     } catch (error) {
       reportError('simkl-sync', '[simkl-sync] history repair failed', error)
     }

@@ -129,7 +129,10 @@ test('Simkl brings watches in on both apps and sends nothing back', () => {
   assert.match(edge, /simklRequest\('\/sync\/all-items\/anime', token\)/);
   assert.match(edge, /parseSimklHistory\(movies, shows, anime\)/);
   assert.match(edge, /parseSimklWatchlist\(movies, shows, anime\)/);
-  assert.match(edge, /parseSimklNeverWatched\(movies, shows, anime\)/);
+  // The repair never looks at anime: the old import did not read that bucket,
+  // so an anime row cannot be one of its mistakes.
+  assert.match(edge, /removeMisimportedHistory\(admin, integration, parseSimklNeverWatched\(movies, shows\), parsed\)/);
+  assert.doesNotMatch(edge, /parseSimklNeverWatched\(movies, shows, anime\)/);
   // History rows are only ever removed by the repair, and only on a full read.
   assert.equal(edge.match(/\.delete\(/g).length, 1);
   assert.match(edge, /if \(full\) \{\s*try \{\s*removedCount = await removeMisimportedHistory\(/);

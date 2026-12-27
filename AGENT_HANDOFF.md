@@ -23,12 +23,16 @@ Savannah signed a Simkl test account into the bb browser and said it can be used
 - `supabase/functions/_shared/tmdbTitleFacts.ts` returns `title`; `myList.ts` uses it for anime watchlist rows.
 
 ## Checks
-- `pnpm run check`, `pnpm run test:unit` (832 + 2370 + 159), `pnpm run edge:check` (36): pass.
+- `pnpm run check`, `pnpm run test:unit` (833 + 2370 + 159), `pnpm run edge:check` (36): pass.
 - The real parser run over the test account's real answers gave the expected lists.
 - Not done: a connection made through Plot itself (connect screen, token exchange with Plot's own app id, a sync through the deployed function). People already connected keep the wider access until they reconnect.
 
+## Second read (done 2026-12-27, separate agent)
+Fixed from it: the history cleanup no longer looks at anime (the old import never read that bucket, so it could only have removed hand-logged rows); when a title is listed twice the latest watch and any rating are kept, as before this change. Found clean: nothing still writes to Simkl, the `anime` mark does not reach a database row, a failed title lookup cannot fail a sync.
+Left: past the 8 seconds, anime in a large first import keeps Simkl's romanised name for good (about 100 titles get named per sync); `withTmdbAnimeTitles` has no test of its own; disconnect does not revoke at Simkl (it never did).
+
 ## Next action
-Second agent reads the diff (it narrows a permission), then draft PR. Do not merge unless Savannah asks. After merge: connect the test account in Plot and run Sync now.
+Draft PR is open. Do not merge unless Savannah asks. After merge: connect the test account in Plot and run Sync now.
 
 ## Left in the test account
 Seeded titles (Attack on Titan entries, One Piece, Cyberpunk: Edgerunners, Paddington, The Grand Budapest Hotel, Severance) and the throwaway app with two approved sign-ins. Tokens were kept only in a temp folder and deleted.
