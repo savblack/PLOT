@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  parseSimklHistory, parseSimklNeverWatched, parseSimklWatchlist, simklAutoSyncDue, simklHistoryRowWasMisimported,
+  parseSimklHistory, parseSimklNeverWatched, parseSimklWatchlist, simklAutoSyncDue, simklAnimeMediaType, simklHistoryRowWasMisimported,
   SIMKL_AUTO_SYNC_MIN_MS, SIMKL_STATUS_FIX_AT,
 } from '../../../../supabase/functions/_shared/simklSync.js';
 
@@ -135,4 +135,58 @@ test('a quick watched-today log is never mistaken for the old import', () => {
   // No connection date known: keep everything.
   assert.equal(simklHistoryRowWasMisimported(quickLog, null), false);
   assert.equal(simklHistoryRowWasMisimported(quickLog, undefined), false);
+});
+
+// The shape of /sync/all-items/anime, taken from a real account on 27 Dec 2026:
+// the title sits under `show`, `anime_type` says what kind of title it is, and
+// only some entries carry a TMDB id. Ids here are negative placeholders.
+const anime = (n, anime_type, extra = {}, tmdb = -n) => ({
+  status: 'completed', last_watched_at: '2026-09-25T00:00:00Z', watched_episodes_count: 1, total_episodes_count: 1,
+  anime_type, show: { title: `Anime ${n}`, year: 2001, ids: { simkl: n, mal: String(n), ...(tmdb ? { tmdb: String(tmdb) } : {}) } },
+  ...extra,
+});
+
+test('anime: a film is a movie, a series or ONA is a show, and anything else is left out', () => {
+  assert.equal(simklAnimeMediaType({ anime_type: 'movie' }), 'movie');
+  assert.equal(simklAnimeMediaType({ anime_type: 'tv' }), 'tv');
+  assert.equal(simklAnimeMediaType({ anime_type: 'ONA' }), 'tv');
+  for (const type of ['ova', 'special', 'music video', '', null, undefined, 7]) assert.equal(simklAnimeMediaType({ anime_type: type }), null);
+
+  const parsed = parseSimklHistory({}, {}, { anime: [
+    anime(1, 'movie'),
+    anime(2, 'tv'),
+    anime(3, 'ona'),
+    anime(4, 'ova'),                 // even with an id: nothing says film or series
+    anime(5, 'tv', {}, 0),           // a later season: Simkl gives it no TMDB id
+    anime(6, 'special', {}, 0),
+  ] });
+  assert.deepEqual(parsed.map(item => [item.media_type, item.tmdb_id, item.anime]), [['movie', -1, true], ['tv', -2, true], ['tv', -3, true]]);
+  assert.equal(parsed[0].watched_at, '2026-09-25');
+});
+
+test('anime follows the same watched, planned and dropped rules as everything else', () => {
+  const response = { anime: [
+    anime(1, 'tv', { status: 'plantowatch', last_watched_at: null, watched_episodes_count: 0 }),
+    anime(2, 'tv', { status: 'dropped', last_watched_at: null, watched_episodes_count: 0 }),
+    anime(3, 'movie', { status: 'completed' }),
+    anime(4, 'tv', { status: 'watching', last_watched_at: null, watched_episodes_count: 0 }),
+  ] };
+  assert.deepEqual(parseSimklHistory({}, {}, response).map(item => item.tmdb_id), [-3]);
+  assert.deepEqual(parseSimklWatchlist({}, {}, response), [{ tmdb_id: -1, media_type: 'tv', title: 'Anime 1', anime: true }]);
+  assert.deepEqual(parseSimklNeverWatched({}, {}, response).map(item => `${item.media_type}:${item.tmdb_id}`), ['tv:-1', 'tv:-2']);
+});
+
+test('a changes-only answer carries movies, shows and anime together, and each title counts once', () => {
+  // /sync/all-items?date_from= returns all three buckets in one object.
+  const changes = {
+    movies: [listed('movie', 1, { status: 'completed', last_watched_at: '2026-09-20T12:00:00Z' })],
+    shows: [listed('show', 2, { status: 'completed', last_watched_at: '2026-09-21T12:00:00Z' })],
+    anime: [anime(3, 'tv'), anime(4, 'tv', {}, -3), anime(5, 'movie', {}, -1)],
+  };
+  const parsed = parseSimklHistory(changes, changes, changes);
+  // Two seasons sharing one series are one title; an anime film already listed as a movie is not repeated.
+  assert.deepEqual(parsed.map(item => `${item.media_type}:${item.tmdb_id}`), ['movie:-1', 'tv:-2', 'tv:-3']);
+  assert.equal(parsed[0].anime, undefined);
+  // Callers that pass no anime answer get what they always got.
+  assert.deepEqual(parseSimklHistory(changes, changes).map(item => item.tmdb_id), [-1, -2]);
 });

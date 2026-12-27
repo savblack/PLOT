@@ -51,7 +51,7 @@ const USER = 'user-a';
 const film = { tmdb_id: -1, media_type: 'movie', title: 'First' };
 const show = { tmdb_id: -2, media_type: 'tv', title: 'Second' };
 const known = (ref: TitleRef): [string, TitleFacts] =>
-  [`${ref.media_type}:${ref.tmdb_id}`, { known: true, poster_path: '/p.jpg', release_date: '2020-02-02', genre_ids: [18] }];
+  [`${ref.media_type}:${ref.tmdb_id}`, { known: true, title: 'TMDB Title', poster_path: '/p.jpg', release_date: '2020-02-02', genre_ids: [18] }];
 const answersAll = (refs: TitleRef[]) => Promise.resolve(new Map(refs.map(known)));
 // deno-lint-ignore no-explicit-any
 const run = (db: ReturnType<typeof fakeDb>, items: typeof film[], options: Record<string, unknown>) => addToMyList(db as any, USER, items, { source: 'trakt', lookup: answersAll, ...options } as any);
@@ -104,8 +104,16 @@ Deno.test('a title TMDB was not reached for is not saved, and is tried again', a
 Deno.test('a title TMDB does not have is dropped for good', async () => {
   const db = fakeDb({ lists: [], list_items: [], history: [], tracking_import_items: [] });
   const gone = (refs: TitleRef[]) => Promise.resolve(new Map(refs.map((ref): [string, TitleFacts] =>
-    [`${ref.media_type}:${ref.tmdb_id}`, { known: false, poster_path: null, release_date: null, genre_ids: [] }])));
+    [`${ref.media_type}:${ref.tmdb_id}`, { known: false, title: null, poster_path: null, release_date: null, genre_ids: [] }])));
   assertEquals(await run(db, [film], { lookup: gone }), { added: 0, complete: true });
   assertEquals(onList(db), []);
   assertEquals(await run(db, [film], {}), { added: 0, complete: true });
+});
+
+Deno.test('an anime title is saved under TMDB\'s name, and everything else keeps the name it came with', async () => {
+  const db = fakeDb({ lists: [], list_items: [], history: [], tracking_import_items: [] });
+  await run(db, [{ ...film, title: 'Romanised Name', anime: true } as typeof film, show], {});
+  assertEquals(db.tables.list_items.map(row => row.title), ['TMDB Title', 'Second']);
+  // The `anime` mark is not a column.
+  assertEquals(db.tables.list_items.every(row => !('anime' in row)), true);
 });

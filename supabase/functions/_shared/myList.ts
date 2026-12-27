@@ -13,7 +13,8 @@ import { tmdbTitleFacts } from './tmdbTitleFacts.ts'
 
 type Db = SupabaseClient<Database>
 
-export type MyListItem = { tmdb_id: number; media_type: string; title: string | null }
+/** `anime`: the source's title is romanised Japanese, so TMDB's is saved instead. */
+export type MyListItem = { tmdb_id: number; media_type: string; title: string | null; anime?: boolean }
 
 /**
  * Read before insert, as the apps do: lists is unique on (user_id, name), so
@@ -115,7 +116,8 @@ export async function addToMyList(
   const rows = missing.flatMap(item => {
     const fact = facts.get(itemKey(item))
     return fact?.known ? [{
-      list_id: listId, user_id: userId, tmdb_id: item.tmdb_id, media_type: item.media_type, title: item.title,
+      list_id: listId, user_id: userId, tmdb_id: item.tmdb_id, media_type: item.media_type,
+      title: (item.anime && fact.title) || item.title,
       poster_path: fact.poster_path, release_date: fact.release_date, genre_ids: fact.genre_ids,
     }] : []
   })

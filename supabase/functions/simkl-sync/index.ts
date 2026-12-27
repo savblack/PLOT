@@ -7,6 +7,7 @@ import {
   SIMKL_AUTO_SYNC_MIN_MS,
 } from '../_shared/simklSync.js'
 import { addToMyList } from '../_shared/myList.ts'
+import { tmdbTitleFacts } from '../_shared/tmdbTitleFacts.ts'
 import { insertMissingHistory, type ImportedHistoryRow } from '../_shared/importHistory.ts'
 import { serviceKey } from '../_shared/serviceKey.ts'
 import { workerActingUser } from '../_shared/workerActingUser.ts'
@@ -178,6 +179,31 @@ function historyRows(userId: string, items: ReturnType<typeof parseSimklHistory>
 
 const WATCHLIST_CHUNK = 200
 
+// Simkl names anime in romanised Japanese. For the anime titles this sync is
+// about to add to history, ask TMDB for its title and use that. A title TMDB
+// was not reached for in time keeps Simkl's name, which is still the right
+// title. Titles already in history are not looked up: their row is not touched.
+const ANIME_TITLES_MS = 8_000
+async function withTmdbAnimeTitles(admin: Db, userId: string, items: ReturnType<typeof parseSimklHistory>) {
+  const anime = items.filter(item => item.anime)
+  if (anime.length === 0) return items
+  const have = new Set<string>()
+  const ids = [...new Set(anime.map(item => item.tmdb_id))]
+  for (let i = 0; i < ids.length; i += WATCHLIST_CHUNK) {
+    const { data, error } = await admin.from('history').select('tmdb_id, media_type')
+      .eq('user_id', userId).in('tmdb_id', ids.slice(i, i + WATCHLIST_CHUNK))
+    if (error) throw error
+    for (const row of data || []) have.add(`${row.media_type}:${row.tmdb_id}`)
+  }
+  const fresh = anime.filter(item => !have.has(`${item.media_type}:${item.tmdb_id}`))
+  if (fresh.length === 0) return items
+  const facts = await tmdbTitleFacts(fresh, Date.now() + ANIME_TITLES_MS)
+  return items.map(item => {
+    const title = item.anime ? facts.get(`${item.media_type}:${item.tmdb_id}`)?.title : null
+    return title ? { ...item, title } : item
+  })
+}
+
 // Undo what the import did before 26 Dec 2026: it saved Simkl titles the
 // person had only planned to watch, or dropped unwatched, as watched. Runs on a
 // full read only, where Simkl's whole list is in hand. A row goes only when
@@ -239,38 +265,51 @@ async function pullFromSimkl(admin: Db, integration: Integration, token: string,
 
   let movies: unknown
   let shows: unknown
+  // Anime is a bucket of its own in Simkl (see simklAnimeMediaType).
+  let anime: unknown
   if (integration.simkl_last_activity && !full) {
     // Simkl answers null when nothing in a bucket changed.
     const changes = await simklRequest(`/sync/all-items?date_from=${encodeURIComponent(integration.simkl_last_activity)}`, token) ?? {}
     movies = changes
     shows = changes
+    anime = changes
   } else {
     // Simkl asks multi-type initial pulls to run sequentially.
     movies = await simklRequest('/sync/all-items/movies', token) ?? {}
     shows = await simklRequest('/sync/all-items/shows', token) ?? {}
+    anime = await simklRequest('/sync/all-items/anime', token) ?? {}
   }
   const rawMovieCount = Array.isArray((movies as { movies?: unknown[] }).movies)
     ? (movies as { movies: unknown[] }).movies.length : 0
   const rawShowCount = Array.isArray((shows as { shows?: unknown[] }).shows)
     ? (shows as { shows: unknown[] }).shows.length : 0
-  const parsed = parseSimklHistory(movies, shows)
+  const rawAnimeCount = Array.isArray((anime as { anime?: unknown[] }).anime)
+    ? (anime as { anime: unknown[] }).anime.length : 0
+  const parsed = parseSimklHistory(movies, shows, anime)
   // Like the watchlist, the repair never fails the sync: it is tried again on
   // the next full read.
   let removedCount = 0
   if (full) {
     try {
-      removedCount = await removeMisimportedHistory(admin, integration, parseSimklNeverWatched(movies, shows), parsed)
+      removedCount = await removeMisimportedHistory(admin, integration, parseSimklNeverWatched(movies, shows, anime), parsed)
     } catch (error) {
       reportError('simkl-sync', '[simkl-sync] history repair failed', error)
     }
   }
-  const counts = await insertMissingHistory(admin, integration.user_id, historyRows(integration.user_id, parsed))
+  // Only the titles change here, so a failed lookup costs nothing but the nicer name.
+  let named = parsed
+  try {
+    named = await withTmdbAnimeTitles(admin, integration.user_id, parsed)
+  } catch (error) {
+    reportError('simkl-sync', '[simkl-sync] anime title lookup failed', error)
+  }
+  const counts = await insertMissingHistory(admin, integration.user_id, historyRows(integration.user_id, named))
   // After history, so a title this same sync recorded as watched is not also
   // listed. The watchlist is the lesser half: if it fails, the history this
   // sync brought in still counts and the sync still succeeds.
   let watchlist = { added: 0, complete: false }
   try {
-    watchlist = await addToMyList(admin, integration.user_id, parseSimklWatchlist(movies, shows), { source: 'simkl', again: full })
+    watchlist = await addToMyList(admin, integration.user_id, parseSimklWatchlist(movies, shows, anime), { source: 'simkl', again: full })
   } catch (error) {
     reportError('simkl-sync', '[simkl-sync] watchlist step failed', error)
   }
@@ -290,7 +329,7 @@ async function pullFromSimkl(admin: Db, integration: Integration, token: string,
   }
   return {
     sourceCount: parsed.length,
-    unmatchedCount: rawMovieCount + rawShowCount - parsed.length,
+    unmatchedCount: Math.max(0, rawMovieCount + rawShowCount + rawAnimeCount - parsed.length),
     watchlistCount,
     removedCount,
     ...counts,
@@ -318,7 +357,12 @@ async function handlePrepare(body: Record<string, unknown>, admin: Db, userId: s
   if (error) throw error
   const params = new URLSearchParams({
     response_type: 'code', client_id: Deno.env.get('SIMKL_CLIENT_ID') ?? '',
-    redirect_uri: redirectUri, state, scope: 'media:write',
+    // Read only: Plot brings watches in and sends nothing back (26 Dec 2026).
+    // Checked against a real account on 27 Dec 2026: every request this
+    // function makes works with media:read, also after a token refresh, and
+    // Simkl's consent screen then says "Read your media library". People who
+    // connected earlier keep the wider access they granted until they reconnect.
+    redirect_uri: redirectUri, state, scope: 'media:read',
     code_challenge: challenge, code_challenge_method: 'S256',
   })
   return json({ authorizeUrl: `https://simkl.com/oauth2/authorize?${params}` })

@@ -122,7 +122,14 @@ test('Simkl brings watches in on both apps and sends nothing back', () => {
   assert.match(edge, /oauth2\/token/);
   assert.match(edge, /code_challenge_method: 'S256'/);
   assert.match(edge, /grant_type: 'refresh_token'/);
-  assert.match(edge, /scope: 'media:write'/);
+  // Plot only reads from Simkl, so it asks for read-only access and never for more.
+  assert.match(edge, /scope: 'media:read'/);
+  assert.doesNotMatch(edge, /media:write/);
+  // Anime is a bucket of its own; a first or full read asks for it too.
+  assert.match(edge, /simklRequest\('\/sync\/all-items\/anime', token\)/);
+  assert.match(edge, /parseSimklHistory\(movies, shows, anime\)/);
+  assert.match(edge, /parseSimklWatchlist\(movies, shows, anime\)/);
+  assert.match(edge, /parseSimklNeverWatched\(movies, shows, anime\)/);
   // History rows are only ever removed by the repair, and only on a full read.
   assert.equal(edge.match(/\.delete\(/g).length, 1);
   assert.match(edge, /if \(full\) \{\s*try \{\s*removedCount = await removeMisimportedHistory\(/);
@@ -137,7 +144,7 @@ test('Simkl brings watches in on both apps and sends nothing back', () => {
   assert.match(read('../../../../supabase/functions/import-worker/index.ts'), /job\.source === 'simkl' \? \{ full: true \} : \{\}/);
   // Plan-to-watch titles go to the list the apps show, never the unread import list.
   // Only the full import the person asked for puts a removed title back.
-  assert.match(edge, /watchlist = await addToMyList\(admin, integration\.user_id, parseSimklWatchlist\(movies, shows\), \{ source: 'simkl', again: full \}\)/);
+  assert.match(edge, /watchlist = await addToMyList\(admin, integration\.user_id, parseSimklWatchlist\(movies, shows, anime\), \{ source: 'simkl', again: full \}\)/);
   assert.match(edge, /\/sync\/all-items\?date_from=/);
   assert.doesNotMatch(edge, /setInterval|cron/);
   for (const source of [webImport, mobileImport]) {

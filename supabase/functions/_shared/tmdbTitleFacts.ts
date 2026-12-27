@@ -20,7 +20,7 @@ const BATCH = 5
 const DELAY_MS = 250 // about 20 requests a second at most
 
 export type TitleRef = { tmdb_id: number; media_type: string }
-export type TitleFacts = { known: boolean; poster_path: string | null; release_date: string | null; genre_ids: number[] }
+export type TitleFacts = { known: boolean; title: string | null; poster_path: string | null; release_date: string | null; genre_ids: number[] }
 
 const cleanDate = (value: unknown) =>
   typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) ? value : null
@@ -32,12 +32,14 @@ async function fetchFacts(ref: TitleRef, key: string): Promise<TitleFacts | null
       `https://api.themoviedb.org/3${path}?api_key=${encodeURIComponent(key)}&language=en-US`,
       { signal: AbortSignal.timeout(TMDB_TIMEOUT_MS) },
     )
-    if (res.status === 404) return { known: false, poster_path: null, release_date: null, genre_ids: [] }
+    if (res.status === 404) return { known: false, title: null, poster_path: null, release_date: null, genre_ids: [] }
     if (!res.ok) return null
     const data = await res.json() as Record<string, unknown>
     const genres = Array.isArray(data.genres) ? data.genres as Array<{ id?: unknown }> : []
     return {
       known: true,
+      // English (the request asks for en-US): `title` on a film, `name` on a series.
+      title: [data.title, data.name].find(value => typeof value === 'string' && value.trim()) as string | undefined ?? null,
       poster_path: typeof data.poster_path === 'string' && data.poster_path ? data.poster_path : null,
       release_date: cleanDate(ref.media_type === 'tv' ? data.first_air_date : data.release_date),
       genre_ids: genres.map(genre => Number(genre?.id)).filter(id => Number.isInteger(id) && id > 0),
