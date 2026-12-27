@@ -25,9 +25,68 @@ export function simklEntryWasWatched(entry) {
   return Boolean(cleanDate(entry?.last_watched_at || entry?.watched_at));
 }
 
-function itemFromEntry(entry, mediaType) {
+// Simkl keeps anime in a bucket of its own (`anime`, with the title under
+// `show`), one entry per AniDB title: a film, each broadcast season of a
+// series, each OVA and special. Checked against a real account on 27 Dec 2026:
+// an entry carries a TMDB id only where TMDB has that very title, so a film
+// has its TMDB movie id, the first season of a series has the series' TMDB id,
+// and later seasons, OVAs and specials have none (they are left out, as any
+// entry without a TMDB id is). `anime_type` says which TMDB catalogue the id
+// belongs to:
+//   movie     -> a TMDB movie
+//   tv, ona   -> a TMDB series (an ONA is a series released online)
+//   anything else (ova, special, music video, a type added later) -> skipped,
+//     because nothing says whether its id would be a film or a series.
+export function simklAnimeMediaType(entry) {
+  const type = typeof entry?.anime_type === 'string' ? entry.anime_type.toLowerCase() : '';
+  if (type === 'movie') return 'movie';
+  if (type === 'tv' || type === 'ona') return 'tv';
+  return null;
+}
+
+/**
+ * Every entry of a Simkl all-items answer with the Plot media type it maps to
+ * and the object that holds its title and ids.
+ * @returns {Array<{ entry: any, mediaType: 'movie' | 'tv', source: any, anime: boolean }>}
+ */
+function simklEntries(movieResponse, showResponse, animeResponse) {
+  const list = (response, key) => (Array.isArray(response?.[key]) ? response[key] : []);
+  return [
+    ...list(movieResponse, 'movies').map(entry => ({ entry, mediaType: 'movie', source: entry?.movie, anime: false })),
+    ...list(showResponse, 'shows').map(entry => ({ entry, mediaType: 'tv', source: entry?.show, anime: false })),
+    ...list(animeResponse, 'anime').flatMap(entry => {
+      const mediaType = simklAnimeMediaType(entry);
+      return mediaType ? [{ entry, mediaType, source: entry?.show, anime: true }] : [];
+    }),
+  ];
+}
+
+/**
+ * One per title: Simkl can list a title twice, and two anime seasons can share a series. The first wins.
+ * @template {{ tmdb_id: number, media_type: string }} T
+ * @param {Array<T | null>} items
+ * @returns {T[]}
+ */
+function onePerTitle(items) {
+  const seen = new Set();
+  return /** @type {T[]} */ (items).filter(item => {
+    if (!item) return false;
+    const key = `${item.media_type}:${item.tmdb_id}`;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
+
+/**
+ * @typedef {{ tmdb_id: number, media_type: 'movie' | 'tv', title: string, anime?: boolean, watched_at: string | null, rating: number | null }} SimklWatched
+ * @typedef {{ tmdb_id: number, media_type: 'movie' | 'tv', title: string, anime?: boolean }} SimklPlanned
+ * @typedef {{ tmdb_id: number, media_type: 'movie' | 'tv' }} SimklTitleRef
+ */
+
+/** @returns {SimklWatched | null} */
+function itemFromEntry({ entry, mediaType, source, anime }) {
   if (!simklEntryWasWatched(entry)) return null;
-  const source = mediaType === 'movie' ? entry?.movie : entry?.show;
   const ids = source?.ids || {};
   const tmdbId = Number(ids.tmdb || 0);
   const title = typeof source?.title === 'string' ? source.title.trim() : '';
@@ -37,6 +96,9 @@ function itemFromEntry(entry, mediaType) {
     tmdb_id: tmdbId,
     media_type: mediaType,
     title,
+    // Simkl names anime in romanised Japanese ("Sen to Chihiro no Kamikakushi").
+    // The sync swaps in TMDB's title when it can reach it.
+    ...(anime ? { anime: true } : {}),
     watched_at: cleanDate(entry.last_watched_at || entry.watched_at),
     rating: Number.isFinite(Number(entry.user_rating)) && Number(entry.user_rating) > 0
       ? Number(entry.user_rating)
@@ -46,35 +108,31 @@ function itemFromEntry(entry, mediaType) {
 
 // A title the person told Simkl they plan to watch, for Plot's watchlist. Only
 // plantowatch: a dropped title belongs on neither list.
-function watchlistItemFromEntry(entry, mediaType) {
+/** @returns {SimklPlanned | null} */
+function watchlistItemFromEntry({ entry, mediaType, source, anime }) {
   if (typeof entry?.status !== 'string' || entry.status.toLowerCase() !== 'plantowatch') return null;
-  const source = mediaType === 'movie' ? entry?.movie : entry?.show;
   const tmdbId = Number(source?.ids?.tmdb || 0);
   const title = typeof source?.title === 'string' ? source.title.trim() : '';
   if (!title || !tmdbId) return null;
-  return { tmdb_id: tmdbId, media_type: mediaType, title };
+  return { tmdb_id: tmdbId, media_type: mediaType, title, ...(anime ? { anime: true } : {}) };
 }
 
 // Titles Simkl says the person has not watched at all: planned or dropped, with
 // no watch date and no watched episode. Before 26 Dec 2026 the import saved
 // these to history as watched (see simklHistoryRowWasMisimported).
-function neverWatchedFromEntry(entry, mediaType) {
+/** @returns {SimklTitleRef | null} */
+function neverWatchedFromEntry({ entry, mediaType, source }) {
   const status = typeof entry?.status === 'string' ? entry.status.toLowerCase() : '';
   if (status !== 'plantowatch' && status !== 'dropped') return null;
   if (cleanDate(entry?.last_watched_at || entry?.watched_at)) return null;
   if (Number(entry?.watched_episodes_count) > 0) return null;
-  const source = mediaType === 'movie' ? entry?.movie : entry?.show;
   const tmdbId = Number(source?.ids?.tmdb || 0);
   return tmdbId ? { tmdb_id: tmdbId, media_type: mediaType } : null;
 }
 
-export function parseSimklNeverWatched(movieResponse, showResponse) {
-  const movies = Array.isArray(movieResponse?.movies) ? movieResponse.movies : [];
-  const shows = Array.isArray(showResponse?.shows) ? showResponse.shows : [];
-  return [
-    ...movies.map(entry => neverWatchedFromEntry(entry, 'movie')),
-    ...shows.map(entry => neverWatchedFromEntry(entry, 'tv')),
-  ].filter(Boolean);
+/** @returns {SimklTitleRef[]} */
+export function parseSimklNeverWatched(movieResponse, showResponse, animeResponse) {
+  return /** @type {SimklTitleRef[]} */ (simklEntries(movieResponse, showResponse, animeResponse).map(neverWatchedFromEntry).filter(Boolean));
 }
 
 // When the import stopped saving unwatched Simkl titles as watched: the
@@ -115,30 +173,26 @@ export function simklHistoryRowWasMisimported(row, connectedAt) {
   return true;
 }
 
-/** The plan-to-watch titles in a Simkl all-items answer, one per title. */
-export function parseSimklWatchlist(movieResponse, showResponse) {
-  const movies = Array.isArray(movieResponse?.movies) ? movieResponse.movies : [];
-  const shows = Array.isArray(showResponse?.shows) ? showResponse.shows : [];
-  const seen = new Set();
-  return [
-    ...movies.map(entry => watchlistItemFromEntry(entry, 'movie')),
-    ...shows.map(entry => watchlistItemFromEntry(entry, 'tv')),
-  ].filter(item => {
-    if (!item) return false;
-    const key = `${item.media_type}:${item.tmdb_id}`;
-    if (seen.has(key)) return false;
-    seen.add(key);
-    return true;
-  });
+/** The plan-to-watch titles in a Simkl all-items answer, one per title. @returns {SimklPlanned[]} */
+export function parseSimklWatchlist(movieResponse, showResponse, animeResponse) {
+  return onePerTitle(simklEntries(movieResponse, showResponse, animeResponse).map(watchlistItemFromEntry));
 }
 
-export function parseSimklHistory(movieResponse, showResponse) {
-  const movies = Array.isArray(movieResponse?.movies) ? movieResponse.movies : [];
-  const shows = Array.isArray(showResponse?.shows) ? showResponse.shows : [];
-  return [
-    ...movies.map(entry => itemFromEntry(entry, 'movie')),
-    ...shows.map(entry => itemFromEntry(entry, 'tv')),
-  ].filter(Boolean);
+/** The watched titles in a Simkl all-items answer, one per title. @returns {SimklWatched[]} */
+export function parseSimklHistory(movieResponse, showResponse, animeResponse) {
+  // When Simkl lists a title twice, or two anime seasons share one series, the
+  // latest watch is the one kept, as the history insert has always chosen.
+  /** @type {Map<string, SimklWatched>} */
+  const byTitle = new Map();
+  for (const item of simklEntries(movieResponse, showResponse, animeResponse).map(itemFromEntry)) {
+    if (!item) continue;
+    const key = `${item.media_type}:${item.tmdb_id}`;
+    const kept = byTitle.get(key);
+    if (!kept) byTitle.set(key, item);
+    else if ((item.watched_at || '') > (kept.watched_at || '')) byTitle.set(key, { ...item, rating: item.rating ?? kept.rating });
+    else if (kept.rating == null && item.rating != null) byTitle.set(key, { ...kept, rating: item.rating });
+  }
+  return [...byTitle.values()];
 }
 
 // Automatic sync runs when Plot opens or comes back on screen, which can be
