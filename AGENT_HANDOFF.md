@@ -109,6 +109,10 @@ Then (Savannah: "action these"): "Import" moved to `COMMON.import` and the four 
 
 Then (Savannah: "do the apple pop up but with our colour for the main button"): new local native module `apps/mobile/modules/plot-alert` presents `UIAlertController` itself with `colors.accent` as its tint, because React Native's `Alert` cannot be tinted. `Dialog.tsx` uses it for confirm and notice and falls back to `Alert.alert` when the module is missing (a build made before it). Action sheets (`choose`) are untouched and stay system blue. Needs a native rebuild: done for the simulator (pod install + xcodebuild in the LaCie worktree), seen pink on the push permission question. The next TestFlight build picks it up by itself.
 
+Then (Savannah: "all of this copy the heading and body copy can be improved"): the setup card reworded in `packages/core/copy/homeStageB.js` (shared with web): "Make it yours", "Add something you love", "Tell us what you stream", "Never miss a release", each with a benefit line. The alerts step has its own heading now, no longer `EPISODE_ALERTS.promptAction`. Seen on the simulator; web Home story tests pass (12).
+
+Open question from Savannah ("where is the rest of home?"): by design a new account gets the short Home (setup card, Up next, one rail) until the card is finished or closed (`homeStageBMode` in `packages/core/homeStageB.js`). Recommended showing the full Home under the card; not changed, awaiting her yes.
+
 ## Waiting on Savannah
 
 - **Simulator run: she said "not now" (26 Dec 2026).** Two Dayzie simulators were running on the Mac. Until it is run, nothing above has been seen on a screen, and there are no before and after pictures. Ask again before starting one.

@@ -28,31 +28,33 @@ export const HOME_STAGE_B = {
   },
 
   setup: {
-    title: 'Get set up',
+    // Reworded so each line says what you get, not what to do (Savannah, 27 Dec 2026).
+    title: 'Make it yours',
     body: 'Three steps, about two minutes. Home fills in as you go.',
     progress: (done, total) => `${done} of ${total} done`,
     progressShort: (done, total) => `${done} of ${total}`,
-    dismiss: 'Close Get set up',
+    dismiss: 'Close setup',
     done: COMMON.done,
     stepNumber: (n) => `Step ${n}`,
     steps: {
       titles: {
         // No number to reach (Savannah, 27 Dec 2026): one title ticks the step.
-        title: 'Add your first title',
-        subDone: (count) => `${count} added · nice start`,
+        title: 'Add something you love',
+        subDone: (count) => `${count} added. Every one sharpens your picks`,
         // Each open step says what you get for doing it (Savannah, 27 Dec 2026).
-        subOpen: 'Your picks start matching your taste',
-        subOpenSearch: 'Search for one. Your picks start matching your taste',
+        subOpen: 'One title is enough to start your picks',
+        subOpenSearch: 'Search for one. It’s enough to start your picks',
       },
       services: {
-        title: 'Pick your services',
-        sub: 'See where to watch without opening every app',
-        subDone: (n) => `${n} ${n === 1 ? 'service' : 'services'} picked`,
+        title: 'Tell us what you stream',
+        sub: 'We’ll show what’s on the apps you pay for',
+        subDone: (n) => `${n} ${n === 1 ? 'service' : 'services'} picked. Change them anytime`,
       },
       alerts: {
-        title: EPISODE_ALERTS.promptAction,
-        sub: 'Know the day a new episode or release lands',
-        subDone: 'Alerts are on',
+        // The step's own heading; the button elsewhere still says "Turn on alerts".
+        title: 'Never miss a release',
+        sub: 'A heads-up the day new episodes land',
+        subDone: 'Alerts are on. We’ll only ping you for your titles',
         error: 'Couldn’t turn on alerts. Try again.',
       },
     },
