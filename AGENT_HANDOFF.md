@@ -107,6 +107,8 @@ Her screenshots (taken 12:38 to 12:43) showed things already changed in `c2c7149
 
 Then (Savannah: "action these"): "Import" moved to `COMMON.import` and the four modules read it; `signupLinks.generated.js` and `titleRenderer.generated.js` regenerated because they bundle `common.js` (merging redeploys the Supabase functions that use the first). Web Home story tests pass (12) with the new setup wording. Metro restarted for the simulator.
 
+Then (Savannah: "do the apple pop up but with our colour for the main button"): new local native module `apps/mobile/modules/plot-alert` presents `UIAlertController` itself with `colors.accent` as its tint, because React Native's `Alert` cannot be tinted. `Dialog.tsx` uses it for confirm and notice and falls back to `Alert.alert` when the module is missing (a build made before it). Action sheets (`choose`) are untouched and stay system blue. Needs a native rebuild: done for the simulator (pod install + xcodebuild in the LaCie worktree), seen pink on the push permission question. The next TestFlight build picks it up by itself.
+
 ## Waiting on Savannah
 
 - **Simulator run: she said "not now" (26 Dec 2026).** Two Dayzie simulators were running on the Mac. Until it is run, nothing above has been seen on a screen, and there are no before and after pictures. Ask again before starting one.

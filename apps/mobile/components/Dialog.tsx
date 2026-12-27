@@ -1,6 +1,7 @@
 /**
  * The app's confirm, notice and choice pop-ups, shown as the system's own:
- * an iOS alert for a yes/no question or a notice, and an iOS action sheet for
+ * an iOS alert for a yes/no question or a notice (shown by modules/plot-alert
+ * so its main button carries the brand color), and an iOS action sheet for
  * three or more ways forward (Savannah, 27 Dec 2026; step in
  * docs/ops/iphone-system-ui-plan.md).
  *
@@ -22,6 +23,8 @@ import { useMemo, type ReactNode } from 'react';
 import { ActionSheetIOS, Alert, Platform } from 'react-native';
 import { COMMON } from '@plot/core/copy/common.js';
 import { splitAtWordmark } from '@plot/core/wordmark.js';
+import { useTheme } from '../contexts/ThemeContext';
+import { showTintedAlert } from '../modules/plot-alert';
 
 export type ConfirmOptions = {
   title: string;
@@ -50,7 +53,13 @@ function plainTitle(title: string): string {
   return `${parts.before}${parts.spaceBefore ? ' ' : ''}Plot${parts.spaceAfter ? ' ' : ''}${parts.after}`;
 }
 
-function confirm(options: ConfirmOptions): Promise<boolean> {
+async function confirm(options: ConfirmOptions, tint: string): Promise<boolean> {
+  const picked = await showTintedAlert(plainTitle(options.title), options.message, [
+    { text: options.cancelLabel ?? COMMON.cancel, style: 'cancel' },
+    { text: options.confirmLabel ?? COMMON.confirm, style: options.destructive ? 'destructive' : 'default', preferred: !options.destructive },
+  ], tint);
+  if (picked != null) return picked === 1;
+  // No native module in this build: the plain system alert, in system blue.
   return new Promise<boolean>(resolve => {
     Alert.alert(plainTitle(options.title), options.message, [
       { text: options.cancelLabel ?? COMMON.cancel, style: 'cancel', onPress: () => resolve(false) },
@@ -59,8 +68,10 @@ function confirm(options: ConfirmOptions): Promise<boolean> {
   });
 }
 
-function notify(title: string, message?: string): void {
-  Alert.alert(plainTitle(title), message, [{ text: COMMON.done }]);
+function notify(title: string, message: string | undefined, tint: string): void {
+  void showTintedAlert(plainTitle(title), message, [{ text: COMMON.done, preferred: true }], tint).then(shown => {
+    if (shown == null) Alert.alert(plainTitle(title), message, [{ text: COMMON.done }]);
+  });
 }
 
 function choose(options: ChooseOptions): Promise<number | null> {
@@ -91,5 +102,13 @@ export function useDialog(): {
   choose: (options: ChooseOptions) => Promise<number | null>;
   dialog: ReactNode;
 } {
-  return useMemo(() => ({ confirm, notify, choose, dialog: null }), []);
+  // The main button is the brand color, not system blue (Savannah, 27 Dec 2026).
+  const { colors } = useTheme();
+  const tint = colors.accent;
+  return useMemo(() => ({
+    confirm: (options: ConfirmOptions) => confirm(options, tint),
+    notify: (title: string, message?: string) => notify(title, message, tint),
+    choose,
+    dialog: null,
+  }), [tint]);
 }
