@@ -25,7 +25,7 @@ import { isPremiumProfile } from '@plot/core/premium.js';
 import { DEFAULT_REGION } from '@plot/core/regions.js';
 import { DISCOVER_VIEW } from '@plot/core/copy/discoverView.js';
 import { useDiscover } from '@plot/core/useDiscover.js';
-import { usePlatformCharts } from '@plot/core/usePlatformCharts.js';
+import { chartsForServices, usePlatformCharts } from '@plot/core/usePlatformCharts.js';
 import { outThisWeek, weekdayShort } from '@plot/core/homeStageB.js';
 import { HOME_STAGE_B } from '@plot/core/copy/homeStageB.js';
 import { SHARING } from '@plot/core/copy/sharing.js';
@@ -63,8 +63,10 @@ function weekDays(todayStr: string, eventDates: Set<string>) {
 }
 
 export default function HomeShelvesStageB({
-  hideKids, todayStr, events, upNextRows, forYou, outThisWeekShelf, reminders,
+  hideKids, todayStr, events, upNextRows, forYou, outThisWeekShelf, reminders, onPickServices,
 }: {
+  /** Opens the services picker, from the Top 10 chart's banner. */
+  onPickServices: () => void;
   hideKids: boolean;
   todayStr: string;
   events: any[];
@@ -100,7 +102,9 @@ export default function HomeShelvesStageB({
     today: todayStr,
   });
   const [dayOpen, setDayOpen] = useState<{ key: string; label: string } | null>(null);
-  const platforms = usePlatformCharts() as ChartPlatform[];
+  // The default platforms until services are picked, then theirs.
+  const services: { name?: string }[] = profile?.streaming_providers ?? [];
+  const platforms = chartsForServices(usePlatformCharts() as ChartPlatform[], services);
   const open = (id: number, mediaType: 'movie' | 'tv') => openPanel(id, mediaType, { enter: 'right' });
   const share = (id: number, mediaType: string, name: string) => shareLink({
     url: buildTitleShareUrl({ tmdbId: id, mediaType, source: 'home' }),
@@ -143,7 +147,7 @@ export default function HomeShelvesStageB({
     weekly: <PosterShelf key="weekly" title={P.weekly.title} sub={P.weekly.sub} tiles={tiles(data.weekly, kindWord, (_item, i) => `#${i + 1}`)} />,
     streaming: <PosterShelf key="streaming" title={P.streaming.title} sub={P.streaming.sub} tiles={tiles(data.streamingMovies, () => P.captions.rentOrBuy)} />,
     anticipated: <PosterShelf key="anticipated" title={P.anticipated.title} sub={P.anticipated.sub} tiles={tiles(data.anticipatedMovies, () => P.captions.comingSoon)} />,
-    platforms: <PlatformChartCard key="platforms" platforms={platforms} onOpen={open} />,
+    platforms: <PlatformChartCard key="platforms" platforms={platforms} onOpen={open} onCustomize={services.length === 0 ? onPickServices : undefined} />,
   };
   const at = (i: number) => (slots[i] ? movable[slots[i] as string] ?? null : null);
   const shelfLabels: Record<string, string> = { weekly: P.weekly.title, streaming: P.streaming.title, anticipated: P.anticipated.title, platforms: P.charts.title };

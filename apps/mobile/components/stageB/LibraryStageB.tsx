@@ -339,12 +339,43 @@ export default function LibraryStageB({ embedded = false, onSubView }: { embedde
     </View>
   ) : null;
 
+  const tools = (
+    <View style={styles.tools}>
+      <TouchableOpacity
+        style={styles.tool}
+        onPress={openSheet}
+        accessibilityRole="button"
+        accessibilityLabel={filterCount > 0 ? PG.filtersOn(filterCount) : PG.sortAndFilter}
+      >
+        <Icon name="sort" size={20} color={colors.textPrimary} />
+        {filterCount > 0 ? (
+          <View style={styles.toolBadge} pointerEvents="none">
+            <Text style={styles.toolBadgeText}>{filterCount}</Text>
+          </View>
+        ) : null}
+      </TouchableOpacity>
+      {screenReadOnly ? null : (
+        <TouchableOpacity style={styles.tool} onPress={requestCreate} accessibilityRole="button" accessibilityLabel={L.newList}>
+          <Icon name="plus" size={20} color={colors.textPrimary} />
+        </TouchableOpacity>
+      )}
+      <TouchableOpacity
+        style={styles.tool}
+        onPress={toggleSearch}
+        accessibilityRole="button"
+        accessibilityLabel={PG.search}
+        accessibilityState={{ expanded: searching }}
+      >
+        <Icon name={searching ? 'close' : 'search'} size={20} color={colors.textPrimary} />
+      </TouchableOpacity>
+    </View>
+  );
   const chips = (
     <ScrollView
       horizontal
       showsHorizontalScrollIndicator={false}
-      style={styles.bleed}
-      contentContainerStyle={styles.chips}
+      style={embedded ? styles.bleedStart : styles.bleed}
+      contentContainerStyle={embedded ? styles.chipsEmbedded : styles.chips}
       accessibilityRole="radiogroup"
       accessibilityLabel={L.kindsLabel}
     >
@@ -380,9 +411,11 @@ export default function LibraryStageB({ embedded = false, onSubView }: { embedde
       >
         {onPage ? (
           <View style={styles.top}>
+            {/* Inside the profile tab your picture is already above this, so the
+                tools sit at the end of the chips row, not on a row alone (Savannah, 27 Dec 2026). */}
+            {embedded ? null : (
             <View style={styles.head}>
-              {/* Inside the profile tab your picture is already above this. */}
-              {embedded ? <View /> : (
+              {(
                 <TouchableOpacity
                   style={styles.avatar}
                   activeOpacity={0.8}
@@ -396,36 +429,9 @@ export default function LibraryStageB({ embedded = false, onSubView }: { embedde
                     : <Text style={styles.avatarInitial}>{initial}</Text>}
                 </TouchableOpacity>
               )}
-              <View style={styles.tools}>
-                <TouchableOpacity
-                  style={styles.tool}
-                  onPress={openSheet}
-                  accessibilityRole="button"
-                  accessibilityLabel={filterCount > 0 ? PG.filtersOn(filterCount) : PG.sortAndFilter}
-                >
-                  <Icon name="sort" size={20} color={colors.textPrimary} />
-                  {filterCount > 0 ? (
-                    <View style={styles.toolBadge} pointerEvents="none">
-                      <Text style={styles.toolBadgeText}>{filterCount}</Text>
-                    </View>
-                  ) : null}
-                </TouchableOpacity>
-                {screenReadOnly ? null : (
-                  <TouchableOpacity style={styles.tool} onPress={requestCreate} accessibilityRole="button" accessibilityLabel={L.newList}>
-                    <Icon name="plus" size={20} color={colors.textPrimary} />
-                  </TouchableOpacity>
-                )}
-                <TouchableOpacity
-                  style={styles.tool}
-                  onPress={toggleSearch}
-                  accessibilityRole="button"
-                  accessibilityLabel={PG.search}
-                  accessibilityState={{ expanded: searching }}
-                >
-                  <Icon name={searching ? 'close' : 'search'} size={20} color={colors.textPrimary} />
-                </TouchableOpacity>
-              </View>
+              {tools}
             </View>
+            )}
             {embedded ? null : <Text style={styles.heading} numberOfLines={1} accessibilityRole="header">{PG.heading}</Text>}
             {searching ? (
               <SearchField
@@ -439,7 +445,12 @@ export default function LibraryStageB({ embedded = false, onSubView }: { embedde
                 returnKeyType="search"
               />
             ) : null}
-            {chips}
+            {embedded ? (
+              <View style={styles.chipsRow}>
+                <View style={styles.chipsFill}>{chips}</View>
+                {tools}
+              </View>
+            ) : chips}
             {narrowed ? (
               <View style={styles.filtersLine} accessibilityLiveRegion="polite">
                 <Text style={styles.filtersText} numberOfLines={1}>{PG.filtersLine(page.total, filterNames)}</Text>
@@ -588,8 +599,10 @@ export default function LibraryStageB({ embedded = false, onSubView }: { embedde
                       hitSlop={{ top: 7, bottom: 7 }}
                       accessibilityRole="radio"
                       accessibilityState={{ selected: on }}
+                      accessibilityLabel={VIEW_LABELS[id]}
                     >
-                      <Text style={[styles.viewText, on && styles.viewTextOn]} numberOfLines={1}>{VIEW_LABELS[id]}</Text>
+                      {/* Icons, not the words Grid and List (Savannah, 27 Dec 2026); the words are still spoken. */}
+                      <Icon name={id} size={18} color={on ? colors.textPrimary : colors.textMuted} />
                     </TouchableOpacity>
                   );
                 })}
@@ -879,6 +892,10 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
   top: { gap: 14 },
   // A sideways row runs to the screen's edges; its first item lines up with the page.
   bleed: { flexGrow: 0, marginHorizontal: -spacing.lg },
+  bleedStart: { flexGrow: 0, marginLeft: -spacing.lg },
+  chipsRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, marginRight: -spacing.sm },
+  chipsFill: { flex: 1, minWidth: 0 },
+  chipsEmbedded: { flexDirection: 'row', gap: spacing.sm, paddingLeft: spacing.lg, paddingRight: spacing.sm },
 
   // ── Your picture, then Sort and filter, New list and Search ──
   head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm, minHeight: 44 },
@@ -893,7 +910,7 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
   filtersText: { flex: 1, minWidth: 0, fontFamily: fontFamily.sansMedium, fontSize: fontSize.sm, lineHeight: 18, color: colors.textSecondary },
   back: { marginLeft: -4, padding: 4 },
   heading: { fontFamily: fontFamily.display, fontSize: 32, lineHeight: 36, letterSpacing: -0.64, color: colors.textPrimary },
-  tools: { flexDirection: 'row', gap: spacing.xs },
+  tools: { flexDirection: 'row' },
   tool: { width: 44, height: 44, borderRadius: radii.pill, alignItems: 'center', justifyContent: 'center' },
 
   // ── Kind chips ──
@@ -910,7 +927,7 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
   moreText: { fontFamily: fontFamily.sansMedium, fontSize: fontSize.sm, color: colors.textSecondary },
   count: { flexShrink: 1, fontFamily: fontFamily.sansBold, fontSize: fontSize.md, lineHeight: 22, color: colors.textSecondary },
   views: { flexDirection: 'row', gap: spacing.xs, padding: spacing.xs, borderRadius: radii.pill, backgroundColor: colors.surface },
-  viewOption: { paddingVertical: 6, paddingHorizontal: 14, borderRadius: radii.pill },
+  viewOption: { width: 36, height: 30, alignItems: 'center', justifyContent: 'center', borderRadius: radii.pill },
   viewOptionOn: { backgroundColor: colors.surfaceRaised },
   viewText: { fontFamily: fontFamily.sansMedium, fontSize: fontSize.sm, lineHeight: 18, color: colors.textSecondary },
   viewTextOn: { color: colors.textPrimary },

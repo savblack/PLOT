@@ -146,6 +146,9 @@ function CardFace({ face, base, onNext, styles, colors }: {
   );
 }
 
+// How far the card lifts in the swipe-up hint.
+const HINT_LIFT = 96;
+
 /** Reduce Motion: the cards change in place, with no slide. */
 function useReduceMotion(): boolean {
   const [on, setOn] = useState(false);
@@ -160,8 +163,12 @@ function useReduceMotion(): boolean {
 
 export default function FeedCard({
   artUri, tabs, actions, eyebrow, title, meta, line, extra, footer, toast, onOpen, openLabel,
-  onNext, onPrevious, nextLabel, onRefresh, refreshLabel, bar, media, children,
+  onNext, onPrevious, nextLabel, onRefresh, refreshLabel, bar, media, children, hint = false, onHinted,
 }: {
+  /** Show how to move on: the card lifts and drops back twice, once. Skipped under Reduce Motion. */
+  hint?: boolean;
+  /** The hint has played (or was skipped), so it is not shown again. */
+  onHinted?: () => void;
   artUri?: string | null;
   tabs: FeedTab[];
   actions: FeedAction[];
@@ -222,6 +229,21 @@ export default function FeedCard({
   });
 
   const settle = () => Animated.spring(drag, { toValue: 0, useNativeDriver: true, speed: 18, bounciness: 4 }).start();
+  // The swipe-up hint: the card lifts a little and drops back, twice.
+  const hinted = useRef(false);
+  useEffect(() => {
+    if (!hint || hinted.current || !onNext) return undefined;
+    hinted.current = true;
+    if (reduceMotion) { onHinted?.(); return undefined; }
+    const lift = () => Animated.sequence([
+      Animated.timing(drag, { toValue: -HINT_LIFT, duration: 380, easing: Easing.out(Easing.cubic), useNativeDriver: true }),
+      Animated.spring(drag, { toValue: 0, useNativeDriver: true, speed: 14, bounciness: 6 }),
+    ]);
+    const run = Animated.sequence([Animated.delay(700), lift(), Animated.delay(150), lift()]);
+    run.start(({ finished }) => { if (finished) onHinted?.(); });
+    return undefined;
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- plays once, when first asked for
+  }, [hint, reduceMotion]);
   /** Move to the next (1) or previous (-1) card, from where the finger left this one. */
   const go = (dir: 1 | -1, from = 0) => {
     if (moving.current) return;
@@ -259,7 +281,7 @@ export default function FeedCard({
   const [pan] = useState(() => PanResponder.create({
     onMoveShouldSetPanResponder: (e, g) => !moving.current && e.nativeEvent.pageY - g.dy > live.current.tabsBottom
       && ((Math.abs(g.dy) > 12 && Math.abs(g.dy) > Math.abs(g.dx) * 1.5) || (g.dx < -12 && Math.abs(g.dx) > Math.abs(g.dy) * 1.5)),
-    onPanResponderGrant: (_e, g) => { sideways.current = Math.abs(g.dx) > Math.abs(g.dy); },
+    onPanResponderGrant: (_e, g) => { drag.stopAnimation(); sideways.current = Math.abs(g.dx) > Math.abs(g.dy); },
     onPanResponderMove: (_e, g) => {
       if (sideways.current) return;
       const { onNext: next, onPrevious: previous, onRefresh: refresh } = live.current;

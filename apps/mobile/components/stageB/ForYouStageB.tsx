@@ -20,9 +20,9 @@
  * link out to the purchase (usePremiumCheckout `allowed`, the US storefront);
  * elsewhere the pick shows with no saves, so there is never a dead button.
  */
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { Animated, Pressable, ScrollView, StyleSheet, Text, TouchableOpacity, View, useWindowDimensions } from 'react-native';
-import { useRouter, type Href } from 'expo-router';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { AccessibilityInfo, Animated, Pressable, ScrollView, StyleSheet, Text, TouchableOpacity, View, useWindowDimensions } from 'react-native';
+import { useFocusEffect, useRouter, type Href } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRecommendationShelves } from '@plot/core/useHomeShelves.js';
 import { useForYou } from '@plot/core/useForYou.js';
@@ -30,7 +30,7 @@ import { useMediaLibrary } from '@plot/core/useMediaLibrary.js';
 import { MEDIA_CATALOG_ENABLED } from '@plot/core/features.js';
 import { CATALOG_SEARCH } from '@plot/core/copy/searchPalette.js';
 import {
-  firstSentence, forYouMeta, forYouPersonalSeenKey, isPersonalPick, reasonText, FOR_YOU_FILTERS,
+  firstSentence, forYouMeta, forYouPersonalSeenKey, forYouSwipeHintSeenKey, isPersonalPick, reasonText, FOR_YOU_FILTERS, FOR_YOU_PERSONAL_AFTER,
   type ForYouReason,
 } from '@plot/core/forYou.js';
 import { titleForView } from '@plot/core/navigation.js';
@@ -71,12 +71,13 @@ const KINDS: Record<string, string> = { ...ONBOARDING_FLOW.pick5.kinds, ...CATAL
 // shelves. AsyncStorage answers later, which useForYou allows for.
 const STORAGE = { getItem: (key: string) => readStorage(key), setItem: writeStorage };
 // useForYou sends only strings, numbers and booleans, which is what this app's track takes.
-const trackFeed = (event: string, props?: Record<string, unknown>) => track(event, props as AnalyticsProps);
 const STARS = [1, 2, 3, 4, 5];
 // The trailer frame needs this much screen height (it would meet the action rail on a shorter phone), and waits this long.
 const TRAILER_MIN_HEIGHT = 780;
 const TRAILER_WAIT_MS = 700;
 const TRAILER_FADE_MS = 350;
+// How long "Picks are getting personal" stays before it fades out.
+const PERSONAL_HOLD_MS = 3000;
 // Past this the loading pill leaves; a late trailer still fades in.
 const TRAILER_GIVE_UP_MS = 20000;
 // The ink colour, in both themes: chips drawn over artwork use it for text on a light chip.
@@ -117,6 +118,26 @@ export default function ForYouStageB({ initialFilter = null }: { initialFilter?:
     userId,
     storage: STORAGE,
   });
+  // The tab loads in the background at app start (lazy: false in the tab
+  // layout) so it is ready when tapped, with no loading page (Savannah,
+  // 27 Dec 2026). Being loaded is not being seen: "viewed" is counted, and a
+  // trailer plays, only once the tab is on screen.
+  const [focused, setFocused] = useState(false);
+  const seen = useRef(false);
+  const heldView = useRef<Record<string, unknown> | undefined | null>(null);
+  useFocusEffect(useCallback(() => {
+    setFocused(true);
+    if (!seen.current) {
+      seen.current = true;
+      if (heldView.current !== null) track(EVENTS.FOR_YOU_VIEWED, heldView.current as AnalyticsProps);
+      heldView.current = null;
+    }
+    return () => setFocused(false);
+  }, []));
+  const trackFeed = useCallback((event: string, props?: Record<string, unknown>) => {
+    if (event === EVENTS.FOR_YOU_VIEWED && !seen.current) { heldView.current = props; return; }
+    track(event, props as AnalyticsProps);
+  }, []);
   const feed = useForYou({ tmdb, userId, storage: STORAGE, history, watchlist, watching, recs, track: trackFeed, media, access: planAccess, initialFilter });
 
   // Asks for the storefront only once a locked pick is on screen.
@@ -137,11 +158,39 @@ export default function ForYouStageB({ initialFilter = null }: { initialFilter?:
     readStorage(forYouPersonalSeenKey(userId)).then(seen => { if (active) setPersonalNew({ userId, fresh: !seen }); });
     return () => { active = false; };
   }, [userId]);
-  const showPersonal = !!personalNew?.fresh && personalNew.userId === userId
-    && feed.index === 0 && feed.filter === 'all' && isPersonalPick(current);
+  // The swipe-up hint plays the first time For You is opened on this device.
+  const [swipeHint, setSwipeHint] = useState(false);
   useEffect(() => {
-    if (showPersonal && userId) void writeStorage(forYouPersonalSeenKey(userId), '1');
-  }, [showPersonal, userId]);
+    if (!userId) return undefined;
+    let active = true;
+    readStorage(forYouSwipeHintSeenKey(userId)).then(done => { if (active) setSwipeHint(!done); });
+    return () => { active = false; };
+  }, [userId]);
+  const [screenReader, setScreenReader] = useState(false);
+  useEffect(() => {
+    let alive = true;
+    void AccessibilityInfo.isScreenReaderEnabled().then(on => { if (alive) setScreenReader(on); }).catch(() => {});
+    const sub = AccessibilityInfo.addEventListener('screenReaderChanged', setScreenReader);
+    return () => { alive = false; sub.remove(); };
+  }, []);
+  // It waits for a few picks to go by, then shows for a moment and fades out.
+  const personalDue = !!personalNew?.fresh && personalNew.userId === userId && focused
+    && feed.index >= FOR_YOU_PERSONAL_AFTER && feed.filter === 'all' && isPersonalPick(current);
+  const [showPersonal, setShowPersonal] = useState(false);
+  const personalFired = useRef(false);
+  const [personalFade] = useState(() => new Animated.Value(0));
+  useEffect(() => {
+    if (!personalDue || personalFired.current || !userId) return undefined;
+    personalFired.current = true;
+    void writeStorage(forYouPersonalSeenKey(userId), '1');
+    setShowPersonal(true);
+    Animated.sequence([
+      Animated.timing(personalFade, { toValue: 1, duration: 250, useNativeDriver: true }),
+      Animated.delay(PERSONAL_HOLD_MS),
+      Animated.timing(personalFade, { toValue: 0, duration: 600, useNativeDriver: true }),
+    ]).start(() => setShowPersonal(false));
+    return undefined;
+  }, [personalDue, userId, personalFade]);
 
   const shareCurrent = (id: number, mediaType: string, name: string) => shareLink({
     url: buildTitleShareUrl({ tmdbId: id, mediaType, source: 'for_you' }),
@@ -249,10 +298,12 @@ export default function ForYouStageB({ initialFilter = null }: { initialFilter?:
     );
   } else if (showPersonal) {
     toast = (
-      <GlassSurface radius={radii.pill} onArtwork style={[styles.toast, styles.toastNote]}>
-        <Icon name="forYou" size={14} color={colors.imageTextPrimary} />
-        <Text style={styles.toastText} numberOfLines={1}>{F.personal}</Text>
-      </GlassSurface>
+      <Animated.View style={{ opacity: personalFade }} pointerEvents="none">
+        <GlassSurface radius={radii.pill} onArtwork style={[styles.toast, styles.toastNote]}>
+          <Icon name="forYou" size={14} color={colors.imageTextPrimary} />
+          <Text style={styles.toastText} numberOfLines={1}>{F.personal}</Text>
+        </GlassSurface>
+      </Animated.View>
     );
   }
 
@@ -276,12 +327,16 @@ export default function ForYouStageB({ initialFilter = null }: { initialFilter?:
             </TouchableOpacity>
           </>
         )}
-        footer={hasNext ? (
+        // No "Next pick" line (Savannah, 27 Dec 2026): the first visit shows the
+        // swipe instead. VoiceOver cannot swipe a card, so it keeps the button.
+        footer={hasNext && screenReader ? (
           <View style={styles.nextRow}>
             <View style={styles.nextIcon}><Icon name="chevronRight" size={16} color={colors.imageTextPrimary} /></View>
             <Text style={styles.nextText}>{HOME_STAGE_B.forYou.next}</Text>
           </View>
         ) : undefined}
+        hint={swipeHint && focused && hasNext}
+        onHinted={() => { setSwipeHint(false); if (userId) void writeStorage(forYouSwipeHintSeenKey(userId), '1'); }}
         toast={toast}
         onOpen={openCurrent}
         openLabel={F.open(title)}
@@ -289,7 +344,7 @@ export default function ForYouStageB({ initialFilter = null }: { initialFilter?:
         onPrevious={hasPrevious ? previous : undefined}
         nextLabel={F.nextLabel}
         onRefresh={() => { tapLight(); feed.refresh(); }}
-        media={trailerKey ? <FeedTrailer key={trailerKey} videoKey={trailerKey} onPlayed={() => track(EVENTS.FOR_YOU_TRAILER_PLAYED, { media_type: current.item.media_type })} /> : undefined}
+        media={trailerKey && focused ? <FeedTrailer key={trailerKey} videoKey={trailerKey} onPlayed={() => track(EVENTS.FOR_YOU_TRAILER_PLAYED, { media_type: current.item.media_type })} /> : undefined}
         refreshLabel={F.refreshHint}
       >
         {state.seen && !state.hidden ? <RateBox feed={feed} title={title} styles={styles} /> : state.hidden ? <HiddenBox feed={feed} title={title} styles={styles} /> : undefined}

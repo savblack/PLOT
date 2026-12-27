@@ -65,7 +65,8 @@ import GlassSurface from '../GlassSurface';
 import { getLanguageModelStatus } from '../../modules/plot-language-model';
 import HomeShelvesStageB from './HomeShelvesStageB';
 import { CustomizeHomeLink } from './CustomizeHomeSheet';
-import { ImageCard, PosterShelf, type CardAction, type ShelfTile } from './HomeSections';
+import { ImageCard, PlatformChartCard, PosterShelf, type CardAction, type ChartPlatform, type ShelfTile } from './HomeSections';
+import { chartsForServices, usePlatformCharts } from '@plot/core/usePlatformCharts.js';
 import { useUserArtwork } from '@plot/core/useUserArtwork.js';
 import { forYouPrefsKey, hideCard, parseForYouPrefs, serialiseForYouPrefs, starsByTitle } from '@plot/core/forYou.js';
 
@@ -115,7 +116,7 @@ export default function HomeStageB() {
   // rows, not homeMediaCount: the rows stay up through a reload, so the count never dips.
   const ownCount = titlesCount + media.rows.length;
   const setup = useMemo(
-    () => deriveHomeSetup({ titlesCount: ownCount, servicesCount: services.length, alertsOn: alerts.on }),
+    () => deriveHomeSetup({ titlesCount: ownCount, servicesCount: services.length, alertsOn: alerts.on, servicesStep: false }),
     [ownCount, services.length, alerts.on],
   );
   // Until the lists and the alerts choice have loaded nobody is "new": the
@@ -144,6 +145,7 @@ export default function HomeStageB() {
   const mode: Mode = settled && dismissedRead ? homeStageBMode({ setup, state: { dismissed }, titlesCount: ownCount, readOnly: !!screenReadOnly }) : 'returning';
   const isNew = mode !== 'returning';
   const [servicesOpen, setServicesOpen] = useState(false);
+  const chartPlatforms = usePlatformCharts() as ChartPlatform[];
   const [alertsBusy, setAlertsBusy] = useState(false);
 
   // The phone's own notifications first; if the phone says no, alerts inside
@@ -624,6 +626,7 @@ export default function HomeStageB() {
             forYou={forYouImage}
             outThisWeekShelf={outShelf}
             reminders={{ on: alerts.on, busy: alerts.busy, turnOn: alerts.turnOn, notify }}
+            onPickServices={() => setServicesOpen(true)}
           />
         ) : (
           <>
@@ -672,6 +675,12 @@ export default function HomeStageB() {
                 </ScrollView>
               </View>
             ))}
+            {/* The Top 10 charts from the start, on the default platforms (Savannah, 27 Dec 2026). */}
+            <PlatformChartCard
+              platforms={chartsForServices(chartPlatforms, services)}
+              onOpen={(id, mediaType) => openPanel(id, mediaType, { enter: 'right' })}
+              onCustomize={services.length === 0 ? () => setServicesOpen(true) : undefined}
+            />
             {/* Customize Home before Get set up is finished, not only after (iPhone test pass, 22 Dec 2026). */}
             <CustomizeHomeLink />
           </>

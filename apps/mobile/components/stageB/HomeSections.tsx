@@ -229,7 +229,11 @@ export function PosterShelf({ title, sub, tiles, onSeeAll, seeAllLabel }: {
 export type ChartRow = { id: number; title: string; poster_path: string | null; media_type: 'movie' | 'tv'; _rank: number };
 export type ChartPlatform = { key: string; id: string; name: string; logo_path: string | null; movies: ChartRow[]; tv: ChartRow[] };
 
-export function PlatformChartCard({ platforms, onOpen }: { platforms: ChartPlatform[]; onOpen: (id: number, mediaType: 'movie' | 'tv') => void }) {
+export function PlatformChartCard({ platforms, onOpen, onCustomize }: {
+  platforms: ChartPlatform[]; onOpen: (id: number, mediaType: 'movie' | 'tv') => void;
+  /** Opens the services picker. Given while no services are picked: the chart shows the default platforms and says so. */
+  onCustomize?: () => void;
+}) {
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const art = useUserArtwork();
@@ -247,6 +251,14 @@ export function PlatformChartCard({ platforms, onOpen }: { platforms: ChartPlatf
         <Text style={styles.shelfSub}>{P.charts.sub}</Text>
       </View>
       <View style={styles.chart}>
+        {onCustomize ? (
+          <View style={styles.chartBanner}>
+            <Text style={styles.chartBannerText}>{P.charts.customize.body}</Text>
+            <TouchableOpacity onPress={onCustomize} activeOpacity={0.75} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }} accessibilityRole="button">
+              <Text style={styles.chartBannerAction}>{P.charts.customize.action}</Text>
+            </TouchableOpacity>
+          </View>
+        ) : null}
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chartPlatforms}>
           {platforms.map((p, i) => {
             const on = i === pick;
@@ -349,6 +361,9 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
   tileCaption: { fontFamily: fontFamily.sansMedium, fontSize: fontSize.sm, lineHeight: 18, color: colors.textMuted },
 
   // Top 10 by platform
+  chartBanner: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingVertical: spacing.sm, paddingHorizontal: spacing.md, borderRadius: 14, backgroundColor: colors.accentDim },
+  chartBannerText: { flex: 1, minWidth: 0, fontFamily: fontFamily.sansMedium, fontSize: fontSize.sm, lineHeight: 18, color: colors.textPrimary },
+  chartBannerAction: { fontFamily: fontFamily.sansBold, fontSize: fontSize.sm, lineHeight: 18, color: colors.accentText },
   chart: { gap: spacing.md, padding: spacing.lg, borderWidth: 1, borderColor: colors.border, borderRadius: 24, backgroundColor: colors.surface },
   chartPlatforms: { gap: spacing.md },
   platform: { alignItems: 'center', gap: 6, width: 64 },

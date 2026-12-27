@@ -122,6 +122,17 @@ export function forYouPrefsKey(userId) {
   return `plot.forYou.${userId}`;
 }
 
+/** Where a device notes that the swipe-up hint on For You has played. @param {string} userId */
+export function forYouSwipeHintSeenKey(userId) {
+  return `plot.forYou.swipeHintSeen.${userId}`;
+}
+
+/**
+ * "Picks are getting personal" waits until someone has moved through this many
+ * picks, so it follows something they did (Savannah, 27 Dec 2026). iPhone only so far.
+ */
+export const FOR_YOU_PERSONAL_AFTER = 3;
+
 /** Where a device notes that "Picks are getting personal" has been shown. @param {string} userId */
 export function forYouPersonalSeenKey(userId) {
   return `plot.forYou.personalSeen.${userId}`;

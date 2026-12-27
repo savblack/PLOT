@@ -75,12 +75,14 @@ export function serialiseHomeSetup(state) {
  */
 
 /**
- * @param {{ titlesCount?: number, servicesCount?: number, alertsOn?: boolean }} signals
+ * @param {{ titlesCount?: number, servicesCount?: number, alertsOn?: boolean, servicesStep?: boolean }} signals
  *   titlesCount: titles saved, being watched or logged, books and games included. servicesCount:
- *   streaming services on the profile. alertsOn: alerts reach this person.
+ *   streaming services on the profile. alertsOn: alerts reach this person. servicesStep: false
+ *   where picking services is asked somewhere else (iPhone asks on the Top 10 chart;
+ *   Savannah, 27 Dec 2026), so the card has two steps.
  * @returns {{ steps: HomeSetupStep[], doneCount: number, total: number, allDone: boolean, titlesCount: number }}
  */
-export function deriveHomeSetup({ titlesCount = 0, servicesCount = 0, alertsOn = false } = {}) {
+export function deriveHomeSetup({ titlesCount = 0, servicesCount = 0, alertsOn = false, servicesStep = true } = {}) {
   const count = Math.max(0, Math.floor(Number(titlesCount) || 0));
   /** @type {Record<HomeSetupStepId, boolean>} */
   const done = {
@@ -88,8 +90,9 @@ export function deriveHomeSetup({ titlesCount = 0, servicesCount = 0, alertsOn =
     services: Number(servicesCount) > 0,
     alerts: alertsOn === true,
   };
-  const firstOpen = HOME_SETUP_STEP_IDS.find(id => !done[id]);
-  const steps = HOME_SETUP_STEP_IDS.map((id, i) => ({ id, number: i + 1, done: done[id], current: id === firstOpen }));
+  const ids = servicesStep ? HOME_SETUP_STEP_IDS : HOME_SETUP_STEP_IDS.filter(id => id !== 'services');
+  const firstOpen = ids.find(id => !done[id]);
+  const steps = ids.map((id, i) => ({ id, number: i + 1, done: done[id], current: id === firstOpen }));
   const doneCount = steps.filter(s => s.done).length;
   return { steps, doneCount, total: steps.length, allDone: doneCount === steps.length, titlesCount: count };
 }

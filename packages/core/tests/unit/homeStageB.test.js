@@ -183,3 +183,11 @@ test('Up next rows read like the mockup', async () => {
   assert.deepEqual(upNextText(film, filmDetail, { ...opts, isNew: true }), { eyebrow: 'Movie · 2h 46m', meta: 'Ready when you are · Service A' });
   assert.deepEqual(upNextText(film, undefined, { ...opts, isNew: false }), { eyebrow: 'Movie', meta: 'On your watchlist' });
 });
+
+test('the card has two steps where services are asked elsewhere', () => {
+  const two = deriveHomeSetup({ titlesCount: 1, servicesCount: 0, alertsOn: true, servicesStep: false });
+  assert.deepEqual(two.steps.map(s => s.id), ['titles', 'alerts']);
+  assert.deepEqual(two.steps.map(s => s.number), [1, 2]);
+  assert.equal(two.allDone, true);
+  assert.equal(deriveHomeSetup({ titlesCount: 1, alertsOn: true }).allDone, false);
+});

@@ -113,6 +113,15 @@ Then (Savannah: "all of this copy the heading and body copy can be improved"): t
 
 Open question from Savannah ("where is the rest of home?"): by design a new account gets the short Home (setup card, Up next, one rail) until the card is finished or closed (`homeStageBMode` in `packages/core/homeStageB.js`). Recommended showing the full Home under the card; not changed, awaiting her yes.
 
+## Home charts, Library tools, For You (27 Dec 2026, Savannah, six messages in one turn)
+
+- Top 10 chart on new accounts' Home too, on the default platforms until services are picked, then only theirs (`chartsForServices` in `packages/core/usePlatformCharts.js`, tested). A banner on the chart ("These are the most popular platforms. Pick the ones you want to see." / Customize) opens the services picker while none are picked. NOT seen on the simulator: Staging's `platform_charts` table is empty, so the card hides itself.
+- "Tell us what you stream" removed from the iPhone setup card: `deriveHomeSetup({ servicesStep: false })`. Web still has three steps. Savannah: "this whole panel needs a rethink"; ideas sent, nothing built.
+- Library inside the profile tab: sort, plus and search sit at the end of the chips row. Grid/List switch is two icons (`grid`, `list` added to `packages/core/icons.js`). Seen.
+- For You loads with the app (`lazy: false` on its tab) so no loading page on tap; `for_you_viewed` and the trailer wait until the tab is on screen. Seen: content 0.4s after the tap.
+- "Picks are getting personal" waits for three picks (`FOR_YOU_PERSONAL_AFTER`), shows 3s, fades out. NOT seen (the test account had already used its one showing).
+- "Next pick" line removed from For You (kept for VoiceOver). First visit: the card lifts twice (`hint` on `FeedCard`), once per device (`forYouSwipeHintSeenKey`). Seen with a temporary key.
+
 ## Waiting on Savannah
 
 - **Simulator run: she said "not now" (26 Dec 2026).** Two Dayzie simulators were running on the Mac. Until it is run, nothing above has been seen on a screen, and there are no before and after pictures. Ask again before starting one.

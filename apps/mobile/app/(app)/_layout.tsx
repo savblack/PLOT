@@ -118,6 +118,8 @@ function StageBTabsLayout() {
             key={item.id}
             name={STAGE_B_ROUTES[item.id]}
             options={{
+              // For You loads with the app, so tapping it never shows a loading page (Savannah, 27 Dec 2026).
+              lazy: item.id !== 'for-you',
               title: item.id === 'my-lists' ? LIBRARY_STAGE_B.page.you.tab : item.label,
               tabBarAccessibilityLabel: item.id === 'my-lists' ? LIBRARY_STAGE_B.page.you.tab : item.label,
               tabBarIcon: ({ color, focused }) => (item.id === 'my-lists'
