@@ -122,6 +122,13 @@ Open question from Savannah ("where is the rest of home?"): by design a new acco
 - "Picks are getting personal" waits for three picks (`FOR_YOU_PERSONAL_AFTER`), shows 3s, fades out. NOT seen (the test account had already used its one showing).
 - "Next pick" line removed from For You (kept for VoiceOver). First visit: the card lifts twice (`hint` on `FeedCard`), once per device (`forYouSwipeHintSeenKey`). Seen with a temporary key.
 
+## Full Home, one-action setup card, faster trailers (27 Dec 2026, Savannah)
+
+- Full Home for new accounts on iPhone: `FULL_HOME_FOR_NEW` in `HomeStageB.tsx` makes the layout 'returning' while `homeStageBMode` still decides whether the setup card shows. The old short-page code is still there behind the flag. Web is unchanged (still the short page). Home opens on the page, not the Up next cards, while the card shows.
+- Setup card is now `SetupNext`: only the next step, as a heading, a benefit line and one pink button ("Find a title" / "Turn on alerts"), with "Step 2 of 2" and the X. `SetupStep` removed. New copy keys `setup.stepOf`, `steps.*.action`.
+- Trailers: `TrailerDeck` in `TrailerPlayer.tsx` is one WebView kept loaded for the whole feed; each pick calls `loadVideoById` instead of building a new player. Wait before starting cut 700ms to 250ms. `titleTrailerKeys` (core, tested) gives up to three candidates; a refused video, or one not playing after 8s, is followed by the next. Timed on the simulator: first trailer about 8s after first opening For You, later picks about 2.5 to 3.5s after the swipe. Two picks showed no trailer and no pill (no YouTube video listed, most likely; not confirmed).
+- Metro restarted for this (task `bykrpbysa`, 2h limit).
+
 ## Waiting on Savannah
 
 - **Simulator run: she said "not now" (26 Dec 2026).** Two Dayzie simulators were running on the Mac. Until it is run, nothing above has been seen on a screen, and there are no before and after pictures. Ask again before starting one.

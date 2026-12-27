@@ -249,10 +249,24 @@ export function titleInTheaters(details, mediaType, hasOffers, now = Date.now())
  * @returns {string | null}
  */
 export function titleTrailerKey(details) {
+  return titleTrailerKeys(details)[0] ?? null;
+}
+
+/**
+ * Every YouTube video worth trying as the trailer, best first: trailers, then
+ * teasers, then anything else. A caller that finds one will not play (YouTube
+ * refuses some videos outside its own site) moves on to the next.
+ * @param {any} details
+ * @param {number} [limit]
+ * @returns {string[]}
+ */
+export function titleTrailerKeys(details, limit = 3) {
   const videos = (Array.isArray(details?.videos?.results) ? details.videos.results : [])
     .filter(video => video?.site === 'YouTube' && /^[\w-]{11}$/.test(String(video.key || '')));
-  const pick = videos.find(video => video.type === 'Trailer') || videos.find(video => video.type === 'Teaser') || videos[0];
-  return pick ? String(pick.key) : null;
+  const rank = (video) => (video.type === 'Trailer' ? 0 : video.type === 'Teaser' ? 1 : 2);
+  const keys = videos.map((video, i) => ({ key: String(video.key), rank: rank(video), i }))
+    .sort((a, b) => a.rank - b.rank || a.i - b.i).map(v => v.key);
+  return [...new Set(keys)].slice(0, limit);
 }
 
 /**

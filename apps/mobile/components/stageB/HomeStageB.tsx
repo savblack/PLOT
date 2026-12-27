@@ -62,6 +62,7 @@ import ServicesSheet, { type Service } from './ServicesSheet';
 import HomeFeedStageB from './HomeFeedStageB';
 import { useHomeTopCard } from './HomeTopCard';
 import GlassSurface from '../GlassSurface';
+import Button from '../Button';
 import { getLanguageModelStatus } from '../../modules/plot-language-model';
 import HomeShelvesStageB from './HomeShelvesStageB';
 import { CustomizeHomeLink } from './CustomizeHomeSheet';
@@ -142,8 +143,13 @@ export default function HomeStageB() {
     void writeStorage(homeSetupKey(userId), serialiseHomeSetup({ dismissed: true }));
     track(EVENTS.HOME_SETUP_DISMISSED, { done_count: setup.doneCount });
   }, [userId, setup.doneCount]);
-  const mode: Mode = settled && dismissedRead ? homeStageBMode({ setup, state: { dismissed }, titlesCount: ownCount, readOnly: !!screenReadOnly }) : 'returning';
-  const isNew = mode !== 'returning';
+  // Whether the setup card shows. The page under it is the full Home from day
+  // one (Savannah, 27 Dec 2026: "it should be the full version"); the shorter
+  // pages for new accounts are still below, behind FULL_HOME_FOR_NEW. Web still
+  // gives new accounts the short page.
+  const cardMode: Mode = settled && dismissedRead ? homeStageBMode({ setup, state: { dismissed }, titlesCount: ownCount, readOnly: !!screenReadOnly }) : 'returning';
+  const isNew = cardMode !== 'returning';
+  const mode: Mode = FULL_HOME_FOR_NEW ? 'returning' : cardMode;
   const [servicesOpen, setServicesOpen] = useState(false);
   const chartPlatforms = usePlatformCharts() as ChartPlatform[];
   const [alertsBusy, setAlertsBusy] = useState(false);
@@ -243,7 +249,7 @@ export default function HomeStageB() {
     () => ownedKeys(history.entries, watchlist.items, watching.items),
     [history.entries, watchlist.items, watching.items],
   );
-  const seed = useMemo(() => (isNew ? savedSeed(watchlist.items) : null), [isNew, watchlist.items]);
+  const seed = useMemo(() => (mode !== 'returning' ? savedSeed(watchlist.items) : null), [mode, watchlist.items]);
   const sources = useHomeRailSources({ tmdb, seed, popular: true });
   const recs = useRecommendationShelves({
     history: history.entries ?? [],
@@ -251,7 +257,7 @@ export default function HomeStageB() {
     watching: watching.items,
     fetchDetails: fetchHomeTitle,
     today: todayStr,
-    enabled: settled && !isNew,
+    enabled: settled && mode === 'returning',
     userId,
     storage: RECS_STORAGE,
   });
@@ -478,7 +484,8 @@ export default function HomeStageB() {
   // cards first (up to three); a swipe up past the last lands on this page, and
   // the pill at its top goes back. New accounts keep the page: setup comes first.
   const feedRows = mode === 'returning' ? screenUpNextRows.slice(0, 3) : [];
-  if (feedRows.length > 0 && (view === 'feed' || (view === null && topCard.ready && !topCard.opensPage))) {
+  // While the setup card is showing, Home opens on the page, where the card is.
+  if (feedRows.length > 0 && (view === 'feed' || (view === null && !isNew && topCard.ready && !topCard.opensPage))) {
     return (
       <HomeFeedStageB
         rows={feedRows}
@@ -523,35 +530,16 @@ export default function HomeStageB() {
             {topCard.node}
 
             {isNew ? (
-              <GlassSurface radius={24} style={styles.setup}>
-                <View style={styles.setupHead}>
-                  <Text style={styles.shelfTitle} accessibilityRole="header">{H.setup.title}</Text>
-                  <View style={styles.setupEnd}>
-                    <Text style={styles.setupCount} accessibilityLabel={H.setup.progress(setup.doneCount, setup.total)}>
-                      {H.setup.progressShort(setup.doneCount, setup.total)}
-                    </Text>
-                    <TouchableOpacity style={styles.setupClose} onPress={dismissSetup} accessibilityRole="button" accessibilityLabel={COMMON.dismiss} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
-                      <Icon name="close" size={16} color={colors.textSecondary} />
-                    </TouchableOpacity>
-                  </View>
-                </View>
-                <View style={styles.steps}>
-                  {setup.steps.map(step => (
-                    <SetupStep
-                      key={step.id}
-                      step={step}
-                      titlesCount={setup.titlesCount}
-                      servicesCount={services.length}
-                      shelfBelow={shelfBelow}
-                      alertsBusy={alertsBusy || alerts.busy}
-                      alertsFailed={alerts.failed}
-                      onStep={onStep}
-                      styles={styles}
-                      colors={colors}
-                    />
-                  ))}
-                </View>
-              </GlassSurface>
+              <SetupNext
+                setup={setup}
+                shelfBelow={shelfBelow}
+                alertsBusy={alertsBusy || alerts.busy}
+                alertsFailed={alerts.failed}
+                onStep={onStep}
+                onDismiss={dismissSetup}
+                styles={styles}
+                colors={colors}
+              />
             ) : null}
           </View>
         ) : null}
@@ -749,65 +737,45 @@ function ShelfHeader({ title, sub, seeAll, onSeeAll, styles, colors }: {
   );
 }
 
-function SetupStep({ step, titlesCount, servicesCount, shelfBelow, alertsBusy, alertsFailed, onStep, styles, colors }: {
-  step: HomeSetupStep;
-  titlesCount: number;
-  servicesCount: number;
+/**
+ * The setup card: the one next thing to do, said as what you get, with one
+ * button (Savannah, 27 Dec 2026: "it just needs to engage the user and make
+ * them take an action"). Done steps are not listed; the count says where you are.
+ */
+function SetupNext({ setup, shelfBelow, alertsBusy, alertsFailed, onStep, onDismiss, styles, colors }: {
+  setup: { steps: HomeSetupStep[]; doneCount: number; total: number };
   shelfBelow: boolean;
   alertsBusy: boolean;
   alertsFailed: boolean;
   onStep: (id: HomeSetupStep['id']) => void;
+  onDismiss: () => void;
   styles: Styles;
   colors: Palette;
 }) {
+  const step = setup.steps.find(s => s.current);
+  if (!step) return null;
   const S = H.setup.steps;
-  let title: string;
-  let sub: string;
-  if (step.id === 'titles') {
-    title = S.titles.title;
-    // With no shelf under the card the phone's way in is Search, not a field on the card.
-    sub = step.done ? S.titles.subDone(titlesCount) : shelfBelow ? S.titles.subOpen : S.titles.subOpenSearch;
-  } else if (step.id === 'services') {
-    title = S.services.title;
-    sub = step.done ? S.services.subDone(servicesCount) : S.services.sub;
-  } else {
-    title = S.alerts.title;
-    sub = alertsFailed ? S.alerts.error : step.done ? S.alerts.subDone : S.alerts.sub;
-  }
-  const body = (
-    <>
-      <View style={[styles.stepDot, step.current && styles.stepDotCurrent, step.done && styles.stepDotDone]}>
-        {step.done
-          ? <Icon name="check" size={16} color={colors.surface} strokeWidth={2.25} />
-          : <Text style={[styles.stepNumber, step.current && styles.stepNumberCurrent]}>{step.number}</Text>}
-      </View>
-      <View style={styles.stepText}>
-        <Text style={[styles.stepTitle, step.done && styles.stepTitleDone]} numberOfLines={1}>{title}</Text>
-        <Text style={styles.stepSub} numberOfLines={2}>{sub}</Text>
-      </View>
-      {step.current ? <Icon name="arrowRight" size={20} color={colors.textPrimary} /> : null}
-    </>
-  );
-  // A finished step has nothing to open.
-  if (step.done) {
-    return (
-      <View style={styles.step} accessible accessibilityLabel={`${H.setup.stepNumber(step.number)}, ${title}, ${H.setup.done}`}>
-        {body}
-      </View>
-    );
-  }
-  const off = step.id === 'alerts' && alertsBusy;
+  const copy = step.id === 'titles'
+    ? { title: S.titles.title, sub: shelfBelow ? S.titles.subOpen : S.titles.subOpenSearch, action: S.titles.action }
+    : step.id === 'services'
+      ? { title: S.services.title, sub: S.services.sub, action: S.services.action }
+      : { title: S.alerts.title, sub: alertsFailed ? S.alerts.error : S.alerts.sub, action: S.alerts.action };
   return (
-    <TouchableOpacity
-      style={[styles.step, step.current && styles.stepCurrent]}
-      activeOpacity={0.75}
-      onPress={() => onStep(step.id)}
-      disabled={off}
-      accessibilityRole="button"
-      accessibilityState={{ disabled: off }}
-    >
-      {body}
-    </TouchableOpacity>
+    <GlassSurface radius={24} style={styles.setup}>
+      <View style={styles.setupHead}>
+        <Text style={styles.setupCount} accessibilityLabel={H.setup.progress(setup.doneCount, setup.total)}>
+          {H.setup.stepOf(step.number, setup.total)}
+        </Text>
+        <TouchableOpacity style={styles.setupClose} onPress={onDismiss} accessibilityRole="button" accessibilityLabel={COMMON.dismiss} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
+          <Icon name="close" size={16} color={colors.textSecondary} />
+        </TouchableOpacity>
+      </View>
+      <View style={styles.setupText}>
+        <Text style={styles.shelfTitle} accessibilityRole="header">{copy.title}</Text>
+        <Text style={styles.setupSub}>{copy.sub}</Text>
+      </View>
+      <Button variant="primary" label={copy.action} onPress={() => onStep(step.id)} busy={step.id === 'alerts' && alertsBusy} style={styles.setupAction} />
+    </GlassSurface>
   );
 }
 
@@ -844,6 +812,9 @@ function PosterCard({ title, path, uri = null, meta, saved = false, onOpen, onTo
   );
 }
 
+// New accounts get the full Home under the setup card, not a shorter page.
+const FULL_HOME_FOR_NEW = true;
+
 const makeStyles = (colors: Palette) => StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
   page: { paddingHorizontal: spacing.lg, gap: 32 },
@@ -857,26 +828,15 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
   headline: { fontFamily: fontFamily.display, fontSize: 30, lineHeight: 34, letterSpacing: -0.75, color: colors.textPrimary },
 
   // Apple glass (GlassSurface draws the material and its edge; Savannah, 23 Dec 2026).
-  // The steps carry their own inset, so the card's is small: one indent, not two (Savannah, 27 Dec 2026).
-  setup: { gap: spacing.sm, padding: spacing.sm },
+  // Apple glass (GlassSurface draws the material and its edge; Savannah, 23 Dec 2026).
+  setup: { gap: spacing.md, padding: spacing.lg },
   topGroup: { gap: spacing.md },
-  setupHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.md, paddingTop: spacing.sm, paddingHorizontal: spacing.md },
-  setupEnd: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  setupHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.md },
   setupClose: { width: 28, height: 28, marginRight: -4, alignItems: 'center', justifyContent: 'center' },
-  setupCount: { fontFamily: fontFamily.sansMedium, fontSize: fontSize.sm, lineHeight: 18, color: colors.textMuted },
-  steps: { gap: 2 },
-  step: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingVertical: 10, paddingHorizontal: spacing.md, borderWidth: 1, borderColor: 'transparent', borderRadius: 16 },
-  stepCurrent: { backgroundColor: colors.surfaceRaised, borderColor: colors.borderStrong },
-  stepDot: { width: 28, height: 28, borderRadius: 14, borderWidth: 2, borderColor: colors.borderStrong, alignItems: 'center', justifyContent: 'center' },
-  stepDotCurrent: { borderColor: 'transparent', backgroundColor: colors.accentFill },
-  // Done is the sage green, the quieter second voice.
-  stepDotDone: { borderColor: 'transparent', backgroundColor: colors.accentSecondary },
-  stepNumber: { fontFamily: fontFamily.sansMedium, fontSize: fontSize.sm, lineHeight: 18, color: colors.textMuted },
-  stepNumberCurrent: { color: colors.onAccentFill },
-  stepText: { flex: 1, minWidth: 0, gap: 2 },
-  stepTitle: { fontFamily: fontFamily.sansBold, fontSize: fontSize.md, lineHeight: 22, color: colors.textPrimary },
-  stepTitleDone: { color: colors.textSecondary },
-  stepSub: { fontFamily: fontFamily.sansMedium, fontSize: fontSize.sm, lineHeight: 18, color: colors.textMuted },
+  setupCount: { fontFamily: fontFamily.sansBold, fontSize: fontSize.xs, lineHeight: 14, letterSpacing: 0.88, textTransform: 'uppercase', color: colors.accentText },
+  setupText: { gap: 4 },
+  setupSub: { fontFamily: fontFamily.sansMedium, fontSize: fontSize.md, lineHeight: 22, color: colors.textSecondary },
+  setupAction: { alignSelf: 'flex-start', marginTop: spacing.xs },
 
   shelf: { gap: spacing.lg },
   shelfHead: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', gap: spacing.lg },

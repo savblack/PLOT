@@ -33,6 +33,8 @@ export const HOME_STAGE_B = {
     body: 'Three steps, about two minutes. Home fills in as you go.',
     progress: (done, total) => `${done} of ${total} done`,
     progressShort: (done, total) => `${done} of ${total}`,
+    // iPhone's card shows one step at a time (Savannah, 27 Dec 2026).
+    stepOf: (n, total) => `Step ${n} of ${total}`,
     dismiss: 'Close setup',
     done: COMMON.done,
     stepNumber: (n) => `Step ${n}`,
@@ -40,6 +42,7 @@ export const HOME_STAGE_B = {
       titles: {
         // No number to reach (Savannah, 27 Dec 2026): one title ticks the step.
         title: 'Add something you love',
+        action: 'Find a title',
         subDone: (count) => `${count} added. Every one sharpens your picks`,
         // Each open step says what you get for doing it (Savannah, 27 Dec 2026).
         subOpen: 'One title is enough to start your picks',
@@ -47,12 +50,14 @@ export const HOME_STAGE_B = {
       },
       services: {
         title: 'Tell us what you stream',
+        action: 'Pick services',
         sub: 'We’ll show what’s on the apps you pay for',
         subDone: (n) => `${n} ${n === 1 ? 'service' : 'services'} picked. Change them anytime`,
       },
       alerts: {
         // The step's own heading; the button elsewhere still says "Turn on alerts".
         title: 'Never miss a release',
+        action: EPISODE_ALERTS.promptAction,
         sub: 'A heads-up the day new episodes land',
         subDone: 'Alerts are on. We’ll only ping you for your titles',
         error: 'Couldn’t turn on alerts. Try again.',

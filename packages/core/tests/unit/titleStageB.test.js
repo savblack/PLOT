@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   episodeTickPlan, splitTitleOffers, titleDateLabel, titleDetailRows, titleEpisodeRows, titleFacts,
-  titleInTheaters, titleOpeningSeason, titleSeasonNumbers, titleStageBKind, titleStatus, titleStatusChoices, titleTrailerKey, titleWriting,
+  titleInTheaters, titleOpeningSeason, titleSeasonNumbers, titleStageBKind, titleStatus, titleStatusChoices, titleTrailerKey, titleTrailerKeys, titleWriting,
   titleWritingBoxes,
 } from '../../titleStageB.js';
 
@@ -205,6 +205,10 @@ test('the trailer is an official Trailer, then a Teaser, then any YouTube clip',
   assert.equal(titleTrailerKey(videos({ site: 'YouTube', type: 'Trailer', key: '"><script>' }, clip)), 'clip_clip-1');
   assert.equal(titleTrailerKey({}), null);
   assert.equal(titleTrailerKey(null), null);
+  // Every candidate, best first, so a refused video can be followed by the next.
+  assert.deepEqual(titleTrailerKeys(videos(clip, teaser, trailer, teaser)), ['trailer_tr1', 'teaser-tea1', 'clip_clip-1']);
+  assert.deepEqual(titleTrailerKeys(videos(clip, teaser, trailer), 2), ['trailer_tr1', 'teaser-tea1']);
+  assert.deepEqual(titleTrailerKeys(null), []);
 });
 
 test("titleWriting: a review needs watched or didn't finish, a private note works any time", () => {

@@ -10,6 +10,7 @@
  * A `.web.tsx` sibling renders a plain <iframe>, so this file's
  * react-native-webview import never reaches the web bundle.
  */
+import { useEffect, useRef, useState } from 'react';
 import { WebView, type WebViewMessageEvent } from 'react-native-webview';
 
 // A real, NON-youtube https origin. Framing the embed from a youtube.com origin
@@ -59,6 +60,65 @@ export function TrailerPlayer({ videoKey, muted = false, onPlaying, onFailed }: 
       domStorageEnabled
       // Fixed 16:9 embed never scrolls internally — let vertical drags over the
       // player pass through to the panel's ScrollView instead of being captured.
+      scrollEnabled={false}
+      nestedScrollEnabled
+    />
+  );
+}
+
+// One page that stays loaded and is handed a video at a time. YouTube's player
+// code is fetched once, so each trailer after the first only has to fetch the
+// video itself. `plotLoad(key)` plays a video muted; `plotStop()` stops it.
+const deckHtml = `<!DOCTYPE html><html><head>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<link rel="preconnect" href="https://www.youtube.com"><link rel="preconnect" href="https://i.ytimg.com">
+<style>*{margin:0;padding:0}html,body{height:100%;background:#000;overflow:hidden}
+.wrap{position:absolute;top:0;left:0;right:0;bottom:0}iframe{width:100%;height:100%;border:0}</style>
+</head><body><div class="wrap"><div id="p"></div></div>
+<script>
+var player=null,ready=false,want=null;
+function post(m){if(window.ReactNativeWebView)window.ReactNativeWebView.postMessage(m)}
+function plotLoad(k){want=k;if(ready){player.mute();player.loadVideoById(k)}}
+function plotStop(){want=null;if(ready)player.stopVideo()}
+function onYouTubeIframeAPIReady(){player=new YT.Player('p',{width:'100%',height:'100%',
+playerVars:{autoplay:1,mute:1,playsinline:1,rel:0,modestbranding:1,fs:1,origin:'${BASE_URL}'},
+events:{onReady:function(){ready=true;post('ready');if(want)plotLoad(want)},
+onStateChange:function(e){if(e.data===1&&want)post('playing:'+want)},
+onError:function(){if(want)post('failed:'+want)}}})}
+</script><script src="https://www.youtube.com/iframe_api"></script></body></html>`;
+
+/**
+ * A trailer player that is kept loaded and shown one video after another
+ * (For You's feed). `videoKey` null stops it. `onPlaying` and `onFailed` name
+ * the video they are about, so a late report for an earlier one can be ignored.
+ */
+export function TrailerDeck({ videoKey, onPlaying, onFailed }: {
+  videoKey: string | null; onPlaying: (key: string) => void; onFailed: (key: string) => void;
+}) {
+  const web = useRef<WebView>(null);
+  const [ready, setReady] = useState(false);
+  const key = videoKey && isValidVideoKey(videoKey) ? videoKey : null;
+  useEffect(() => {
+    if (!ready) return;
+    web.current?.injectJavaScript(key ? `plotLoad('${key}');true;` : 'plotStop();true;');
+  }, [ready, key]);
+  return (
+    <WebView
+      ref={web}
+      source={{ html: deckHtml, baseUrl: BASE_URL }}
+      onMessage={(e: WebViewMessageEvent) => {
+        const data = e.nativeEvent.data;
+        if (data === 'ready') setReady(true);
+        else if (data.startsWith('playing:')) onPlaying(data.slice(8));
+        else if (data.startsWith('failed:')) onFailed(data.slice(7));
+      }}
+      style={{ flex: 1, backgroundColor: '#000' }}
+      originWhitelist={[BASE_URL, 'https://www.youtube.com', 'https://youtube.com']}
+      allowsInlineMediaPlayback
+      mediaPlaybackRequiresUserAction={false}
+      allowsFullscreenVideo
+      javaScriptEnabled
+      domStorageEnabled
       scrollEnabled={false}
       nestedScrollEnabled
     />

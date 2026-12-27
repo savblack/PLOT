@@ -15,3 +15,8 @@ export function TrailerPlayer({ videoKey }: { videoKey: string }) {
     />
   );
 }
+
+/** The feed's kept-loaded player is iPhone only; on web it is the plain player. */
+export function TrailerDeck({ videoKey }: { videoKey: string | null; onPlaying: (key: string) => void; onFailed: (key: string) => void }) {
+  return videoKey ? <TrailerPlayer videoKey={videoKey} /> : null;
+}

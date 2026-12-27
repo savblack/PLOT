@@ -57,9 +57,9 @@ import UpgradeSheet from '../UpgradeSheet';
 import { usePremiumCheckout } from '../../lib/usePremiumCheckout';
 import { PREMIUM_SETTINGS_PATH } from '../../lib/premium';
 import GlassSurface from '../GlassSurface';
-import { TrailerPlayer } from '../TrailerPlayer';
+import { TrailerDeck } from '../TrailerPlayer';
 import { FOR_YOU_TRAILERS_ENABLED } from '../../lib/launchFeatures';
-import { titleTrailerKey } from '@plot/core/titleStageB.js';
+import { titleTrailerKeys } from '@plot/core/titleStageB.js';
 import { tapLight } from '../../lib/feedback';
 import Icon from '../Icon';
 import FeedCard, { type FeedAction, type FeedTab } from './FeedCard';
@@ -74,12 +74,13 @@ const STORAGE = { getItem: (key: string) => readStorage(key), setItem: writeStor
 const STARS = [1, 2, 3, 4, 5];
 // The trailer frame needs this much screen height (it would meet the action rail on a shorter phone), and waits this long.
 const TRAILER_MIN_HEIGHT = 780;
-const TRAILER_WAIT_MS = 700;
+const TRAILER_WAIT_MS = 250;
+const NO_TRAILERS: string[] = [];
 const TRAILER_FADE_MS = 350;
 // How long "Picks are getting personal" stays before it fades out.
 const PERSONAL_HOLD_MS = 3000;
 // Past this the loading pill leaves; a late trailer still fades in.
-const TRAILER_GIVE_UP_MS = 20000;
+const TRAILER_GIVE_UP_MS = 8000;
 // The ink colour, in both themes: chips drawn over artwork use it for text on a light chip.
 const INK = palettes.light.imageInk;
 
@@ -265,7 +266,9 @@ export default function ForYouStageB({ initialFilter = null }: { initialFilter?:
   // The trailer trial (lib/launchFeatures.ts): a movie or show with a trailer,
   // while its details are showing, on a phone tall enough that the frame
   // clears the buttons and the words under it.
-  const trailerKey = FOR_YOU_TRAILERS_ENABLED && !catalogKind && !quiet && windowHeight >= TRAILER_MIN_HEIGHT ? titleTrailerKey(details) : null;
+  // The player stays on the page for every pick, so it is loaded once; a pick with no trailer gives it nothing to play.
+  const trailersOn = FOR_YOU_TRAILERS_ENABLED && windowHeight >= TRAILER_MIN_HEIGHT;
+  const trailerKeys = trailersOn && !catalogKind && !quiet ? titleTrailerKeys(details) : NO_TRAILERS;
 
   const tabs: FeedTab[] = FILTERS.map(id => ({ id, label: F.filters[id], selected: feed.filter === id, onPress: () => feed.setFilter(id) }));
   const actions: FeedAction[] = quiet ? [] : [
@@ -344,7 +347,7 @@ export default function ForYouStageB({ initialFilter = null }: { initialFilter?:
         onPrevious={hasPrevious ? previous : undefined}
         nextLabel={F.nextLabel}
         onRefresh={() => { tapLight(); feed.refresh(); }}
-        media={trailerKey && focused ? <FeedTrailer key={trailerKey} videoKey={trailerKey} onPlayed={() => track(EVENTS.FOR_YOU_TRAILER_PLAYED, { media_type: current.item.media_type })} /> : undefined}
+        media={trailersOn ? <FeedTrailer videoKeys={focused ? trailerKeys : NO_TRAILERS} onPlayed={() => track(EVENTS.FOR_YOU_TRAILER_PLAYED, { media_type: current.item.media_type })} /> : undefined}
         refreshLabel={F.refreshHint}
       >
         {state.seen && !state.hidden ? <RateBox feed={feed} title={title} styles={styles} /> : state.hidden ? <HiddenBox feed={feed} title={title} styles={styles} /> : undefined}
@@ -355,36 +358,55 @@ export default function ForYouStageB({ initialFilter = null }: { initialFilter?:
 }
 
 /**
- * The pick's trailer, muted, once the card has been still for a moment, so
- * swiping through picks does not start a player for each one passed.
+ * The pick's trailer, muted. One player stays loaded for the whole feed and is
+ * handed each pick's video, so only the first trailer pays for YouTube's
+ * player code (Savannah, 27 Dec 2026: "make the trailer loading WAY faster").
+ * A video YouTube refuses, or that has not started in time, is followed by the
+ * title's next one. The card must be still for a moment first, so swiping
+ * through picks does not start a video for each one passed.
  */
-function FeedTrailer({ videoKey, onPlayed }: { videoKey: string; /** Once, when the video first plays. */ onPlayed: () => void }) {
-  const [ready, setReady] = useState(false);
-  const [playing, setPlaying] = useState(false);
-  const [gaveUp, setGaveUp] = useState(false);
+function FeedTrailer({ videoKeys, onPlayed }: { videoKeys: string[]; /** Once per pick, when its video first plays. */ onPlayed: () => void }) {
+  const list = videoKeys.join(',');
+  // Which of the pick's videos is being tried; past the end means none would play.
+  const [turn, setTurn] = useState({ list, at: 0, settled: false });
+  const [playing, setPlaying] = useState<string | null>(null);
   const [shown] = useState(() => new Animated.Value(0));
+  if (turn.list !== list) setTurn({ list, at: 0, settled: false });
+  const wanted = turn.list === list && turn.settled ? videoKeys[turn.at] ?? null : null;
+  const isPlaying = !!wanted && playing === wanted;
   useEffect(() => {
-    const wait = setTimeout(() => setReady(true), TRAILER_WAIT_MS);
-    const giveUp = setTimeout(() => setGaveUp(true), TRAILER_GIVE_UP_MS);
-    return () => { clearTimeout(wait); clearTimeout(giveUp); };
-  }, []);
+    shown.setValue(0);
+    if (!list) return undefined;
+    const wait = setTimeout(() => setTurn(now => (now.list === list ? { ...now, settled: true } : now)), TRAILER_WAIT_MS);
+    return () => clearTimeout(wait);
+  }, [list, shown]);
+  // A video that has not started in time gives way to the next.
   useEffect(() => {
-    if (playing) Animated.timing(shown, { toValue: 1, duration: TRAILER_FADE_MS, useNativeDriver: true }).start();
-  }, [playing, shown]);
-  if (!ready) return null;
-  // The whole frame stays invisible (and lets touches through) until YouTube says
-  // the video is playing, then fades in over the loading pill. A trailer that
-  // never starts never shows, and the pill leaves once we stop expecting it.
+    if (!wanted || isPlaying) return undefined;
+    const giveUp = setTimeout(() => setTurn(now => (now.list === list ? { ...now, at: now.at + 1 } : now)), TRAILER_GIVE_UP_MS);
+    return () => clearTimeout(giveUp);
+  }, [wanted, isPlaying, list]);
+  useEffect(() => {
+    if (isPlaying) Animated.timing(shown, { toValue: 1, duration: TRAILER_FADE_MS, useNativeDriver: true }).start();
+  }, [isPlaying, shown]);
+  const waiting = !!list && !isPlaying && turn.at < videoKeys.length;
+  // The frame stays invisible (and lets touches through) until YouTube says the
+  // video is playing, then fades in over the loading pill. A trailer that never
+  // starts never shows, and the pill leaves once there is nothing left to try.
   return (
     <View style={trailerStyles.slot} pointerEvents="box-none">
-      {!playing && !gaveUp ? (
+      {waiting ? (
         <View style={trailerStyles.loading} pointerEvents="none" accessible accessibilityRole="progressbar" accessibilityLabel={F.trailerLoading}>
           <Spinner color={palettes.light.imageTextPrimary} />
           <Text style={trailerStyles.loadingText}>{F.trailerLoading}</Text>
         </View>
       ) : null}
-      <Animated.View style={[trailerStyles.frame, { opacity: shown }]} pointerEvents={playing ? 'auto' : 'none'}>
-        <TrailerPlayer videoKey={videoKey} muted onPlaying={() => { if (!playing) onPlayed(); setPlaying(true); }} onFailed={() => setGaveUp(true)} />
+      <Animated.View style={[trailerStyles.frame, { opacity: shown }]} pointerEvents={isPlaying ? 'auto' : 'none'}>
+        <TrailerDeck
+          videoKey={wanted}
+          onPlaying={key => { if (key === wanted && playing !== key) { onPlayed(); setPlaying(key); } }}
+          onFailed={key => { if (key === wanted) setTurn(now => (now.list === list ? { ...now, at: now.at + 1 } : now)); }}
+        />
       </Animated.View>
     </View>
   );
