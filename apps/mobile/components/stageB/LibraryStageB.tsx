@@ -128,7 +128,12 @@ type ListCardData = { id: string; name: string; count: number; covers: string[] 
 type Showing = 'page' | Shelf | 'lists';
 type ContinueItem = { tmdbId: number; title: string; posterPath: string | null; season: number; episode: number; progress: number };
 
-export default function LibraryStageB() {
+/**
+ * `embedded`: shown inside the profile tab (YouStageB), which draws your
+ * picture, your name and the Library / Activity / Insights switch above it.
+ * `onSubView` tells that shell when a shelf or a list is open, so it steps aside.
+ */
+export default function LibraryStageB({ embedded = false, onSubView }: { embedded?: boolean; onSubView?: (open: boolean) => void } = {}) {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const { width } = useWindowDimensions();
@@ -322,6 +327,7 @@ export default function LibraryStageB() {
   const nothingSaved = !narrowed && kind === 'all' && page.total === 0 && lists.length === 0;
   const back = () => { if (openList) setOpenListId(null); else setView('page'); };
   const onPage = view === 'page' && !openList;
+  useEffect(() => { onSubView?.(!onPage); }, [onPage, onSubView]);
 
   // How far "only on my services" has got, while there is more to look up.
   const servicesLine = settling ? (
@@ -368,25 +374,28 @@ export default function LibraryStageB() {
     <>
       <ScrollView
         style={styles.screen}
-        contentContainerStyle={[styles.page, { paddingTop: insets.top + spacing.sm, paddingBottom: insets.bottom + TAB_BAR_CLEARANCE + spacing.xl }]}
+        contentContainerStyle={[styles.page, { paddingTop: (embedded && onPage ? 0 : insets.top) + spacing.sm, paddingBottom: insets.bottom + TAB_BAR_CLEARANCE + spacing.xl }]}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
       >
         {onPage ? (
           <View style={styles.top}>
             <View style={styles.head}>
-              <TouchableOpacity
-                style={styles.avatar}
-                activeOpacity={0.8}
-                onPress={() => router.push('/(app)/profile' as Href)}
-                hitSlop={HIT}
-                accessibilityRole="button"
-                accessibilityLabel={PG.openProfile}
-              >
-                {profile?.avatar_url
-                  ? <Image source={{ uri: profile.avatar_url }} style={styles.avatarImage} />
-                  : <Text style={styles.avatarInitial}>{initial}</Text>}
-              </TouchableOpacity>
+              {/* Inside the profile tab your picture is already above this. */}
+              {embedded ? <View /> : (
+                <TouchableOpacity
+                  style={styles.avatar}
+                  activeOpacity={0.8}
+                  onPress={() => router.push('/(app)/profile' as Href)}
+                  hitSlop={HIT}
+                  accessibilityRole="button"
+                  accessibilityLabel={PG.openProfile}
+                >
+                  {profile?.avatar_url
+                    ? <Image source={{ uri: profile.avatar_url }} style={styles.avatarImage} />
+                    : <Text style={styles.avatarInitial}>{initial}</Text>}
+                </TouchableOpacity>
+              )}
               <View style={styles.tools}>
                 <TouchableOpacity
                   style={styles.tool}
@@ -417,7 +426,7 @@ export default function LibraryStageB() {
                 </TouchableOpacity>
               </View>
             </View>
-            <Text style={styles.heading} numberOfLines={1} accessibilityRole="header">{PG.heading}</Text>
+            {embedded ? null : <Text style={styles.heading} numberOfLines={1} accessibilityRole="header">{PG.heading}</Text>}
             {searching ? (
               <SearchField
                 value={query}
@@ -520,7 +529,8 @@ export default function LibraryStageB() {
                 />
               ))}
 
-              {INSIGHTS_ENABLED && shelves.watched.length > 0 && !narrowed ? (
+              {/* Inside the profile tab Insights is its own view, one tap away. */}
+              {INSIGHTS_ENABLED && !embedded && shelves.watched.length > 0 && !narrowed ? (
                 <View style={styles.section}>
                   <SectionHead title={PG.insights.title} sub={PG.insights.sub} onOpen={() => router.push('/(app)/insights' as Href)} openLabel={PG.insights.open} styles={styles} colors={colors} />
                   <TouchableOpacity style={styles.insights} activeOpacity={0.9} onPress={() => router.push('/(app)/insights' as Href)} accessibilityRole="button" accessibilityLabel={PG.insights.open}>

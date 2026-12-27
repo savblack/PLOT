@@ -119,6 +119,9 @@ export const EVENTS = Object.freeze({
   // Carries { premium: boolean, source: 'web' | 'mobile' }. Fires once per
   // visit, on both apps, from insightsOpenedProps in @plot/core/insights.js.
   INSIGHTS_OPENED: 'insights_opened',
+  // iPhone's profile tab: someone switched between Library, Activity and
+  // Insights. `view` is the one they switched to.
+  PROFILE_VIEW_CHANGED: 'profile_view_changed',
   // Someone closed the Library's Sort and filter panel with at least one
   // filter on (iPhone's one-page Library). Carries { decade, rating, genre,
   // services, sort, kind, matches }: the choices, and how many titles they

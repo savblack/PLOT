@@ -82,6 +82,17 @@
 - Mock-ups for "Library becomes your profile picture, Library reached through the profile": bb thread storage `sim/nav-mockups.html`, three options (A library is the profile, B profile with Library / Activity / Insights, C profile first with Library as a row). Recommended A. Nothing built; waiting for her pick.
 - Seen on the simulator (pictures in `sim/ob3/`), with a fourth Staging throwaway `trial4-202@plot-staging.test`. Possible bug, not confirmed: in onboarding, Continue did nothing while the "Import instead" panel was open; it worked once the panel was closed.
 
+## Profile tab and four follow-ups (27 Dec 2026, Savannah: "i like option B and the icon itself in the nav", "action all of these")
+
+- Profile tab built as option B: `apps/mobile/components/stageB/YouStageB.tsx`, shown by `app/(app)/my-lists.tsx`. Picture and name (opens your public profile), a Settings button, and a Library / Activity / Insights switch. Library, History (`HistoryStageB`) and Insights (`InsightsEmbedded` in `app/(app)/insights.tsx`) each take an `embedded` prop that drops their own bar and heading. The header steps aside while a Library shelf or list is open. Library's Insights card is hidden inside the tab.
+- The last tab's icon is your picture or initial with a ring when selected (`TabAvatar` in `app/(app)/_layout.tsx`). Read as "Profile". I took "the icon itself" to mean the picture, the first of the three icon choices; not confirmed by her.
+- The switch is drawn in the app (ink pill), not Apple's segmented control: the system one is a native package this build does not have. Swap it at the tab-bar step of `docs/ops/iphone-system-ui-plan.md`.
+- New event `profile_view_changed` (`view`), documented in `docs/analytics/README.md`.
+- Book and game pages: the "Game" / "Book" chip is plain text leading the line under the title (`MediaItemView.tsx`).
+- "Finished" and the server: the shared file is used by `catalog-search` and three `_shared` modules. `pnpm run edge:check` run outside the sandbox passes in full (36 functions, 398 tests, lint). Merging still redeploys them.
+- The onboarding "Continue does nothing" report was NOT an app bug. Reproduced with a fresh account: the simulator's developer gear, dragged just above Continue, swallowed the taps; a tap clear of it worked with the import panel open. Turn the gear off in the developer menu ("Tools button") after each reinstall.
+- Staging throwaways made today: `trial4-202@`, `trial5-1227@`, `trial6-1227@plot-staging.test`. Pictures: `sim/ob4/`.
+
 ## Waiting on Savannah
 
 - **Simulator run: she said "not now" (26 Dec 2026).** Two Dayzie simulators were running on the Mac. Until it is run, nothing above has been seen on a screen, and there are no before and after pictures. Ask again before starting one.
@@ -91,7 +102,7 @@
 
 ## Next action
 
-Savannah picks a profile-tab option from `sim/nav-mockups.html`; build that one. Settings is not started. More updates are coming from her.
+Savannah reviews the profile tab. Open: Activity shows finished movies and shows only (no books, games or reviews yet); the tools row under the switch could be tightened. Settings is not started. More updates are coming from her.
 
 ## Checks
 
@@ -101,3 +112,4 @@ Savannah picks a profile-tab option from `sim/nav-mockups.html`; build that one.
 - `pnpm run test:unit`: pass except `scripts/tests/titlePageIndexWrite.test.mjs`, which starts a local Postgres the sandbox refuses (unrelated to this branch).
 - After the sign-up and onboarding batch: `pnpm run check` pass, mobile `tsc --noEmit` pass, `copy:check` pass, `onboardingPick5.test.js` 14 pass. Storybook's interaction tests for the web onboarding story were not run.
 - After the 27 Dec follow-up batch: `pnpm run check` pass, mobile `tsc --noEmit` pass, `copy:check` pass, `pnpm run test:unit` pass (823 + 2374 + 159). `edge:check`: types and 398 tests pass; its lint step cannot write to `/tmp` in the sandbox. Storybook interaction tests not run.
+- After the profile tab: `pnpm run check` pass, mobile `tsc --noEmit` pass, `copy:check` pass, `pnpm run test:unit` pass (823 + 2374 + 159), `pnpm run edge:check` pass in full.

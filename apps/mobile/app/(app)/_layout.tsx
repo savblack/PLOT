@@ -1,8 +1,10 @@
 import { Tabs } from 'expo-router';
-import { StyleSheet } from 'react-native';
+import { Image, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../../contexts/ThemeContext';
-import { palettes } from '../../lib/tokens';
+import { fontFamily, palettes } from '../../lib/tokens';
+import { useAppData } from '../../contexts/AppDataContext';
+import { LIBRARY_STAGE_B } from '@plot/core/copy/libraryStageB.js';
 import GlassSurface from '../../components/GlassSurface';
 import { STAGE_B_NAV_ITEMS } from '@plot/core/navigation.js';
 import Icon from '../../components/Icon';
@@ -37,9 +39,34 @@ const STAGE_B_HIDDEN = [
 // screen, and your profile opens from your picture on the Library page
 // (Figma "Proposal / Library + Profile · Option 1"), so neither has a tab.
 // The phone's own order (Savannah, 27 Dec 2026): Home, For You, Calendar, then
-// Library last. Web keeps the order in STAGE_B_NAV_ITEMS.
+// you last (your picture; it opens the profile tab, which holds the Library).
+// Web keeps the order in STAGE_B_NAV_ITEMS.
 const STAGE_B_PHONE_ORDER = ['home', 'for-you', 'calendar', 'my-lists'];
 const STAGE_B_PHONE_ITEMS = STAGE_B_PHONE_ORDER.flatMap(id => STAGE_B_NAV_ITEMS.filter(item => item.id === id));
+
+// The last tab is you: your picture, or your initial on the brand fill, with
+// a ring while you are on it (Savannah, 27 Dec 2026). It opens the profile
+// tab, where the Library lives.
+function TabAvatar({ focused }: { focused: boolean }) {
+  const { colors } = useTheme();
+  const { profile, user } = useAppData();
+  const initial = (profile?.first_name || profile?.username || user?.email || '?').charAt(0).toUpperCase();
+  return (
+    <View style={[tabStyles.ring, { borderColor: focused ? colors.accentText : 'transparent' }]}>
+      <View style={[tabStyles.avatar, { backgroundColor: colors.accentFill }]}>
+        {profile?.avatar_url
+          ? <Image source={{ uri: profile.avatar_url }} style={tabStyles.avatar} />
+          : <Text style={[tabStyles.initial, { color: colors.onAccentFill }]} maxFontSizeMultiplier={1}>{initial}</Text>}
+      </View>
+    </View>
+  );
+}
+
+const tabStyles = StyleSheet.create({
+  ring: { width: 34, height: 34, borderRadius: 17, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
+  avatar: { width: 26, height: 26, borderRadius: 13, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
+  initial: { fontFamily: fontFamily.sansBold, fontSize: 13, lineHeight: 16 },
+});
 
 function StageBTabsLayout() {
   const insets = useSafeAreaInsets();
@@ -91,9 +118,11 @@ function StageBTabsLayout() {
             key={item.id}
             name={STAGE_B_ROUTES[item.id]}
             options={{
-              title: item.label,
-              tabBarAccessibilityLabel: item.label,
-              tabBarIcon: ({ color }) => <Icon name={item.icon} size={26} color={String(color)} />,
+              title: item.id === 'my-lists' ? LIBRARY_STAGE_B.page.you.tab : item.label,
+              tabBarAccessibilityLabel: item.id === 'my-lists' ? LIBRARY_STAGE_B.page.you.tab : item.label,
+              tabBarIcon: ({ color, focused }) => (item.id === 'my-lists'
+                ? <TabAvatar focused={focused} />
+                : <Icon name={item.icon} size={26} color={String(color)} />),
             }}
           />
         ))}

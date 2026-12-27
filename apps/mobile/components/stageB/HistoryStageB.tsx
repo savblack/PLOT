@@ -47,7 +47,8 @@ const NO_ROWS: never[] = [];
 
 type Styles = ReturnType<typeof makeStyles>;
 
-export default function HistoryStageB() {
+/** `embedded`: shown as Activity inside the profile tab (YouStageB), which has the heading. */
+export default function HistoryStageB({ embedded = false }: { embedded?: boolean } = {}) {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const { colors } = useTheme();
@@ -69,15 +70,17 @@ export default function HistoryStageB() {
   return (
     <ScrollView
       style={styles.screen}
-      contentContainerStyle={[styles.page, { paddingTop: insets.top + spacing.sm, paddingBottom: insets.bottom + TAB_BAR_CLEARANCE + spacing.xl }]}
+      contentContainerStyle={[styles.page, { paddingTop: (embedded ? 0 : insets.top) + spacing.sm, paddingBottom: insets.bottom + TAB_BAR_CLEARANCE + spacing.xl }]}
       showsVerticalScrollIndicator={false}
     >
-      <View style={styles.head}>
-        <TouchableOpacity style={styles.back} onPress={back} hitSlop={HIT} accessibilityRole="button" accessibilityLabel={H.back}>
-          <IconChevronLeft size={24} color={colors.textPrimary} />
-        </TouchableOpacity>
-        <Text style={styles.heading} numberOfLines={1} accessibilityRole="header">{H.title}</Text>
-      </View>
+      {embedded ? null : (
+        <View style={styles.head}>
+          <TouchableOpacity style={styles.back} onPress={back} hitSlop={HIT} accessibilityRole="button" accessibilityLabel={H.back}>
+            <IconChevronLeft size={24} color={colors.textPrimary} />
+          </TouchableOpacity>
+          <Text style={styles.heading} numberOfLines={1} accessibilityRole="header">{H.title}</Text>
+        </View>
+      )}
 
       <ScrollView
         horizontal
