@@ -5,6 +5,8 @@
 // every string in one place.
 
 // What the two answers on a tile are called, by kind of title.
+import { COMMON } from './common.js';
+
 const WANT = { movie: 'Want to watch', tv: 'Want to watch', anime: 'Want to watch', book: 'Want to read', audiobook: 'Want to listen', game: 'Want to play' };
 const DONE = { movie: 'Watched', tv: 'Watched', anime: 'Watched', book: 'Read', audiobook: 'Listened', game: 'Finished' };
 
@@ -174,9 +176,8 @@ export const ONBOARDING_FLOW = {
     chooseTitle: 'Choose your export file',
     dropFormats: (formats) => `${formats}, unmodified`,
     fileReady: (name, count) => (count ? `${name} · ${count.toLocaleString()} rows · ready to import` : `${name} · ready to import`),
-    // One word, not "Import it" (Savannah, 27 Dec 2026). Other modules also say
-    // 'Import'; moving it to common.js would rebuild two server bundles for one word.
-    importRows: (count) => (count ? `Import ${count.toLocaleString()} rows` : 'Import'),
+    // One word, not "Import it" (Savannah, 27 Dec 2026).
+    importRows: (count) => (count ? `Import ${count.toLocaleString()} rows` : COMMON.import),
     changeFile: 'Choose a different file',
   },
   services: {

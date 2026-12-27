@@ -105,7 +105,7 @@ Her screenshots (taken 12:38 to 12:43) showed things already changed in `c2c7149
 6. Import button: already right-aligned in `c2c71499c`; label is now "Import" (`onboardingFlow.js`, web too).
 7. "0 of 5" meter: already removed from iPhone onboarding in `d12f2a412`. No change.
 
-NOT seen on the simulator: Metro was stopped at its time limit and not restarted.
+Then (Savannah: "action these"): "Import" moved to `COMMON.import` and the four modules read it; `signupLinks.generated.js` and `titleRenderer.generated.js` regenerated because they bundle `common.js` (merging redeploys the Supabase functions that use the first). Web Home story tests pass (12) with the new setup wording. Metro restarted for the simulator.
 
 ## Waiting on Savannah
 
