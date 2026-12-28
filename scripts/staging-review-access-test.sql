@@ -157,10 +157,29 @@ do $$ begin
   end if;
 end $$;
 
+-- C has asked to follow private A and has not been accepted. A request that
+-- is still waiting must open nothing.
+insert into public.follows (follower_id, following_id) values (:C, :A);
+do $$ begin
+  if not exists (select 1 from public.follows where follower_id = '6afcff23-4194-4724-af1b-08328ff81f48'
+                   and following_id = '467ce784-39eb-480e-8593-4632667fc9c3' and status = 'pending') then
+    raise exception 'fixture broken: a follow of private A should wait as pending';
+  end if;
+end $$;
+
 set local role authenticated;
 set local request.jwt.claims = :B_CLAIMS;
 select pg_temp.expect((select count(*) from public.history where user_id = :A and tmdb_id = :t1 and media_type = :'m1') = 1,
   'accepted follower still reads private A''s history');
+set local request.jwt.claims = :C_CLAIMS;
+select pg_temp.expect((select count(*) from public.history where user_id = :A) = 0,
+  'pending follower cannot read private A''s history');
+select pg_temp.expect((select count(*) from public.feed_posts where author_id = :A) = 0,
+  'pending follower cannot read private A''s feed posts');
+reset role;
+set local request.jwt.claims = '{"role":"service_role"}';
+delete from public.follows where follower_id = :C and following_id = :A;
+set local role authenticated;
 set local request.jwt.claims = :C_CLAIMS;
 select pg_temp.expect((select count(*) from public.history where user_id = :A) = 0,
   'stranger cannot read private A''s history');
@@ -191,6 +210,18 @@ select pg_temp.expect((select count(*) from public.feed_posts where author_id = 
 set local request.jwt.claims = :B_CLAIMS;
 select pg_temp.expect((select count(*) from public.history where user_id = :A and tmdb_id = :t1 and media_type = :'m1') = 1,
   'bystander B still reads public A''s history');
+
+-- The other direction: the viewer did the blocking.
+reset role;
+set local request.jwt.claims = '{"role":"service_role"}';
+delete from public.user_blocks where blocker_id = :A and blocked_id = :C;
+insert into public.user_blocks (blocker_id, blocked_id) values (:C, :A);
+set local role authenticated;
+set local request.jwt.claims = :C_CLAIMS;
+select pg_temp.expect((select count(*) from public.history where user_id = :A) = 0,
+  'an account that blocked A cannot read public A''s history either');
+select pg_temp.expect((select count(*) from public.feed_posts where author_id = :A) = 0,
+  'an account that blocked A cannot read public A''s feed posts either');
 
 \echo ''
 \echo '=== As A (owner): the app paths still work ==='

@@ -67,14 +67,23 @@ Turn `PUBLIC_PROFILES_ENABLED` and `FOLLOWS_ENABLED` back on (`TOP_FIVE_ENABLED`
   again, on purpose. Private profiles: accepted followers only. Nobody across a block.
 - `supabase/migrations/20261228120100_resume_people_feed_job.sql`: sets pg_cron job
   `premium-alerts-people` active. `premium-alerts-seasons` stays paused.
-- `scripts/staging-review-access-test.sql` rewritten for the new rule (28 checks, four
+- `scripts/staging-review-access-test.sql` rewritten for the new rule (32 checks, four
   viewpoints, public, private and blocked); one line flipped in
   `scripts/staging-visibility-test.sql`.
 - Neither migration has been applied anywhere. They apply to production and Staging on merge.
 
-Checks for these: `migrations:check`, `migrations:contract`, `db:block-clause` pass.
-`pnpm run staging:test -- review-access`: 28 of 28 on Staging (rolled back). See the latest
-commit message for `staging:test -- all` and `db:migration-test`.
+Checks for these (after merging `origin/main` at `b9c80006a` into the branch):
+`migrations:check`, `migrations:contract`, `db:block-clause` pass.
+`pnpm run staging:test -- review-access`: 32 of 32 on Staging (rolled back), including a
+pending follow request and a block in each direction. `staging:test -- all` before the merge
+of main: 44 of 46; the two failures (`import-worker-saves`, `tracking-jobs`) were the branch
+being behind main's watchlist rename and both pass after the merge. `all` was not rerun in
+full after the merge. Core 2375 and web 837 unit tests pass.
+`pnpm run db:migration-test`: **not run.** It needs `PLOT_PRODUCTION_DB_PASSWORD` or
+`SUPABASE_DB_URL` in the main checkout's `.env`, and neither is there. The migration test in
+CI covers it once the pull request is marked ready.
+A second agent read both migrations and found nothing wrong; its test gaps (pending follower,
+reverse block) are now covered.
 
 ## Approvals
 
@@ -83,12 +92,10 @@ commit message for `staging:test -- all` and `db:migration-test`.
 - Still needed: **merge** (it makes the features and both database changes live at once),
   and the Apple review notes and community guidelines wording
   (`docs/launch/app-review-notes.md`).
-- A different agent should read the policy migration before the pull request opens (it is a
-  permission change).
 
 ## Exact next action
 
-Have a second agent read `20261228120000`. Install Chromium and run the smoke tests. Open the
+Install Chromium and run the smoke tests. Open the
 pull request as a draft, delete this file in the last push, and merge only when Savannah asks,
 with `pnpm run pr:merge -- <number> --wait`. After merge, confirm both versions are in
 production's `supabase_migrations.schema_migrations` and that `cron.job` shows
