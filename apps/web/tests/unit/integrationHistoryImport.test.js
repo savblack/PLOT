@@ -156,6 +156,10 @@ test('Simkl brings watches in on both apps and sends nothing back', () => {
   assert.match(edge, /const unchanged = !full && !animeCatchUp && /);
   assert.match(edge, /anime = animeCatchUp \? await simklRequest\('\/sync\/all-items\/anime', token\) \?\? \{\} : changes/);
   assert.match(edge, /\} else if \(\(full \|\| animeCatchUp\) && integration\.simkl_last_activity\) \{/);
+  // Simkl sends no poster. Every sync, changed or not, fills in history rows
+  // that lack one, and a failure there never fails the sync.
+  assert.equal(edge.match(/await fillPosters\(admin, integration\.user_id\)/g)?.length, 2);
+  assert.match(edge, /async function fillPosters[^}]*try \{\s*await fillMissingHistoryFacts\(admin, userId\)\s*\} catch \(error\) \{\s*reportError\('simkl-sync', '\[simkl-sync\] history poster step failed', error\)/);
   assert.doesNotMatch(edge, /setInterval|cron/);
   for (const source of [webImport, mobileImport]) {
     assert.match(source, /id: 'simkl'/);
