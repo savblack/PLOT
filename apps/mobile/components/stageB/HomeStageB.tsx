@@ -85,6 +85,8 @@ export default function HomeStageB() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const glass = useGlassOnScroll();
+  // The wordmark is gone within the first short stretch of scrolling.
+  const logoOpacity = useMemo(() => glass.scrollY.interpolate({ inputRange: [0, 40], outputRange: [1, 0], extrapolate: 'clamp' }), [glass.scrollY]);
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const { open: openPanel } = useMediaPanel();
@@ -467,8 +469,10 @@ export default function HomeStageB() {
         />
       </ScrollView>
 
-      <GlassHeader scrollY={glass.scrollY} height={HEADER_H}>
-        <ScreenHeaderBar title={titleForView('home')} logo />
+      {/* No bar: the bell and Search are glass themselves, and the wordmark
+          leaves as the page scrolls (Savannah, 28 Dec 2026). */}
+      <GlassHeader scrollY={glass.scrollY} height={HEADER_H} bare>
+        <ScreenHeaderBar title={titleForView('home')} logo glassButtons logoOpacity={logoOpacity} />
       </GlassHeader>
 
 

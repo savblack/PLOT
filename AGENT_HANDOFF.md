@@ -281,3 +281,16 @@ Checks: `pnpm run check` exit 0 (126 warnings, baseline); `copy:check` pass; `te
 Trap: another thread (`thr_karxq2dp89`) runs its own live server on port 8081. After a restart the simulator once loaded that older copy instead of port 8088. Open the app with the 8088 link and do not tap the launcher blindly. Do not stop the 8081 server.
 
 Open questions put to Savannah again (no answer yet): bookmark on iPhone shelf cards; release alert as a phone push; Most anticipated sorted soonest first; "Customize Home" at the top.
+
+## Home's top bar: glass buttons, no bar (28 Dec, about 21:40)
+
+Savannah: make the notification and search icons glass so the full glass bar across the top is not needed; the plot title can disappear on scroll.
+
+- `apps/mobile/components/GlassHeader.tsx`: `bare` prop draws no blur and lets touches between the buttons reach the page.
+- `apps/mobile/components/ScreenHeaderBar.tsx`: `glassButtons` wraps the bell and Search in `GlassSurface`; `logoOpacity` fades the wordmark.
+- `apps/mobile/components/stageB/HomeStageB.tsx`: Home uses all three; the wordmark is gone after 40pt of scroll.
+- Home only. Calendar, profile and Settings keep their bar.
+
+Checks: mobile `tsc` clean; `pnpm run check` exit 0 (126 warnings, baseline); `copy:check` pass. Seen on the simulator at the top and scrolled. Not seen: Dark theme, Reduce Transparency, a real iPhone.
+
+Simulator rule after two stray taps on 28 Dec: take a picture and read it before every tap or swipe that follows a restart or a scroll; never reuse coordinates from an earlier screen. Staging read at 21:40 showed no alert settings row for the test account, so nothing was switched on.
