@@ -57,6 +57,13 @@ const answersAll = (refs: TitleRef[]) => Promise.resolve(new Map(refs.map(known)
 const run = (db: ReturnType<typeof fakeDb>, items: typeof film[], options: Record<string, unknown>) => addToMyList(db as any, USER, items, { source: 'trakt', lookup: answersAll, ...options } as any);
 const onList = (db: ReturnType<typeof fakeDb>) => db.tables.list_items.map(row => row.tmdb_id);
 
+Deno.test('a list already renamed to Watchlist is the one used, also when an older My List sits beside it', async () => {
+  const db = fakeDb({ lists: [{ id: 'stray', user_id: USER, name: 'My List' }, { id: 'renamed', user_id: USER, name: 'Watchlist' }] });
+  assertEquals((await run(db, [film], {})).added, 1);
+  assertEquals(db.tables.lists.length, 2);
+  assertEquals(db.tables.list_items.map(row => row.list_id), ['renamed']);
+});
+
 Deno.test('titles go on the list named My List, created private, with what TMDB said', async () => {
   const db = fakeDb({ lists: [], list_items: [], history: [], tracking_import_items: [] });
   assertEquals(await run(db, [film, show], {}), { added: 2, complete: true });

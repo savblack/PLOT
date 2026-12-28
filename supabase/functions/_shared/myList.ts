@@ -17,15 +17,23 @@ type Db = SupabaseClient<Database>
 export type MyListItem = { tmdb_id: number; media_type: string; title: string | null; anime?: boolean }
 
 /**
+ * The watchlist's name in `lists`, the one to prefer first. It is moving from
+ * 'My List' to 'Watchlist' in steps: see WATCHLIST_NAMES in
+ * packages/core/userMedia.js, which this mirrors. Reads accept both; a new
+ * list is still created as 'My List' until the rows are renamed.
+ */
+export const WATCHLIST_NAMES = ['Watchlist', 'My List']
+
+/**
  * Read before insert, as the apps do: lists is unique on (user_id, name), so
  * losing a race is a 23505 and the winner is re-read.
  */
 export async function myListId(admin: Db, userId: string): Promise<string> {
   const read = async () => {
-    const { data, error } = await admin.from('lists').select('id')
-      .eq('user_id', userId).eq('name', 'My List').maybeSingle()
+    const { data, error } = await admin.from('lists').select('id, name')
+      .eq('user_id', userId).in('name', WATCHLIST_NAMES)
     if (error) throw error
-    return data?.id ?? null
+    return WATCHLIST_NAMES.map(name => (data || []).find(row => row.name === name)).find(Boolean)?.id ?? null
   }
   const existing = await read()
   if (existing) return existing
