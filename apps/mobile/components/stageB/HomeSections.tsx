@@ -14,8 +14,6 @@ import { useUserArtwork } from '@plot/core/useUserArtwork.js';
 import { backdropUrl, posterUrl, Palette, alpha, fontFamily, fontSize, palettes, radii, spacing } from '../../lib/tokens';
 import { useTheme } from '../../contexts/ThemeContext';
 import Icon from '../Icon';
-import Button from '../Button';
-import GlassSurface from '../GlassSurface';
 
 const P = HOME_STAGE_B.page;
 const INK = palettes.light.imageInk;
@@ -187,22 +185,26 @@ export type ShelfTile = {
   saved?: boolean;
 };
 
-/** The round glass bookmark on a poster or a chart row: one tap saves, another removes. */
+/**
+ * The round bookmark on a poster or a chart row: one tap saves, another removes.
+ * On a poster it is the dark circle, and the pink circle with the solid glyph once
+ * saved, the same as More like this on a title page (Savannah, 28 Dec 2026).
+ */
 function SaveDot({ saved, title, onPress, onImage }: { saved: boolean; title: string; onPress: () => void; onImage: boolean }) {
   const { colors } = useTheme();
-  const ink = onImage ? colors.imageTextPrimary : colors.textPrimary;
+  const ink = !onImage ? colors.textPrimary : saved ? colors.onAccentFill : colors.imageTextPrimary;
   const dot = (
-    <TouchableOpacity style={saveDot.press} activeOpacity={0.75} onPress={onPress} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+    <TouchableOpacity style={onImage ? [saveDot.press, saveDot.onPoster, { backgroundColor: saved ? colors.accentFill : colors.imageScrim }] : saveDot.press} activeOpacity={0.75} onPress={onPress} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
       accessibilityRole="button" accessibilityState={{ selected: saved }} accessibilityLabel={saved ? HOME_STAGE_B.unsave(title) : HOME_STAGE_B.save(title)}>
-      <Icon name="bookmark" size={18} color={ink} filled={saved} />
+      <Icon name="bookmark" size={onImage ? 16 : 18} color={ink} filled={saved} />
     </TouchableOpacity>
   );
-  return onImage ? <GlassSurface radius={SAVE_DOT / 2} interactive style={saveDot.onPoster}>{dot}</GlassSurface> : dot;
+  return dot;
 }
-const SAVE_DOT = 34;
+const SAVE_DOT = 32;
 const saveDot = StyleSheet.create({
   press: { width: SAVE_DOT, height: SAVE_DOT, alignItems: 'center', justifyContent: 'center' },
-  onPoster: { position: 'absolute', top: spacing.sm, right: spacing.sm },
+  onPoster: { position: 'absolute', top: spacing.sm, right: spacing.sm, borderRadius: SAVE_DOT / 2 },
 });
 
 export function PosterShelf({ title, sub, tiles, onSeeAll, seeAllLabel, note }: {
@@ -337,7 +339,11 @@ export function PlatformChartCard({ platforms, onOpen, onCustomize, isSaved, onT
         {onCustomize ? (
           <View style={styles.chartFoot}>
             <Text style={styles.chartFootText}>{P.charts.customize.body}</Text>
-            <Button variant="primary" label={P.charts.customize.action} onPress={onCustomize} style={styles.chartFootAction} />
+            {/* A round plus beside the line, not a button under it (Savannah, 28 Dec 2026). */}
+            <TouchableOpacity style={styles.chartFootAction} activeOpacity={0.75} onPress={onCustomize} hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+              accessibilityRole="button" accessibilityLabel={P.charts.customize.action}>
+              <Icon name="plus" size={18} color={colors.onAccentFill} />
+            </TouchableOpacity>
           </View>
         ) : null}
       </View>
@@ -398,9 +404,9 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
   tileCaption: { fontFamily: fontFamily.sansMedium, fontSize: fontSize.sm, lineHeight: 18, color: colors.textMuted },
 
   // Top 10 by platform
-  chartFoot: { gap: spacing.md, paddingTop: spacing.md, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
-  chartFootText: { fontFamily: fontFamily.sansMedium, fontSize: fontSize.sm, lineHeight: 18, color: colors.textSecondary },
-  chartFootAction: { alignSelf: 'flex-start' },
+  chartFoot: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingTop: spacing.md, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
+  chartFootText: { flex: 1, minWidth: 0, fontFamily: fontFamily.sansMedium, fontSize: fontSize.sm, lineHeight: 18, color: colors.textSecondary },
+  chartFootAction: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.accentFill },
   chart: { gap: spacing.md, padding: spacing.lg, borderWidth: 1, borderColor: colors.border, borderRadius: 24, backgroundColor: colors.surface },
   chartPlatforms: { gap: spacing.md },
   platform: { alignItems: 'center', gap: 6, width: 64 },

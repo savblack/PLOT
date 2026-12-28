@@ -40,7 +40,7 @@ import { SEARCH_STAGE_B } from '@plot/core/copy/searchStageB.js';
 import { tmdb } from '../../lib/tmdb';
 import { TAB_BAR_CLEARANCE } from '../../lib/tabBar';
 import { useAccessibilityTextSize } from '../../lib/a11y';
-import { posterUrl, profileUrl, Palette, fontFamily, fontSize, palettes, radii, spacing } from '../../lib/tokens';
+import { posterUrl, profileUrl, Palette, fontFamily, fontSize, radii, spacing } from '../../lib/tokens';
 import { track, EVENTS } from '../../lib/analytics';
 import { useTheme } from '../../contexts/ThemeContext';
 import { useAppData } from '../../contexts/AppDataContext';
@@ -61,8 +61,6 @@ const CHIPS = SEARCH_MEDIA_KINDS as readonly Chip[];
 const BROWSE_KINDS = CHIPS.filter((id): id is BrowseKind => id !== 'all');
 const RAIL_COUNT = 8;
 const CARD_W = 160;
-// The ink colour behind a label or a badge on artwork, in both themes.
-const ON_ART = palettes.light.imageChip;
 const NO_ROWS: never[] = [];
 
 type Styles = ReturnType<typeof makeStyles>;
@@ -463,7 +461,7 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
   grid: { flexDirection: 'row', flexWrap: 'wrap', columnGap: spacing.md, rowGap: spacing.lg },
   cover: { aspectRatio: 2 / 3, borderRadius: radii.md, overflow: 'hidden', backgroundColor: colors.surfaceSunken },
   coverTitle: { position: 'absolute', left: spacing.md, right: spacing.md, bottom: spacing.md, fontFamily: fontFamily.displaySemi, fontSize: 18, lineHeight: 24, color: colors.textPrimary },
-  cardSave: { position: 'absolute', top: spacing.sm, right: spacing.sm, width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center', backgroundColor: ON_ART },
+  cardSave: { position: 'absolute', top: spacing.sm, right: spacing.sm, width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.imageScrim },
   cardSaveOn: { backgroundColor: colors.accentFill },
   cardTitle: { marginTop: spacing.sm, fontFamily: fontFamily.sansBold, fontSize: fontSize.md, lineHeight: 22, color: colors.textPrimary },
   cardMeta: { fontFamily: fontFamily.sans, fontSize: fontSize.sm, lineHeight: 18, color: colors.textSecondary },

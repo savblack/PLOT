@@ -320,3 +320,13 @@ Savannah: "can we actually hide the enhanced search for now we can work on this 
 - Nothing deleted. Linear SUH-683 holds what to decide before it returns.
 
 Checks: mobile `tsc` clean; `pnpm run check` exit 0 (126 warnings, baseline); `test:unit` 836 + 2378 + 159 pass. Not seen on the simulator: I copied the files across but did not drive it, because someone else was using it at 21:47.
+## Added from bb thread thr_karxq2dp89 (28 Dec 2026, Savannah asked for these there and chose to have them made on this branch)
+
+This thread's own worktree was clean and pushed at `635526dcd` when these were added on top. **Pull before writing here again.**
+
+- Poster bookmark (Home shelves, Search, Library): the dark circle when not saved, the pink circle with the solid glyph when saved, the same as More like this. Home's was glass. Onboarding's glass bookmark (26 Dec decision) is unchanged.
+- Top 10 by platform: "Pick services" is a round plus to the right of the line (`HomeSections.tsx`).
+- Title page: the "Availability from JustWatch via TMDB" line is no longer drawn on iPhone (Savannah: the Terms page carries it). Web still shows it, and `T.watchSource` stays for web. TMDB asks for JustWatch to be credited where its data is shown, so this is worth checking against TMDB's rule.
+- Title page: where-to-watch chips have a white fill (`surfaceRaised`).
+- Reported "tapping the bookmark opens the detail page": not reproduced on this code. On the simulator a tap on a Home poster bookmark and on a More like this bookmark saved and stayed put.
+- Checks: mobile typecheck and lint (0 errors) pass. Driven on the "Plot trial" simulator: Home poster bookmark save and unsave, More like this bookmark, the plus button drawn. The chips and the removed line were not looked at on screen.

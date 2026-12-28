@@ -777,7 +777,7 @@ function GridCard({ item, width, onOpen, onUnsave, styles, colors }: {
         </TouchableOpacity>
         {onUnsave ? (
           <TouchableOpacity style={[styles.save, styles.saveOnArt]} onPress={onUnsave} hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }} accessibilityRole="button" accessibilityLabel={L.unsave(item.title)}>
-            <Icon name="bookmark" size={16} color={colors.imageTextPrimary} filled />
+            <Icon name="bookmark" size={16} color={colors.onAccentFill} filled />
           </TouchableOpacity>
         ) : null}
       </View>
@@ -937,7 +937,8 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
   cover: { aspectRatio: 2 / 3, borderRadius: radii.md, overflow: 'hidden', backgroundColor: colors.surfaceSunken },
   coverTitle: { position: 'absolute', left: spacing.md, right: spacing.md, bottom: spacing.md, fontFamily: fontFamily.displaySemi, fontSize: 16, lineHeight: 22, color: colors.textPrimary },
   save: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
-  saveOnArt: { position: 'absolute', top: spacing.sm, right: spacing.sm, backgroundColor: ON_ART },
+  // Everything on this shelf is saved, so it is the pink circle with the solid glyph (Savannah, 28 Dec 2026).
+  saveOnArt: { position: 'absolute', top: spacing.sm, right: spacing.sm, backgroundColor: colors.accentFill },
   saveInRow: { backgroundColor: colors.surfaceRaised },
   cardTitle: { marginTop: spacing.sm, fontFamily: fontFamily.sansBold, fontSize: fontSize.md, lineHeight: 22, color: colors.textPrimary },
   cardMeta: { fontFamily: fontFamily.sansMedium, fontSize: fontSize.sm, lineHeight: 18, color: colors.textSecondary },
