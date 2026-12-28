@@ -219,3 +219,11 @@ In plain words: Savannah said the button customizes the whole Home, not one sect
 - Checks: Home Storybook tests 12 passed; `pnpm run check` exit 0; `copy:check` pass.
 - Pictures for chat must be an HTML page with the image embedded (thread storage `mockups/*.html`); a bare PNG directive does not load.
 - Last updated: 28 Dec 2026, about 14:15.
+
+## "Coming soon" no longer repeated on each card (28 Dec 2026)
+
+In plain words: on the "Most anticipated" shelf every card said "Movie · Coming soon" under a heading that already says "Coming soon". Each card now just says "Movie", on the website and iPhone (Savannah, 28 Dec 2026).
+
+- `packages/core/copy/homeStageB.js` (`captions.comingSoon` deleted), `apps/web/src/components/stageB/HomeShelvesStageB.jsx`, `apps/mobile/components/stageB/HomeShelvesStageB.tsx`, story fixture.
+- Checks: Home Storybook tests 12 passed; `pnpm run check` exit 0; `copy:check` pass; `test:unit` 0 fail; mobile `tsc` clean. Not looked at on screen.
+- Last updated: 28 Dec 2026, about 14:25.

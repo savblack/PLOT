@@ -99,7 +99,7 @@ export default function HomeShelvesStageB({ todayStr, events, kinds, hideKids, w
     cinema: tiles(data.cinemaMovies, () => P.captions.movie),
     weekly: tiles(data.weekly, kindWord),
     streaming: tiles(data.streamingMovies, () => P.captions.rentOrBuy),
-    anticipated: tiles(data.anticipatedMovies, () => P.captions.comingSoon),
+    anticipated: tiles(data.anticipatedMovies, () => P.captions.movie),
   };
 
   const pinnedShelves = pinned.shelves.filter(shelf => shelf.kind !== 'person').map(shelf => ({

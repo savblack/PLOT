@@ -131,7 +131,7 @@ export const HOME_STAGE_B = {
     weekly: { title: 'Global Top 20', sub: 'This week worldwide' },
     streaming: { title: 'Now on streaming', sub: 'Just left cinemas, now to rent or buy' },
     anticipated: { title: 'Most anticipated', sub: 'Coming soon' },
-    captions: { tv: 'TV', movie: 'Movie', rentOrBuy: 'Movie · Rent or buy', comingSoon: 'Movie · Coming soon' },
+    captions: { tv: 'TV', movie: 'Movie', rentOrBuy: 'Movie · Rent or buy' },
     // The web Home's Library and Calendar panels (Figma "Proposal / Web Home"). The Library
     // panel is about what is saved for later: what is in progress is Up next's job.
     saved: {

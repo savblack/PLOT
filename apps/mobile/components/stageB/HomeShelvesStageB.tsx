@@ -146,7 +146,7 @@ export default function HomeShelvesStageB({
   const movable: Record<string, ReactNode> = {
     weekly: <PosterShelf key="weekly" title={P.weekly.title} sub={P.weekly.sub} tiles={tiles(data.weekly, kindWord, (_item, i) => `#${i + 1}`)} />,
     streaming: <PosterShelf key="streaming" title={P.streaming.title} sub={P.streaming.sub} tiles={tiles(data.streamingMovies, () => P.captions.rentOrBuy)} />,
-    anticipated: <PosterShelf key="anticipated" title={P.anticipated.title} sub={P.anticipated.sub} tiles={tiles(data.anticipatedMovies, () => P.captions.comingSoon)} />,
+    anticipated: <PosterShelf key="anticipated" title={P.anticipated.title} sub={P.anticipated.sub} tiles={tiles(data.anticipatedMovies, () => P.captions.movie)} />,
     platforms: <PlatformChartCard key="platforms" platforms={platforms} onOpen={open} onCustomize={services.length === 0 ? onPickServices : undefined} />,
   };
   const at = (i: number) => (slots[i] ? movable[slots[i] as string] ?? null : null);
