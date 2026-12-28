@@ -5,11 +5,12 @@ import type { Database } from '../_shared/database.types.ts'
 import {
   parseSimklHistory, parseSimklNeverWatched, parseSimklWatchlist, simklAutoSyncDue, simklHistoryRowWasMisimported, SIMKL_STATUS_FIX_AT,
   SIMKL_AUTO_SYNC_MIN_MS,
-  simklAnimeCatchUpDue, parseSimklUnmatched,
+  simklAnimeCatchUpDue, parseSimklUnmatched, parseSimklUnmatchedPlanned,
 } from '../_shared/simklSync.js'
 import { addToMyList } from '../_shared/myList.ts'
 import { tmdbTitleFacts } from '../_shared/tmdbTitleFacts.ts'
 import { fillMissingHistoryFacts } from '../_shared/historyFacts.ts'
+import { countStillUnplaced } from '../_shared/simklUnplaced.ts'
 import { insertMissingHistory, type ImportedHistoryRow } from '../_shared/importHistory.ts'
 import { serviceKey } from '../_shared/serviceKey.ts'
 import { workerActingUser } from '../_shared/workerActingUser.ts'
@@ -180,8 +181,9 @@ function historyRows(userId: string, items: ReturnType<typeof parseSimklHistory>
 }
 
 const WATCHLIST_CHUNK = 200
-/** As many unmatched titles as the import-worker matches in one go. */
-const UNMATCHED_CAP = 100
+/** As many unmatched titles as one import hands the import-worker (it matches what it has time for). */
+const UNMATCHED_CAP = 300
+const PLANNED_CAP = 100
 
 // Simkl names anime in romanised Japanese. For the anime titles this sync is
 // about to add to history, ask TMDB for its title and use that. A title TMDB
@@ -354,6 +356,18 @@ async function pullFromSimkl(admin: Db, integration: Integration, token: string,
     await admin.from('media_integrations').update({ simkl_last_activity: null }).eq('id', integration.id)
   }
   await fillPosters(admin, integration.user_id)
+  // Sync now has no list to show these in, so it says how many there are and
+  // points at the full import, which does. Counted after history is saved, so
+  // a season whose series this sync just added is not one of them.
+  const unmatched = parseSimklUnmatched(movies, shows, anime)
+  let unplacedCount = 0
+  if (!full) {
+    try {
+      unplacedCount = await countStillUnplaced(admin, integration.user_id, unmatched)
+    } catch (error) {
+      reportError('simkl-sync', '[simkl-sync] unplaced count failed', error)
+    }
+  }
   return {
     sourceCount: parsed.length,
     unmatchedCount: Math.max(0, rawMovieCount + rawShowCount + rawAnimeCount - parsed.length),
@@ -362,7 +376,10 @@ async function pullFromSimkl(admin: Db, integration: Integration, token: string,
     // Watched titles this read could not place, for the import's "finish
     // matching" step. Only the full import the person asked for carries them:
     // an ordinary sync reads changes and has nowhere to show a list.
-    ...(full ? { unmatched: parseSimklUnmatched(movies, shows, anime).slice(0, UNMATCHED_CAP) } : {}),
+    ...(full ? {
+      unmatched: unmatched.slice(0, UNMATCHED_CAP),
+      unmatchedPlanned: parseSimklUnmatchedPlanned(movies, shows, anime).slice(0, PLANNED_CAP),
+    } : { unplacedCount }),
     ...counts,
   }
 }

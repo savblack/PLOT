@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  parseSimklHistory, parseSimklNeverWatched, parseSimklUnmatched, parseSimklWatchlist, simklAutoSyncDue, simklAnimeCatchUpDue, simklAnimeMediaType, simklHistoryRowWasMisimported,
+  parseSimklHistory, parseSimklNeverWatched, parseSimklUnmatched, parseSimklUnmatchedPlanned, parseSimklWatchlist, simklAutoSyncDue, simklAnimeCatchUpDue, simklAnimeMediaType, simklHistoryRowWasMisimported,
   SIMKL_ANIME_AT, SIMKL_AUTO_SYNC_MIN_MS, SIMKL_STATUS_FIX_AT,
 } from '../../../../supabase/functions/_shared/simklSync.js';
 
@@ -242,4 +242,20 @@ test('watched titles Simkl sends no usable TMDB id for are listed for matching',
     { title: 'Anime Film', hint: 'movie', year: null, date: null, externalIds: {} },
   ]);
   assert.deepEqual(parseSimklUnmatched(null, undefined, {}), []);
+});
+
+test('planned titles Simkl sends no usable TMDB id for are listed apart from watched ones', () => {
+  const movies = { movies: [
+    { status: 'plantowatch', movie: { title: 'Planned Film', year: 2021, ids: { imdb: 'tt7654321' } } },
+    { status: 'plantowatch', movie: { title: 'Planned and placed', ids: { tmdb: '21' } } },
+    { status: 'completed', movie: { title: 'Watched, no id', ids: {} } },
+    { status: 'dropped', movie: { title: 'Dropped, no id', ids: {} } },
+  ] };
+  const anime = { anime: [{ status: 'plantowatch', anime_type: 'tv', show: { title: 'Planned Season', ids: { tvdb: 77 } } }] };
+  assert.deepEqual(parseSimklUnmatchedPlanned(movies, {}, anime), [
+    { title: 'Planned Film', hint: 'movie', year: '2021', date: null, externalIds: { imdb: 'tt7654321' } },
+    { title: 'Planned Season', hint: 'tv', year: null, date: null, externalIds: { tvdb: '77' } },
+  ]);
+  // The watched list is unchanged by them.
+  assert.deepEqual(parseSimklUnmatched(movies, {}, anime).map(item => item.title), ['Watched, no id']);
 });

@@ -150,6 +150,23 @@ export function parseSimklNeverWatched(movieResponse, showResponse, animeRespons
 // history only.
 /** @returns {SimklUnmatched[]} */
 export function parseSimklUnmatched(movieResponse, showResponse, animeResponse) {
+  return unplacedSimklTitles(movieResponse, showResponse, animeResponse, simklEntryWasWatched);
+}
+
+// The same for titles the person plans to watch. These never go to "finish
+// matching" (that step is for history): the import adds one to the watchlist
+// only when an outside id names exactly one TMDB title.
+/** @returns {SimklUnmatched[]} */
+export function parseSimklUnmatchedPlanned(movieResponse, showResponse, animeResponse) {
+  return unplacedSimklTitles(movieResponse, showResponse, animeResponse,
+    entry => typeof entry?.status === 'string' && entry.status.toLowerCase() === 'plantowatch');
+}
+
+/**
+ * @param {(entry: any) => boolean} wanted
+ * @returns {SimklUnmatched[]}
+ */
+function unplacedSimklTitles(movieResponse, showResponse, animeResponse, wanted) {
   const list = (response, key) => (Array.isArray(response?.[key]) ? response[key] : []);
   const rows = [
     ...list(movieResponse, 'movies').map(entry => ({ entry, source: entry?.movie, hint: 'movie', placed: true })),
@@ -164,7 +181,7 @@ export function parseSimklUnmatched(movieResponse, showResponse, animeResponse) 
   /** @type {SimklUnmatched[]} */
   const out = [];
   for (const { entry, source, hint, placed } of rows) {
-    if (!simklEntryWasWatched(entry)) continue;
+    if (!wanted(entry)) continue;
     const title = typeof source?.title === 'string' ? source.title.trim().slice(0, 200) : '';
     if (!title) continue;
     const ids = source?.ids || {};
