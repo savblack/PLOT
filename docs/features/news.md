@@ -20,7 +20,7 @@ is that one line.
 | 4 | A headline with no confident title match is not shown. No post beats a post with the wrong poster. |
 | 5 | A block is not worked around. A feed that redirects (a paid gate for automated readers) is skipped. |
 | 6 | A publication that asks to be removed is removed the same day (below). |
-| 7 | No paid news service. No AI summary of a publication's reporting without that publication's permission or a feed that allows it. |
+| 7 | No paid news service. No AI summary of a publication's reporting without that publication's permission or a feed that allows it. Confirmed 2026-12-28: a post is the headline and the link, with no caption and no AI writer. |
 | 8 | On iPhone the article opens in the system's in-app browser, so closing it returns to the same place on Home. On web it opens in a new tab, because publications do not allow their pages inside another site. |
 
 ## Publications and permission

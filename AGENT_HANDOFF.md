@@ -3,9 +3,9 @@
 **In everyday words:** Plot now collects movie and TV headlines from Deadline,
 The Hollywood Reporter and IndieWire every hour, works out which movie or show
 each one is about, and has an "In the news" shelf ready on Home for web and
-iPhone. The shelf is switched off, so nobody sees anything yet. Savannah needs
-to decide when to switch it on, and whether to pay for an AI writer for the
-short captions.
+iPhone. Each post is the publication's own headline and a link, with no
+caption and no AI. The shelf is switched off, so nobody sees anything yet.
+Savannah needs to decide when to merge and when to switch it on.
 
 - **Status:** paused (ready for review; nothing merged)
 - **Owner:** Claude Code (bb thread thr_ndfebbm7hs)
@@ -13,7 +13,7 @@ short captions.
 - **Worktree:** `~/.bb/plugins/environment-git-worktree/host-data/worktrees/thr_ndfebbm7hs-1/PLOT`
   (opened by bb; not under `../PLOT-worktrees/`, and not nested in the main checkout)
 - **Pull request:** https://github.com/savblack/PLOT/pull/2186 (draft)
-- **Latest code commit:** d03ed0e5e
+- **Latest code commit:** 51548188d
 - **Last updated:** 2026-12-28
 - **Full record:** `docs/features/news.md`
 
@@ -27,6 +27,7 @@ short captions.
 - iPhone shelf: `HomeSections.tsx`, `HomeShelvesStageB.tsx` (opens the article with `expo-web-browser`).
 - Docs: `docs/features/news.md`, `docs/analytics/README.md`, `docs/ops/monitoring.md`.
 - Tried on the real feeds of 2026-12-28 with TMDB: 19 posts from 34 stories, all on the right title.
+- Designed in the Plot Figma file ("Screens (Light)", frames `590:22368` web, `590:22754` iPhone, component `590:22367`). Savannah approved the look on 2026-12-28 with two changes, both made in Figma and code: the subtitle is "The latest entertainment headlines", and the shelf sits just above "Movies of the moment".
 - A second agent read the migration and the job before the pull request opened. It found that a link the table refuses ("HTTPS://", over 2000 characters) would fail a whole write; fixed and tested, with a one-by-one fallback write. It found nothing wrong in the migration or the reading code.
 
 ## Checks
@@ -51,7 +52,8 @@ Not run:
 ## Approvals
 
 - Given (Savannah, 2026-12-28): build headline-and-link posts from publications whose feeds can be read, accepting that their terms do not clearly allow it; skip any that block automated readers.
-- Still needed: merge; switching the shelf on; a paid AI key for captions; sending the permission emails (licensing@pmc.com, Brand_Licensing@ziffdavis.com). A lawyer's read before switch-on was recommended.
+- Given (Savannah, 2026-12-28): posts stay headline and link only. No captions, no AI writer, no paid key.
+- Still needed: merge; switching the shelf on; sending the permission emails (licensing@pmc.com, Brand_Licensing@ziffdavis.com). A lawyer's read before switch-on was recommended.
 
 ## Blockers
 
