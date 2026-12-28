@@ -5,10 +5,11 @@ import { tmdbTitleFacts } from './tmdbTitleFacts.ts'
 // The one way an account sync (Simkl, Trakt, Plex) puts a title on the Plot
 // watchlist.
 //
-// The watchlist the apps show is the list named "My List" (getOrCreateMyListId
+// The watchlist the apps show is the list named "Watchlist" ("My List" until
+// migration 20261228100000; getOrCreateMyListId
 // in packages/core/userMedia.js). Until 26 Dec 2026 Trakt and Plex wrote to a
 // list named "__watchlist__" instead, which no screen reads, so an imported
-// watchlist never appeared. They also upserted over the row, which on My List
+// watchlist never appeared. They also upserted over the row, which on the watchlist
 // would have replaced a title the person saved by hand.
 
 type Db = SupabaseClient<Database>
@@ -17,20 +18,28 @@ type Db = SupabaseClient<Database>
 export type MyListItem = { tmdb_id: number; media_type: string; title: string | null; anime?: boolean }
 
 /**
+ * The watchlist's name in `lists`, the one to prefer first. It was 'My List'
+ * until migration 20261228100000: see WATCHLIST_NAMES in
+ * packages/core/userMedia.js, which this mirrors. Reads accept both; a new
+ * list is created as 'Watchlist'.
+ */
+export const WATCHLIST_NAMES = ['Watchlist', 'My List']
+
+/**
  * Read before insert, as the apps do: lists is unique on (user_id, name), so
  * losing a race is a 23505 and the winner is re-read.
  */
 export async function myListId(admin: Db, userId: string): Promise<string> {
   const read = async () => {
-    const { data, error } = await admin.from('lists').select('id')
-      .eq('user_id', userId).eq('name', 'My List').maybeSingle()
+    const { data, error } = await admin.from('lists').select('id, name')
+      .eq('user_id', userId).in('name', WATCHLIST_NAMES)
     if (error) throw error
-    return data?.id ?? null
+    return WATCHLIST_NAMES.map(name => (data || []).find(row => row.name === name)).find(Boolean)?.id ?? null
   }
   const existing = await read()
   if (existing) return existing
   const { data, error } = await admin.from('lists')
-    .insert({ user_id: userId, name: 'My List', is_public: false }).select('id').single()
+    .insert({ user_id: userId, name: WATCHLIST_NAMES[0], is_public: false }).select('id').single()
   if (!error && data?.id) return data.id
   const winner = await read()
   if (winner) return winner

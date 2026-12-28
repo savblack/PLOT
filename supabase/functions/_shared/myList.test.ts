@@ -57,10 +57,17 @@ const answersAll = (refs: TitleRef[]) => Promise.resolve(new Map(refs.map(known)
 const run = (db: ReturnType<typeof fakeDb>, items: typeof film[], options: Record<string, unknown>) => addToMyList(db as any, USER, items, { source: 'trakt', lookup: answersAll, ...options } as any);
 const onList = (db: ReturnType<typeof fakeDb>) => db.tables.list_items.map(row => row.tmdb_id);
 
-Deno.test('titles go on the list named My List, created private, with what TMDB said', async () => {
+Deno.test('a list already renamed to Watchlist is the one used, also when an older My List sits beside it', async () => {
+  const db = fakeDb({ lists: [{ id: 'stray', user_id: USER, name: 'My List' }, { id: 'renamed', user_id: USER, name: 'Watchlist' }] });
+  assertEquals((await run(db, [film], {})).added, 1);
+  assertEquals(db.tables.lists.length, 2);
+  assertEquals(db.tables.list_items.map(row => row.list_id), ['renamed']);
+});
+
+Deno.test('titles go on the list named Watchlist, created private, with what TMDB said', async () => {
   const db = fakeDb({ lists: [], list_items: [], history: [], tracking_import_items: [] });
   assertEquals(await run(db, [film, show], {}), { added: 2, complete: true });
-  assertEquals(db.tables.lists.map(row => [row.name, row.is_public, row.user_id]), [['My List', false, USER]]);
+  assertEquals(db.tables.lists.map(row => [row.name, row.is_public, row.user_id]), [['Watchlist', false, USER]]);
   assertEquals(db.tables.list_items[0], {
     list_id: db.tables.lists[0].id, user_id: USER, tmdb_id: -1, media_type: 'movie', title: 'First',
     poster_path: '/p.jpg', release_date: '2020-02-02', genre_ids: [18],

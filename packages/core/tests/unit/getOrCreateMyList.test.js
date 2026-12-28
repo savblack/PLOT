@@ -5,7 +5,7 @@ import { configure } from '../../config.js';
 import { getOrCreateMyListId } from '../../userMedia.js';
 import { createInMemorySupabase } from '../support/inMemorySupabase.js';
 
-/* getOrCreateMyListId reads "My List", creates it if absent, and recovers when
+/* getOrCreateMyListId reads the watchlist, creates it if absent, and recovers when
  * a concurrent flow (onboarding, the mobile lazy-create) wins the insert race.
  * `lists` carries a unique (user_id, name), so that race surfaces as 23505
  * rather than a duplicate list.
@@ -37,6 +37,31 @@ test('getOrCreateMyListId returns the existing list without creating a second', 
   assert.equal(client.__db.tables.lists.length, 1);
 });
 
+test('getOrCreateMyListId finds a list already renamed to Watchlist, and prefers it when both names exist', async () => {
+  const renamed = withClient({
+    tables: { lists: [{ id: 'list-new', user_id: 'u1', name: 'Watchlist' }] },
+    unique: { lists: ['user_id', 'name'] },
+  });
+  assert.equal(await getOrCreateMyListId({ userId: 'u1' }), 'list-new');
+  assert.equal(renamed.__db.tables.lists.length, 1);
+
+  // An older tab created 'My List' again after the rename: the renamed list is still the watchlist.
+  withClient({
+    tables: { lists: [{ id: 'list-stray', user_id: 'u1', name: 'My List' }, { id: 'list-new', user_id: 'u1', name: 'Watchlist' }] },
+    unique: { lists: ['user_id', 'name'] },
+  });
+  assert.equal(await getOrCreateMyListId({ userId: 'u1' }), 'list-new');
+});
+
+test('a list with any other name is not the watchlist', async () => {
+  const client = withClient({
+    tables: { lists: [{ id: 'list-old', user_id: 'u1', name: 'Favourites' }] },
+    unique: { lists: ['user_id', 'name'] },
+  });
+  assert.notEqual(await getOrCreateMyListId({ userId: 'u1' }), 'list-old');
+  assert.equal(client.__db.tables.lists.length, 2);
+});
+
 test('getOrCreateMyListId creates the list when the user has none', async () => {
   const client = withClient({ tables: { lists: [] }, unique: { lists: ['user_id', 'name'] } });
 
@@ -45,7 +70,7 @@ test('getOrCreateMyListId creates the list when the user has none', async () => 
   assert.ok(id);
   assert.deepEqual(
     client.__db.tables.lists.map(r => [r.user_id, r.name, r.is_public]),
-    [['u1', 'My List', false]],
+    [['u1', 'Watchlist', false]],
   );
 });
 
@@ -68,7 +93,7 @@ test('getOrCreateMyListId recovers the winner when a concurrent flow wins the in
   // collides on the unique (user_id, name) and Postgres returns 23505. That
   // overlap is the only reason the recovery branch exists.
   client.beforeNext('lists', 'insert', (db) => {
-    db.tables.lists.push({ id: 'list-winner', user_id: 'u1', name: 'My List' });
+    db.tables.lists.push({ id: 'list-winner', user_id: 'u1', name: 'Watchlist' });
   });
 
   const id = await getOrCreateMyListId({ userId: 'u1', logger: QUIET });

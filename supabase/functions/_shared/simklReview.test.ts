@@ -22,9 +22,10 @@ Deno.test('no more than the limit is taken', () => {
   assertEquals(simklReviewEntries(many, 10).length, 10);
 });
 
-Deno.test('what simkl-sync sends passes through unchanged', () => {
+Deno.test('what simkl-sync sends passes through, less the Simkl id only the sync uses', () => {
   const sent = parseSimklUnmatched({}, {}, { anime: [
     { status: 'completed', last_watched_at: '2026-12-27T01:00:00Z', anime_type: 'tv', show: { title: 'Later Season', year: 2017, ids: { simkl: 1, tvdb: '267440' } } },
   ] });
-  assertEquals(simklReviewEntries(sent), sent);
+  assertEquals(sent[0].simkl, 1);
+  assertEquals(simklReviewEntries(sent), sent.map(({ simkl: _simkl, ...rest }) => rest));
 });

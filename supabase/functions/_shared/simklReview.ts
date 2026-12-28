@@ -13,7 +13,7 @@ export function simklReviewEntries(unmatched: unknown, limit = 100) {
     const tvdb = typeof ids.tvdb === 'string' && /^[1-9]\d{0,9}$/.test(ids.tvdb) ? ids.tvdb : null;
     return [{
       title,
-      hint: item.hint === 'movie' ? 'movie' : 'tv',
+      hint: (item.hint === 'movie' ? 'movie' : 'tv') as 'movie' | 'tv',
       year: typeof item.year === 'string' && /^\d{4}$/.test(item.year) ? item.year : null,
       date: typeof item.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(item.date) ? item.date : null,
       externalIds: { ...(imdb ? { imdb } : {}), ...(tvdb ? { tvdb } : {}) },

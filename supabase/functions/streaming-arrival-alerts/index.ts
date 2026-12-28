@@ -1,6 +1,6 @@
 /**
  * streaming-arrival-alerts — daily sweep that writes a `streaming_arrival`
- * notification when a film on someone's watchlist ("My List"):
+ * notification when a film on someone's watchlist:
  *   - gains a subscription offer on one of their own services, or
  *   - becomes free or free-with-ads on any service,
  * in their region. Free for everyone, in-app only, automatic: the watchlist is
@@ -78,7 +78,8 @@ const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!;
 
 const JOB = 'streaming-arrival-alerts';
 // The default watchlist's name (getOrCreateMyListId, and the Watch Together migrations).
-const WATCHLIST_NAME = 'My List';
+// Both names while the row is renamed: see WATCHLIST_NAMES in packages/core/userMedia.js.
+const WATCHLIST_NAMES = ['Watchlist', 'My List'];
 const PAGE_SIZE = 1000;
 const INSERT_CHUNK = 500;
 // PostgREST puts .in() lists in the URL, so keep each one short.
@@ -108,7 +109,7 @@ type Saved = { userId: string; tmdbId: number; title: string | null; posterPath:
 type Person = { region: string; serviceIds: number[] };
 
 /**
- * Every film on someone's watchlist ("My List"), one entry per person and film.
+ * Every film on someone's watchlist, one entry per person and film.
  * The earliest save wins, and a missing timestamp means "unknown, so assume long
  * ago" and has to stick, so an old row is never mistaken for a recent save.
  */
@@ -118,7 +119,7 @@ async function readWatchlist(db: Db): Promise<Saved[]> {
     const { data, error } = await db.from('list_items')
       .select('user_id, tmdb_id, title, poster_path, created_at, lists!inner(name)')
       .eq('media_type', 'movie')
-      .eq('lists.name', WATCHLIST_NAME)
+      .in('lists.name', WATCHLIST_NAMES)
       .order('id')
       .range(from, from + PAGE_SIZE - 1);
     if (error) throw new Error(`list_items read failed: ${error.message}`);

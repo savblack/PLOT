@@ -35,7 +35,11 @@ async function setup(page, failure, providerFailure = false) {
       }
       return route.fulfill({ json: profile });
     }
-    if (url.includes('/rest/v1/lists')) return route.fulfill({ json: { id: 'recovery-list', user_id: userId, name: '__watchlist__' } });
+    if (url.includes('/rest/v1/lists')) {
+      // A read answers with rows (the app looks the watchlist up under either of its names); a create answers with the one row.
+      const list = { id: 'recovery-list', user_id: userId, name: 'My List' };
+      return route.fulfill({ json: route.request().method() === 'GET' ? [list] : list });
+    }
     return route.fulfill({ json: [] });
   });
   return { profile, getWrites: () => writes };

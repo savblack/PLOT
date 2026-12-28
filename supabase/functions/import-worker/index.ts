@@ -49,6 +49,8 @@ import { hasServiceKeyBearer } from '../_shared/serviceBearer.ts';
 import * as engineModule from '../_shared/importEngine.generated.js';
 import { reportError } from '../_shared/posthogLog.ts';
 import { simklReviewEntries } from '../_shared/simklReview.ts';
+import { exactTitles } from '../_shared/simklUnplaced.ts';
+import { addToMyList } from '../_shared/myList.ts';
 import { type BookAnswer, lookupIsbnMatches, searchBookItems } from '../_shared/catalogBooks.ts';
 
 // The bundle keeps core's JSDoc, which Deno reads as types looser than the
@@ -458,7 +460,7 @@ async function runConnectionJob(admin: Db, job: Job) {
   let review = { count: 0, leftOut: 0 };
   if (job.source === 'simkl') {
     try {
-      review = await keepUnmatchedForReview(admin, job, body.unmatched);
+      review = await keepUnmatchedForReview(admin, job, body.unmatched, body.unmatchedPlanned);
     } catch (error) {
       reportError('import-worker', '[import-worker] simkl review list failed', error);
     }
@@ -470,36 +472,70 @@ async function runConnectionJob(admin: Db, job: Job) {
   }, true);
 }
 
+/** Time a Simkl job may spend matching what the sync could not place. */
+const REVIEW_BUDGET_MS = 40_000;
+
 /**
- * Watched titles a Simkl import could not place (no TMDB id from Simkl: mostly
- * later anime seasons, OVAs and specials) go through the same matcher a file
- * import uses, and the ones with something to choose from are kept as
- * _review.json for the import page's "Finish matching" step. Nothing is written
- * to history here: the person chooses.
+ * Titles a Simkl import could not place (no TMDB id from Simkl: mostly later
+ * anime seasons, OVAs and specials) go through the same matcher a file import
+ * uses.
  *
- * A title whose match is already in the person's history is dropped from the
- * list. That is the usual case for a later season, which TMDB files under a
- * series the import has just saved, and there is nothing left to decide.
+ * Watched titles with something to choose from are kept as _review.json for
+ * the import page's "Finish matching" step. Nothing is written to history
+ * here: the person chooses. A title whose match is already in the person's
+ * history is dropped from the list. That is the usual case for a later season,
+ * which TMDB files under a series the import has just saved, and there is
+ * nothing left to decide.
+ *
+ * Planned titles have no such step (it is for history). One is added to the
+ * watchlist only when an outside id names exactly one TMDB title, which is as
+ * sure as the ids Simkl sends itself; the rest are counted as left out.
+ *
+ * Matching watched titles stops at REVIEW_BUDGET_MS. What was not reached is
+ * left out.
  */
-async function keepUnmatchedForReview(admin: Db, job: Job, unmatched: unknown): Promise<{ count: number; leftOut: number }> {
-  const entries = simklReviewEntries(unmatched, SLICE);
-  if (!entries.length) return { count: 0, leftOut: 0 };
+async function keepUnmatchedForReview(admin: Db, job: Job, unmatched: unknown, planned: unknown): Promise<{ count: number; leftOut: number }> {
+  const stopAt = Date.now() + REVIEW_BUDGET_MS;
+  const entries = simklReviewEntries(unmatched, 300);
   // deno-lint-ignore no-explicit-any
-  const resolved: any[] = await engine.resolveImportEntries(entries, tmdbDeps);
-  const { rows: existing, error } = await engine.readExistingHistory({
-    userId: job.user_id,
+  const resolved: any[] = [];
+  for (let offset = 0; offset < entries.length && Date.now() < stopAt; offset += SLICE) {
+    resolved.push(...await engine.resolveImportEntries(entries.slice(offset, offset + SLICE), tmdbDeps));
+  }
+  let leftOut = entries.length - resolved.length;
+  let count = 0;
+  if (resolved.length) {
+    const { rows: existing, error } = await engine.readExistingHistory({
+      userId: job.user_id,
+      // deno-lint-ignore no-explicit-any
+      tmdbIds: resolved.filter((r: any) => r.status === 'matched').map((r: any) => r.tmdbId),
+    });
+    if (error) throw new Error(ERRORS.historyRead);
     // deno-lint-ignore no-explicit-any
-    tmdbIds: resolved.filter((r: any) => r.status === 'matched').map((r: any) => r.tmdbId),
-  });
-  if (error) throw new Error(ERRORS.historyRead);
-  // deno-lint-ignore no-explicit-any
-  const have = new Set((existing as any[]).map(row => `${row.media_type}:${row.tmdb_id}`));
-  // deno-lint-ignore no-explicit-any
-  const open = resolved.filter((r: any) => !(r.status === 'matched' && have.has(`${r.mediaType}:${r.tmdbId}`)));
-  // deno-lint-ignore no-explicit-any
-  const kept = open.filter((r: any) => (r.candidates || []).length).slice(0, REVIEW_CAP);
-  if (kept.length) await writeArtifact(admin, job, '_review.json', kept);
-  return { count: kept.length, leftOut: open.length - kept.length };
+    const have = new Set((existing as any[]).map(row => `${row.media_type}:${row.tmdb_id}`));
+    // deno-lint-ignore no-explicit-any
+    const open = resolved.filter((r: any) => !(r.status === 'matched' && have.has(`${r.mediaType}:${r.tmdbId}`)));
+    // deno-lint-ignore no-explicit-any
+    const kept = open.filter((r: any) => (r.candidates || []).length).slice(0, REVIEW_CAP);
+    if (kept.length) await writeArtifact(admin, job, '_review.json', kept);
+    count = kept.length;
+    leftOut += open.length - kept.length;
+  }
+
+  // Not the matcher: with watch events on it sends every series to review to
+  // have its episodes named, which a planned title has none of.
+  const plannedEntries = simklReviewEntries(planned, 100);
+  if (plannedEntries.length) {
+    const { titles, placed } = await exactTitles(plannedEntries);
+    leftOut += plannedEntries.length - placed;
+    try {
+      // The full import the person asked for: a title they removed comes back, as it does for the rest of the watchlist.
+      if (titles.length) await addToMyList(admin, job.user_id, titles, { source: 'simkl', again: true });
+    } catch (error) {
+      reportError('import-worker', '[import-worker] simkl planned titles failed', error);
+    }
+  }
+  return { count, leftOut };
 }
 
 // ── Sweep ────────────────────────────────────────────────────────────────────
