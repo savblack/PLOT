@@ -425,31 +425,14 @@ function FeedTrailer({ videoKeys, primeKey, active, onPlayed }: {
   }, [place, frame, wanted, primeKey, active, isPlaying, handlers]);
   useEffect(() => () => place?.(null), [place]);
 
-  const waiting = !!list && !isPlaying && turn.at < videoKeys.length;
-  // The player stays invisible until YouTube says the video is playing, then
-  // fades in over the loading pill. A trailer that never starts never shows,
-  // and the pill leaves once there is nothing left to try.
-  return (
-    <View ref={box} style={trailerStyles.slot} pointerEvents="none" onLayout={measure}>
-      {waiting ? (
-        <View style={trailerStyles.loading} accessible accessibilityRole="progressbar" accessibilityLabel={F.trailerLoading}>
-          <Spinner color={palettes.light.imageTextPrimary} />
-          <Text style={trailerStyles.loadingText}>{F.trailerLoading}</Text>
-        </View>
-      ) : null}
-    </View>
-  );
+  // No loading pill (Savannah, 28 Dec 2026): the artwork stays until the video
+  // is playing, then the player fades in over it. A trailer that never starts
+  // never shows.
+  return <View ref={box} style={trailerStyles.slot} pointerEvents="none" onLayout={measure} />;
 }
 
 const trailerStyles = StyleSheet.create({
-  slot: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  // A scrim pill so the words read over any artwork.
-  loading: {
-    flexDirection: 'row', alignItems: 'center', gap: spacing.sm,
-    paddingVertical: spacing.sm, paddingHorizontal: spacing.md, borderRadius: radii.pill,
-    backgroundColor: alpha(palettes.light.imageInk, 0.55),
-  },
-  loadingText: { fontFamily: fontFamily.sans, fontSize: fontSize.sm, color: palettes.light.imageTextPrimary },
+  slot: { flex: 1 },
 });
 
 function Chips({ feed, onImage, styles }: { feed: Feed; onImage: boolean; styles: Styles }) {

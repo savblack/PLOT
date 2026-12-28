@@ -61,8 +61,6 @@ export const HOME_STAGE_B = {
     title: DISCOVER_VIEW.upNext,
     // Fits a mixed shelf (23 Dec 2026): a book or game is moved on from its own page, not one tap.
     subReturning: 'Everything you’re in the middle of',
-    subNew: (n) => `From the ${n === 1 ? 'title' : `${n} titles`} you just added`,
-    subNewShort: 'From the titles you just added',
     episode: (season, episode) => `S${season} E${episode}`,
     nextEpisode: EPISODE_ALERTS.nextEpisode,
     minutes: (n) => `${n} min`,
@@ -100,8 +98,6 @@ export const HOME_STAGE_B = {
     counter: (n, total) => `Up next ${n} of ${total}`,
     pickCounter: (n, total) => `Pick ${n} of ${total}`,
     counterLast: (n, total) => `Up next ${n} of ${total} · swipe up for more`,
-    backToFeed: 'Up next',
-    backToFeedLabel: 'Back to your Up next cards',
     open: (title) => `Open ${title}`,
   },
   // The phone's Home page under the Up next cards (Figma "Home page").

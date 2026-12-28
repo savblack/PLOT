@@ -306,7 +306,7 @@ export default function HomeStageB() {
         } : null}
         upNext={{
           rows: upNextRows,
-          sub: isNew ? H.upNext.subNew(ownCount) : H.upNext.subReturning,
+          sub: isNew ? '' : H.upNext.subReturning,
           seeAll: titleForView('my-lists'),
           onSeeAll: isNew ? undefined : () => navigateTo('my-lists'),
           onOpen: (row) => (row.source === 'media' ? navigate(mediaItemPath(row.mediaItemId)) : openPanel(row.tmdbId, row.mediaType, 'home_up_next')),

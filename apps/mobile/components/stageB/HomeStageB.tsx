@@ -67,7 +67,7 @@ import { getLanguageModelStatus } from '../../modules/plot-language-model';
 import HomeShelvesStageB from './HomeShelvesStageB';
 import { ImageCard, PosterShelf, type CardAction, type ShelfTile } from './HomeSections';
 import { useUserArtwork } from '@plot/core/useUserArtwork.js';
-import { forYouPrefsKey, hideCard, parseForYouPrefs, serialiseForYouPrefs, starsByTitle } from '@plot/core/forYou.js';
+import { starsByTitle } from '@plot/core/forYou.js';
 
 const H = HOME_STAGE_B;
 const KINDS: Record<'movie' | 'tv' | 'anime', string> = ONBOARDING_FLOW.pick5.kinds;
@@ -264,10 +264,9 @@ export default function HomeStageB() {
     () => (railOwned ? homeForYouPicks({ forYou: recs.forYou, because: recs.because, popular: sources.popular, owned: railOwned }) : []),
     [railOwned, recs.forYou, recs.because, sources.popular],
   );
-  // The one card at the top of Home (HomeTopCard.tsx). null until the person
-  // picks: Home then opens on the Up next cards, unless a card that should be
-  // seen now (an import, a first week of Premium) is waiting on the page.
-  const [view, setView] = useState<'feed' | 'page' | null>(null);
+  // Home opens on the page (Savannah, 28 Dec 2026: no Up next cards first).
+  // The full-screen cards are only reached from the Describe tip now.
+  const [view, setView] = useState<'feed' | 'page'>('page');
   // The typed-sentence search lives on the Up next cards (HomeFeedStageB's
   // Describe bar), and only where the phone's own model runs.
   const [modelReady, setModelReady] = useState(false);
@@ -288,10 +287,6 @@ export default function HomeStageB() {
     describe: openDescribe,
     mediaCount: homeMediaCount(media),
   });
-  useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- latched, so closing the card does not swap the page for the feed under the reader
-    if (view === null && topCard.ready && topCard.opensPage) setView('page');
-  }, [view, topCard.ready, topCard.opensPage]);
   const [pickIndex, setPickIndex] = useState(0);
   const pick = picks.length ? picks[pickIndex % picks.length] : null;
   const pickKey = pick ? recKey(pick.item.media_type, pick.item.id) : '';
@@ -325,7 +320,7 @@ export default function HomeStageB() {
   const HEADER_H = insets.top + SCREEN_HEADER_H;
 
   // The returning page (Figma "Home page"): the For You card is an image card
-  // with Save, Seen it and Not for me; Out this week is a poster shelf with the
+  // with Save and Seen it (no Not for me here; Savannah, 28 Dec 2026); Out this week is a poster shelf with the
   // title on the poster.
   const forYouImage = (() => {
     if (!pick) return null;
@@ -357,14 +352,6 @@ export default function HomeStageB() {
             { icon: 'check', label: H.page.seenIt, spoken: H.upNext.markWatched(item.title),
               onPress: () => { void history.logWatched({ id: item.id, media_type: item.media_type, title: item.title, poster_path: item.poster_path }); next(); } },
           ] satisfies CardAction[]),
-          { icon: 'close', label: H.page.notForMe, spoken: H.page.notForMe,
-            onPress: () => {
-              if (userId) {
-                const key = forYouPrefsKey(userId);
-                void readStorage(key).then(raw => writeStorage(key, serialiseForYouPrefs(hideCard(parseForYouPrefs(raw), recKey(item.media_type, item.id)))));
-              }
-              next();
-            } },
         ]}
       />
     );
@@ -387,12 +374,9 @@ export default function HomeStageB() {
     />
   ) : null;
 
-  // Returning accounts with something to watch next get the full-screen Up next
-  // cards first (up to three); a swipe up past the last lands on this page, and
-  // the pill at its top goes back. New accounts keep the page: setup comes first.
+  // The full-screen cards (up to three), opened from the Describe tip.
   const feedRows = screenUpNextRows.slice(0, 3);
-  // While the setup card is showing, Home opens on the page, where the card is.
-  if (feedRows.length > 0 && (view === 'feed' || (view === null && !isNew && topCard.ready && !topCard.opensPage))) {
+  if (feedRows.length > 0 && view === 'feed') {
     return (
       <HomeFeedStageB
         rows={feedRows}
@@ -419,18 +403,6 @@ export default function HomeStageB() {
         scrollEventThrottle={16}
         onScroll={glass.onScroll}
       >
-        {feedRows.length > 0 ? (
-          <TouchableOpacity
-            style={styles.backPill}
-            activeOpacity={0.8}
-            onPress={() => setView('feed')}
-            accessibilityRole="button"
-            accessibilityLabel={H.feed.backToFeedLabel}
-          >
-            <View style={styles.backIcon}><Icon name="chevronRight" size={14} color={colors.textPrimary} /></View>
-            <Text style={styles.backText}>{H.feed.backToFeed}</Text>
-          </TouchableOpacity>
-        ) : null}
         {/* No "Good evening" heading on iPhone: the page opens on its content (Savannah, 27 Dec 2026). */}
 
         {/* The tip (or other top card) sits close above Get set up, not a page gap away. */}
@@ -458,7 +430,7 @@ export default function HomeStageB() {
           <View style={styles.shelf}>
             <ShelfHeader
               title={H.upNext.title}
-              sub={isNew ? H.upNext.subNew(ownCount) : H.upNext.subReturning}
+              sub={isNew ? undefined : H.upNext.subReturning}
               seeAll={isNew ? undefined : titleForView('my-lists')}
               onSeeAll={() => router.push('/(app)/my-lists' as Href)}
               styles={styles}
@@ -612,20 +584,24 @@ function SetupNext({ setup, alertsBusy, alertsFailed, onStep, onDismiss, styles,
       ? { title: S.services.title, sub: S.services.sub, action: S.services.action }
       : { title: S.alerts.title, sub: alertsFailed ? S.alerts.error : S.alerts.sub, action: S.alerts.action };
   return (
-    <GlassSurface radius={24} style={styles.setup}>
+    <GlassSurface radius={20} style={styles.setup}>
+      {/* Compact (Savannah, 28 Dec 2026): what and why on top, then the step
+          count and a small button on the trailing side, where iOS puts the action. */}
       <View style={styles.setupHead}>
-        <Text style={styles.setupCount} accessibilityLabel={H.setup.progress(setup.doneCount, setup.total)}>
-          {H.setup.stepOf(step.number, setup.total)}
-        </Text>
+        <View style={styles.setupText}>
+          <Text style={styles.setupTitle} accessibilityRole="header">{copy.title}</Text>
+          <Text style={styles.setupSub}>{copy.sub}</Text>
+        </View>
         <TouchableOpacity style={styles.setupClose} onPress={onDismiss} accessibilityRole="button" accessibilityLabel={COMMON.dismiss} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
           <Icon name="close" size={16} color={colors.textSecondary} />
         </TouchableOpacity>
       </View>
-      <View style={styles.setupText}>
-        <Text style={styles.shelfTitle} accessibilityRole="header">{copy.title}</Text>
-        <Text style={styles.setupSub}>{copy.sub}</Text>
+      <View style={styles.setupFoot}>
+        <Text style={styles.setupCount} accessibilityLabel={H.setup.progress(setup.doneCount, setup.total)}>
+          {H.setup.stepOf(step.number, setup.total)}
+        </Text>
+        <Button variant="primary" size="sm" label={copy.action} onPress={() => onStep(step.id)} busy={step.id === 'alerts' && alertsBusy} />
       </View>
-      <Button variant="primary" label={copy.action} onPress={() => onStep(step.id)} busy={step.id === 'alerts' && alertsBusy} style={styles.setupAction} />
     </GlassSurface>
   );
 }
@@ -634,24 +610,21 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
   page: { paddingHorizontal: spacing.lg, gap: 32 },
 
-  // The pill under the header that goes back to the Up next cards.
-  backPill: { alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 32, paddingVertical: 4, paddingLeft: spacing.sm, paddingRight: spacing.md, borderRadius: radii.pill, backgroundColor: colors.surfaceRaised, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.border },
-  backIcon: { transform: [{ rotate: '-90deg' }] },
-  backText: { fontFamily: fontFamily.sansBold, fontSize: fontSize.sm, lineHeight: 18, color: colors.textPrimary },
   eyebrow: { fontFamily: fontFamily.sansBold, fontSize: fontSize.xs, lineHeight: 14, letterSpacing: 0.88, color: colors.textMuted },
   eyebrowAccent: { color: colors.accentText },
   headline: { fontFamily: fontFamily.display, fontSize: 30, lineHeight: 34, letterSpacing: -0.75, color: colors.textPrimary },
 
   // Apple glass (GlassSurface draws the material and its edge; Savannah, 23 Dec 2026).
   // Apple glass (GlassSurface draws the material and its edge; Savannah, 23 Dec 2026).
-  setup: { gap: spacing.md, padding: spacing.lg },
+  setup: { gap: spacing.md, paddingVertical: spacing.md, paddingHorizontal: spacing.lg },
   topGroup: { gap: spacing.md },
-  setupHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.md },
-  setupClose: { width: 28, height: 28, marginRight: -4, alignItems: 'center', justifyContent: 'center' },
-  setupCount: { fontFamily: fontFamily.sansBold, fontSize: fontSize.xs, lineHeight: 14, letterSpacing: 0.88, textTransform: 'uppercase', color: colors.accentText },
-  setupText: { gap: 4 },
-  setupSub: { fontFamily: fontFamily.sansMedium, fontSize: fontSize.md, lineHeight: 22, color: colors.textSecondary },
-  setupAction: { alignSelf: 'flex-start', marginTop: spacing.xs },
+  setupHead: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.md },
+  setupClose: { width: 28, height: 28, marginRight: -6, marginTop: -4, alignItems: 'center', justifyContent: 'center' },
+  setupText: { flex: 1, minWidth: 0, gap: 2 },
+  setupTitle: { fontFamily: fontFamily.displaySemi, fontSize: 18, lineHeight: 22, letterSpacing: -0.2, color: colors.textPrimary },
+  setupSub: { fontFamily: fontFamily.sansMedium, fontSize: fontSize.sm, lineHeight: 18, color: colors.textSecondary },
+  setupFoot: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.md },
+  setupCount: { fontFamily: fontFamily.sansMedium, fontSize: fontSize.sm, lineHeight: 18, color: colors.textMuted },
 
   shelf: { gap: spacing.lg },
   shelfHead: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', gap: spacing.lg },

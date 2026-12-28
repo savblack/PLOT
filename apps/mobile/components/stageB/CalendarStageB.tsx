@@ -252,11 +252,13 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
   heading: { fontFamily: fontFamily.display, fontSize: 32, lineHeight: 36, letterSpacing: -0.64, color: colors.textPrimary },
 
   // ── Upcoming / Released / All ──
-  scope: { alignSelf: 'flex-start', flexDirection: 'row', gap: spacing.xs, padding: spacing.xs, borderRadius: radii.pill, backgroundColor: colors.surface },
-  scopeOption: { paddingVertical: 6, paddingHorizontal: 14, borderRadius: radii.pill },
-  scopeOptionOn: { backgroundColor: colors.surfaceRaised },
+  // The same switch as the profile tab's Library / Activity / Insights
+  // (YouStageB.tsx; Savannah, 28 Dec 2026): full width, the one that is on is dark.
+  scope: { flexDirection: 'row', padding: 3, borderRadius: radii.pill, backgroundColor: colors.surfaceRaised },
+  scopeOption: { flex: 1, minHeight: 34, alignItems: 'center', justifyContent: 'center', borderRadius: radii.pill },
+  scopeOptionOn: { backgroundColor: colors.textPrimary },
   scopeText: { fontFamily: fontFamily.sansMedium, fontSize: fontSize.sm, lineHeight: 18, color: colors.textSecondary },
-  scopeTextOn: { color: colors.textPrimary },
+  scopeTextOn: { color: colors.bg },
 
   // ── The month ──
   month: { padding: 20, borderRadius: radii.lg, backgroundColor: colors.surfaceRaised },

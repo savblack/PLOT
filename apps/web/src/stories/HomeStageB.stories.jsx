@@ -107,7 +107,7 @@ function Preview({ mode, titlesCount = 0, servicesCount = 0, alertsOn = false, s
         } : null}
         upNext={{
           rows,
-          sub: isNew ? H.upNext.subNew(count) : H.upNext.subReturning,
+          sub: isNew ? '' : H.upNext.subReturning,
           seeAll: 'Library',
           onSeeAll: isNew ? undefined : noop,
           onOpen: noop,
