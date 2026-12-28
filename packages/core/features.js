@@ -1,6 +1,13 @@
 /**
  * Product-level switches shared by web and mobile.
+ *
+ * FAVOURITES_ENABLED: Favorites (the heart): the heart on a title, the
+ * Favorites shelf in Library and on a profile, and the public Favorites page.
+ * Hidden earlier in 2026 for overlapping with the watchlist and deleted on
+ * 21 Dec 2026 (#2066). Back on since 28 Dec 2026 (Savannah), with public
+ * profiles: it is what a profile opens with while Top 5 is rethought.
  */
+export const FAVOURITES_ENABLED = true;
 
 /* ── Pivot cuts (Savannah, 2 Dec 2026) ──────────────────────────────────────
  * Plot keeps its core loop (save, track, discover) and hides the low-use
@@ -42,8 +49,8 @@ export const BROWSE_ENABLED = false;
 export const TALENT_PAGES_ENABLED = true;
 
 /**
- * PUBLIC_PROFILES_ENABLED: public profiles (/u/:username and its history and
- * lists sections; mobile (app)/u/[username], profile and
+ * PUBLIC_PROFILES_ENABLED: public profiles (/u/:username and its history,
+ * favorites and lists sections; mobile (app)/u/[username], profile and
  * profile-section), "View your profile", the profile link and share rows in
  * Settings, and accounts in search. A single list shared by link
  * (app.theplot.tv/list/<id>) is a separate page and keeps working. Name,

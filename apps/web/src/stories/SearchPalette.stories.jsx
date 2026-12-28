@@ -80,6 +80,7 @@ const signedInApp = {
   },
   reminders: { reminders: [], loading: false },
   topLists: { lists: { movies: [], tv: [] } },
+  favorites: { favorites: [] },
   customLists: { lists: [{ id: 'fixture-list', name: 'Rainy Sunday', items: [{ tmdb_id: 'fixture-film-2', media_type: 'movie', title: 'A Loud Morning', poster_path: null }] }] },
 };
 

@@ -12,6 +12,31 @@ Apple's review notes and the community guidelines still say every profile is pri
 Status: **paused**. Checkpoint commits are pushed to GitHub on
 `agent/2026-12-28-social-back-on`. No pull request is open.
 
+## Favorites (branch `agent/2026-12-28-favorites-back`, stacked on the social branch)
+
+Savannah, 28 Dec 2026: "leave top 3/top 5 for now and just bring back favourites". Top 5
+stays off. Favorites was deleted on 21 Dec 2026 (#2066, `fc3223917`); this branch reverts
+that commit, reconciled with what changed since, and sets `FAVOURITES_ENABLED = true`.
+
+- Back: the heart on a title (title page menu, list cards, search), the Favorites shelf on
+  the iPhone Library, on your own profile and on a public profile, the public Favorites page,
+  the `favourite_added` / `favourite_removed` events and the `favourite_add` / `_remove`
+  failure kinds.
+- New: the web Library has a Favorites shelf (it was rebuilt on 22 Dec, after the deletion).
+  The rule is shared: `libraryFavorites` in `packages/core/libraryStageB.js`, tested in
+  `libraryStageB.test.js`; the iPhone Library uses it too.
+- Not restored, because the screens are gone: hearts on the old web Home, Tonight, Discover,
+  My Lists and old title panel, and the old iPhone My Lists and search screens.
+- No migration: `user_favourites`, its policies and its saved rows were never removed.
+- Checks: core 2381 and web 837 unit tests pass; `pnpm run check` passes (0 lint errors);
+  mobile typecheck passes; `copy:check`, `core:check` pass. `edge:check`: every function
+  type-checks and 433 shared tests pass; its lint step could not write `/tmp/edge-lint.out`
+  inside the sandbox, so that step is unconfirmed. Smoke tests and Storybook not run. Nothing
+  opened in a browser or simulator.
+- Next: look at a title page, the Library and a profile in the Cloudflare preview and the
+  simulator; PostHog action 333110 and `docs/analytics/tiers.md` call `favourite_added`
+  retired and need rewording.
+
 ## Goal
 
 Turn `PUBLIC_PROFILES_ENABLED` and `FOLLOWS_ENABLED` back on (`TOP_FIVE_ENABLED` stays off)

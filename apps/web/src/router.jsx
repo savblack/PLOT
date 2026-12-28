@@ -145,6 +145,7 @@ const router = createBrowserRouter([
       // The profile page draws yours and a visitor's; the three sub-pages below are separate.
       { path: 'u/:username', element: gated(PUBLIC_PROFILES_ENABLED, <PublicProfileStageB />) },
       { path: 'u/:username/history', element: gated(PUBLIC_PROFILES_ENABLED, <ProfileSectionPage section="history" />) },
+      { path: 'u/:username/favourites', element: gated(PUBLIC_PROFILES_ENABLED, <ProfileSectionPage section="favourites" />) },
       { path: 'u/:username/lists', element: gated(PUBLIC_PROFILES_ENABLED, <ProfileSectionPage section="lists" />) },
       { path: 'home',     element: wrap(<HomeStageB />) },
       // New Releases became For You's New chip on 24 Dec 2026. Old links open it there.
