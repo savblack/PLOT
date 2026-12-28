@@ -326,7 +326,7 @@ export const ReturningCustomized = {
   render: () => <Preview mode="returning" titlesCount={12} servicesCount={3} slots={['platforms', null, 'streaming', 'anticipated']} />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByRole('button', { name: 'Customize' })).toBeInTheDocument();
+    await expect(canvas.getByRole('button', { name: 'Customize Home' })).toBeInTheDocument();
     await expect(canvas.queryByText(H.page.weekly.title)).toBeNull();
     await expect(canvas.getByText(H.page.charts.title)).toBeInTheDocument();
   },

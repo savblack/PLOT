@@ -234,11 +234,6 @@ export default function HomeShelvesStageBView({ library, shelves, onThisDay, wee
   const at = (i) => (slots[i] ? movable[slots[i]] : null);
   return (
     <>
-      {onCustomize && (
-        <div className="hs-customize">
-          <button type="button" className="btn btn-secondary btn-sm" onClick={onCustomize}>{DISCOVER_VIEW.customize.action}</button>
-        </div>
-      )}
       {pinned.map(shelf => (shelf.items.length ? (
         <PosterShelf key={shelf.key} id={`hs-pin-${shelf.key}`} title={shelf.label} items={shelf.items} cards={cards} className=" hs-pinned" />
       ) : (
@@ -256,6 +251,13 @@ export default function HomeShelvesStageBView({ library, shelves, onThisDay, wee
       <CalendarPanel week={week} />
       {at(2)}
       {at(3)}
+      {/* The whole page's setting, so it sits under the whole page and says so
+          (Savannah, 28 Dec 2026; the same place and name as on iPhone). */}
+      {onCustomize && (
+        <div className="hs-customize">
+          <button type="button" className="btn btn-secondary btn-sm" onClick={onCustomize}>{DISCOVER_VIEW.customize.title}</button>
+        </div>
+      )}
     </>
   );
 }

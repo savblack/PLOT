@@ -210,3 +210,12 @@ In plain words: the pink banner above the chart is gone. Under the chart there i
 - Checks: Home Storybook tests 12 passed; `pnpm run check` exit 0 (126 warnings, baseline); `copy:check` pass; `test:unit` 0 fail; mobile `tsc` and eslint clean. Seen in Storybook (`sim/ob10/d-2.png`) and on the simulator (`sim/ob10/sim-chart-a.png`). The button was not tapped on the simulator.
 - Metro restarted about 13:55 (task `b79pzzvqj`), stops by itself about 15:55.
 - Last updated: 28 Dec 2026, about 14:00.
+
+## Website "Customize" is now "Customize Home" at the bottom of the page (28 Dec 2026)
+
+In plain words: Savannah said the button customizes the whole Home, not one section. On the website it sat mid-page above "Your library" and just said "Customize". It now says "Customize Home" and sits centred under the last shelf, the same place and name as on iPhone.
+
+- `apps/web/src/components/stageB/HomeShelvesStageBView.jsx`, `HomeShelvesStageB.css`, and the story assertion.
+- Checks: Home Storybook tests 12 passed; `pnpm run check` exit 0; `copy:check` pass.
+- Pictures for chat must be an HTML page with the image embedded (thread storage `mockups/*.html`); a bare PNG directive does not load.
+- Last updated: 28 Dec 2026, about 14:15.
