@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { configure } from '../../config.js';
 import { updateProfile, upsertProfile } from '../../profile.js';
 import {
-  validateAvatarFile, isDuplicateUsernameError, AVATAR_MAX_MB,
+  validateAvatarFile, isDuplicateUsernameError, isScreenedTextError, AVATAR_MAX_MB,
 } from '../../profileFields.js';
 import { createInMemorySupabase } from '../support/inMemorySupabase.js';
 
@@ -70,6 +70,16 @@ test('isDuplicateUsernameError does not claim an unrelated failure is a taken us
   assert.equal(isDuplicateUsernameError({ code: '42501', message: 'permission denied' }), false);
   assert.equal(isDuplicateUsernameError(null), false);
   assert.equal(isDuplicateUsernameError({}), false);
+});
+
+/* ── Screened text ── */
+
+test('isScreenedTextError recognises only the screening trigger\'s code', () => {
+  assert.equal(isScreenedTextError({ code: 'PLT01', message: 'profile_text_not_allowed' }), true);
+  // A taken username and a generic raise are different failures with their own wording.
+  assert.equal(isScreenedTextError({ code: '23505' }), false);
+  assert.equal(isScreenedTextError({ code: 'P0001', message: 'profile_text_not_allowed' }), false);
+  assert.equal(isScreenedTextError(null), false);
 });
 
 /* ── The write ── */

@@ -21,10 +21,11 @@ import ListCover from '../components/ListCover.jsx';
 import { SaveButton, FavoriteButton } from '../components/TitleActions.jsx';
 import PlotLoader from '@plot/ui/PlotLoader.jsx';
 import { COMMON } from '../copy/common.js';
+import { MODERATION } from '../copy/moderation.js';
 import { MEDIA } from '../copy/media.js';
 import {
   SOCIAL_LINKS, PROFILE_SECTIONS, ALL_SECTION_KEYS, isSectionEnabled,
-  USERNAME_RE, validateAvatarFile, isDuplicateUsernameError,
+  USERNAME_RE, validateAvatarFile, isDuplicateUsernameError, isScreenedTextError,
 } from '@plot/core/profileFields.js';
 import { toAvatarJpeg } from '../utils/avatarImage.js';
 import { updateProfile } from '@plot/core/profile.js';
@@ -304,7 +305,7 @@ export function EditProfileModal({ userId, current, onClose, onSaved, favWord })
     }
     if (unameChanged) patch.username = cleanUname;
     const { error: e } = await updateProfile({ userId, patch });
-    if (e) { setSaving(false); setError(isDuplicateUsernameError(e) ? PUBLIC_PROFILE_PAGE.usernameTaken : PUBLIC_PROFILE_PAGE.saveFailed); return; }
+    if (e) { setSaving(false); setError(isScreenedTextError(e) ? MODERATION.textNotAllowed : isDuplicateUsernameError(e) ? PUBLIC_PROFILE_PAGE.usernameTaken : PUBLIC_PROFILE_PAGE.saveFailed); return; }
 
     // Section visibility — separate best-effort update so the core save still
     // works before the profile_sections migration lands.

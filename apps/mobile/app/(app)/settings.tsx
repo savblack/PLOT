@@ -77,7 +77,7 @@ import { MODERATION } from '@plot/core/copy/moderation.js';
 import { useBlocks } from '@plot/core/useBlocks.js';
 import { COMMON } from '@plot/core/copy/common.js';
 import { DISCOVER_VIEW } from '@plot/core/copy/discoverView.js';
-import { AVATAR_MAX_MB } from '@plot/core/profileFields.js';
+import { AVATAR_MAX_MB, isScreenedTextError } from '@plot/core/profileFields.js';
 import { PROFILE_PRIVACY } from '@plot/core/copy/profilePrivacy.js';
 import { useWatchlistVisibility } from '@plot/core/watchlistVisibility.js';
 import { SHOW_SHARED_LISTS } from '../../lib/launchFeatures';
@@ -686,7 +686,7 @@ function NameModal({ current, onSave, onClose }: { current: string; onSave: (nam
       await onSave(next);
       onClose();
     } catch (e: any) {
-      setError(e?.message || SETTINGS_VIEW.errors.couldNotUpdateName);
+      setError(isScreenedTextError(e) ? MODERATION.textNotAllowed : (e?.message || SETTINGS_VIEW.errors.couldNotUpdateName));
     } finally {
       setSaving(false);
     }
