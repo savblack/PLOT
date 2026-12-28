@@ -238,3 +238,19 @@ In plain words: each card on "Most anticipated" now shows the day the movie open
 - Files: `packages/core/copy/homeStageB.js` (`anticipated.note`), web `HomeShelvesStageB.jsx` / `HomeShelvesStageBView.jsx` / `HomeShelvesStageB.css`, mobile `HomeSections.tsx` / `HomeShelvesStageB.tsx`, story fixture. Web hides the line for read-only accounts.
 - Checks: Home Storybook tests 12 passed; `pnpm run check` exit 0; `copy:check` pass; `test:unit` 0 fail; mobile `tsc` clean. Seen on the simulator (`sim/ob10/ant-1.png`); web not looked at on screen.
 - Last updated: 28 Dec 2026, about 14:40.
+
+## Evening batch: Home opens on the page, compact setup card, calendar switch (28 Dec 2026)
+
+In plain words: Home on iPhone no longer starts with the full-screen "Up next" cards; it opens straight on the Home page. The setup card is smaller with a small button on the right. "From the title you just added" is gone. The For You card on Home has no "Not for me". For You has no "Loading trailer" pill. The Calendar's Upcoming / Released / All switch looks like the profile tab's switch. All asked for by Savannah on 28 Dec 2026.
+
+- `apps/mobile/components/stageB/HomeStageB.tsx`: `view` starts at `'page'`; the back pill is removed; the full-screen cards (`HomeFeedStageB`) are now reached only from the Describe tip. `SetupNext` redesigned (title, sub, X; then step count left, `size="sm"` button right). Up next has no sub line for a new account. "Not for me" removed from the Home For You card (still on the For You tab and in `HomeFeedStageB`).
+- `apps/mobile/components/stageB/ForYouStageB.tsx`: `FeedTrailer` draws nothing while a trailer loads.
+- `apps/mobile/components/stageB/CalendarStageB.tsx`: `scope*` styles copied from `YouStageB.tsx`'s switch.
+- Copy removed: `upNext.subNew`, `upNext.subNewShort`, `feed.backToFeed`, `feed.backToFeedLabel` (homeStageB.js), `trailerLoading` (forYou.js). Web's Up next also has no sub line for a new account.
+- Merged `origin/main` into this branch (clean, no conflicts). Reason: main's migration `20261228100000_watchlist_row_named_watchlist` is on Staging, so the older code here (looking for "My List") could not load the watchlist on the simulator.
+- The Playwright headless browser had gone from this Mac's cache; reinstalled with `npx playwright install chromium`.
+- Checks after the merge: mobile `tsc` clean; `pnpm run check` exit 0 (126 warnings, baseline); `copy:check` pass; `test:unit` 836 + 2377 + 159 pass; Home Storybook tests 12 passed (before the merge). `edge:check` not rerun after the merge (the merge brought in edge function changes from main, none from this branch).
+- Seen on the simulator: `sim/ob11/home.png`, `cal.png`, `fy.png`.
+- Open: whether to delete the full-screen cards and Describe search from Home entirely, or give Describe a new home.
+- Metro restarted about 20:15 (task `bnfw4g46v`), stops about 22:15.
+- Last updated: 28 Dec 2026, about 20:30.
