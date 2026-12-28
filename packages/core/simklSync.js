@@ -31,19 +31,21 @@ import { integrationSyncFailed } from './traktSync.js';
  * @property {number} [importedCount]
  * @property {number} [alreadyCount]
  * @property {number} [watchlistCount]
+ * @property {number} [unplacedCount] watched titles Simkl has that Plot could not place (ordinary sync only)
  * @property {string} [skipped] an automatic sync the server did not run
  */
 
 /**
  * The counts a sync reported, with anything missing as 0.
  * @param {SimklSyncResult | null | undefined} result
- * @returns {{ imported: number, already: number, watchlist: number }}
+ * @returns {{ imported: number, already: number, watchlist: number, unplaced: number }}
  */
 export function simklSyncCounts(result) {
   return {
     imported: Number(result?.importedCount) || 0,
     already: Number(result?.alreadyCount) || 0,
     watchlist: Number(result?.watchlistCount) || 0,
+    unplaced: Number(result?.unplacedCount) || 0,
   };
 }
 
@@ -53,8 +55,8 @@ export function simklSyncCounts(result) {
  * @returns {string}
  */
 export function simklSyncSummary(result) {
-  const { imported, already, watchlist } = simklSyncCounts(result);
-  return IMPORT_VIEW.simklSyncedSummary(imported, already, watchlist);
+  const { imported, already, watchlist, unplaced } = simklSyncCounts(result);
+  return IMPORT_VIEW.simklSyncedSummary(imported, already, watchlist, unplaced);
 }
 
 /**
