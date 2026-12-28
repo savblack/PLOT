@@ -1,7 +1,8 @@
 # Handoff: social features back on
 
-**In plain words.** Public profiles, following accounts (with Your people) and Top 5 are
-switched back on in the code, on a branch. Nothing is live yet: it goes live on the website
+**In plain words.** Public profiles and following accounts (with Your people) are
+switched back on in the code, on a branch. Top 5 was switched on too and then dropped
+again the same day (Savannah, 28 Dec 2026): it stays hidden while the concept is rethought. Nothing is live yet: it goes live on the website
 the moment this branch is merged, and on iPhone with the next App Store build. Three things
 do not come back just by flipping the switches, and each needs Savannah's answer before a
 merge: (1) other people's watch history will not show on their profile until a database
@@ -9,13 +10,12 @@ change reopens it, (2) the Your people feed will go out of date unless a paused 
 restarted, and (3) Apple's review notes and the community guidelines still say every profile
 is private.
 
-Status: **paused**. One checkpoint commit, on this Mac only: the push to GitHub was blocked
-by the agent's sandbox (github.com not allowed), so nothing is on GitHub yet. Push with
-`git push -u origin agent/2026-12-28-social-back-on`. No pull request is open.
+Status: **paused**. Checkpoint commits are pushed to GitHub on
+`agent/2026-12-28-social-back-on`. No pull request is open.
 
 ## Goal
 
-Turn `PUBLIC_PROFILES_ENABLED`, `FOLLOWS_ENABLED` and `TOP_FIVE_ENABLED` back on
+Turn `PUBLIC_PROFILES_ENABLED` and `FOLLOWS_ENABLED` back on (`TOP_FIVE_ENABLED` stays off)
 (`packages/core/features.js`), and bring every test, generated file and doc that pinned them
 "off" into agreement. No redesign: a design pass is happening separately in Figma.
 
@@ -28,7 +28,7 @@ Turn `PUBLIC_PROFILES_ENABLED`, `FOLLOWS_ENABLED` and `TOP_FIVE_ENABLED` back on
 
 ## Done
 
-- The three switches are `true`, each with a "Back on since 28 Dec 2026 (Savannah)" note.
+- `PUBLIC_PROFILES_ENABLED` and `FOLLOWS_ENABLED` are `true`, each with a "Back on since 28 Dec 2026 (Savannah)" note. `TOP_FIVE_ENABLED` is `false` again (second commit).
 - `supabase/functions/_shared/importEngine.generated.js` regenerated with
   `pnpm run import-engine` (it copies `FOLLOWS_ENABLED`).
 - Tests rewritten to state the new truth, with the "off" rule still covered by passing the
@@ -84,7 +84,7 @@ as a draft, and delete this file in the last push before merge.
 
 ## Not done, noticed
 
-- Top 5 cannot be edited on the redesigned web screens: `TopFiveSection`
+- Top 5 is hidden. If it returns it needs a new editor: `TopFiveSection`
   (`apps/web/src/components/ListSections.jsx`) is not drawn anywhere. iPhone's
   `TopTenSection.tsx` is not drawn either; iPhone can still add from "Add to list".
 - No report control on account rows in search or on follow requests on web

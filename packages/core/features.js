@@ -54,8 +54,8 @@ export const TALENT_PAGES_ENABLED = true;
  * (functions/u/[username].js) and the profile sitemap read this switch too:
  * off, the page is the plain noindex app shell and the sitemap is empty.
  *
- * Back on since 28 Dec 2026 (Savannah), with FOLLOWS_ENABLED and
- * TOP_FIVE_ENABLED: the social side of Plot returns. Reporting and blocking
+ * Back on since 28 Dec 2026 (Savannah), with FOLLOWS_ENABLED: the social
+ * side of Plot returns. Reporting and blocking
  * (useReport.js, useBlocks.js) come back with the profile page.
  */
 export const PUBLIC_PROFILES_ENABLED = true;
@@ -77,9 +77,11 @@ export const FOLLOWS_ENABLED = true;
  * tab on mobile), "Add to Top 5" on a title, the search rows and the Top 5
  * share card.
  *
- * Back on since 28 Dec 2026 (Savannah).
+ * Still off. It was switched back on with profiles and follows on 28 Dec 2026
+ * and dropped again the same day (Savannah): the whole concept is being
+ * rethought, and it has no editor on the Stage B screens.
  */
-export const TOP_FIVE_ENABLED = true;
+export const TOP_FIVE_ENABLED = false;
 
 /**
  * CUSTOM_LOOKS_ENABLED: the Premium ways to restyle Plot: the themes gallery

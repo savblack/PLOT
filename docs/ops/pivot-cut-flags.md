@@ -62,14 +62,14 @@ untouched.
 | `TALENT_PAGES_ENABLED` (**back on since 13 Dec 2026**) | Person pages and the person panel; people in search; cast and crew names become plain text | The names and photos themselves |
 | `PUBLIC_PROFILES_ENABLED` (**back on since 28 Dec 2026**, Savannah) | Profile pages and their History and Lists sections; "View your profile"; the profile link and share rows in Settings; accounts in search; the profile link in share-card captions (it points at Plot instead) | Name, username, photo and email in Settings. The two privacy controls (public or private profile, who sees the watchlist). A list shared by link |
 | `FOLLOWS_ENABLED` (**back on since 28 Dec 2026**, Savannah) | Your people page, its Home shelf and suggestions, follow requests, follow rows in Notifications, the "find friends" first-run step | Nothing |
-| `TOP_FIVE_ENABLED` (**back on since 28 Dec 2026**, Savannah) | Top 5 section and tab in My Lists, "Add to Top 5" on a title, Top 5 rows in search, the Top 5 share cards | Nothing |
+| `TOP_FIVE_ENABLED` (still off: switched on and dropped again on 28 Dec 2026, Savannah, while the concept is rethought) | Top 5 section and tab in My Lists, "Add to Top 5" on a title, Top 5 rows in search, the Top 5 share cards | Nothing |
 | `CUSTOM_LOOKS_ENABLED` (**back on since 21 Dec 2026**) | Themes gallery and theme chips, app icon picker, pinned shelves on Home, custom artwork | Light, Dark and System. The free Customize Home (shelf order, hidden shelves, density, card style) |
 | `PERSON_ALERTS_ENABLED` (**back on since 23 Dec 2026, worked out on the device**) | Following an actor or director (Follow on a person's page and panel; cast and crew in the iPhone title panel) and the alerts about their new work in Notifications | The free episode and streaming alerts |
 | `SEASON_READY_ALERTS_ENABLED` (split from `PERSON_ALERTS_ENABLED` on 23 Dec 2026) | Whole-season-ready alerts: the alert button on a show, its list in Settings, `season_ready` rows in Notifications | Nothing |
 
-Public profiles, follows and Top 5 went back on together on 28 Dec 2026. What
+Public profiles and follows went back on together on 28 Dec 2026. What
 that did not bring back by itself is listed under "Back on 28 Dec 2026: what is
-still outstanding" below. Read it before relying on any of the three.
+still outstanding" below. Read it before relying on either.
 
 `NEW_RELEASES_PAGE_ENABLED` was removed on 24 Dec 2026: New Releases became the
 New chip on For You (`buildForYouNewCards` in `packages/core/forYou.js`), and
@@ -152,8 +152,9 @@ marketing site.
 
 ### Back on 28 Dec 2026: what is still outstanding
 
-Savannah asked for public profiles, follows and Top 5 back on 28 Dec 2026. The
-three switches are `true`. The switches only bring back what the apps draw. These
+Savannah asked for public profiles, follows and Top 5 back on 28 Dec 2026, then
+dropped Top 5 again the same day to rethink it. The profile and follows switches
+are `true`; `TOP_FIVE_ENABLED` is `false`. The switches only bring back what the apps draw. These
 did not come back with them, and each needs its own decision:
 
 1. **Another person's History does not load on their profile.**
@@ -185,11 +186,10 @@ did not come back with them, and each needs its own decision:
 4. **App Review notes.** `docs/launch/app-review-notes.md` still tells Apple
    that every profile is private, which is true of the build Apple has and not
    of the next one.
-5. **Top 5 has no editor on Stage B.** The Top 5 podium was part of the old My
-   Lists screens. Web's `TopFiveSection` (`ListSections.jsx`) and iPhone's
-   `TopTenSection.tsx` are not drawn by any Stage B screen. Top 5 shows on the
-   profile and in share cards, and iPhone can add a title from its "Add to
-   list" sheet, but web has no way to add, reorder or remove one.
+5. **Top 5 stays hidden, and has no editor on Stage B.** The Top 5 podium was
+   part of the old My Lists screens. Web's `TopFiveSection` (`ListSections.jsx`)
+   and iPhone's `TopTenSection.tsx` are not drawn by any Stage B screen, so
+   whatever replaces Top 5 needs a new editor before its switch goes on.
 
 ### Wording that changed while follows are hidden
 
@@ -269,7 +269,7 @@ Following people and their alerts came back without the server job. What runs:
 ### Tests
 
 - `packages/core/tests/unit/pivotCutFlags.test.js`: every switch still cut is off,
-  the ones brought back are on (public profiles, follows and Top 5 since 28 Dec 2026), the
+  the ones brought back are on (public profiles and follows since 28 Dec 2026), the
   menu is exactly Home, Calendar, Library, Decide, Search, Settings (Library
   is My Lists and History in one place since 4 Dec 2026; see
   `packages/core/tests/unit/library.test.js`).
@@ -282,7 +282,7 @@ Following people and their alerts came back without the server job. What runs:
   "on" argument (`canUseFamily`, `effectiveFamily`, `visibleHomePins`,
   `buildShareCards`, `shareCaption`, `deriveFinishingTouches`,
   `derivePremiumFirstWeek`, `parsePanelParam`, `parseSearchScope`). Since
-  28 Dec 2026 the same tests pass "off" for public profiles, follows and Top 5
+  28 Dec 2026 the same tests pass "off" for public profiles and follows
   (`handleProfilePage`, `handleProfileSitemap`, `homeSectionAvailable`,
   `shareCaption`, `buildShareCards`, `deriveFinishingTouches`,
   `derivePremiumFirstWeek`, `parseSearchScope`).

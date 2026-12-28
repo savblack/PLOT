@@ -1,7 +1,7 @@
 // The pivot cuts of 2 Dec 2026: every switch still cut is off, and with it
 // off the shared rules both apps read leave no way in. Some cuts were reversed:
 // talent pages (and people in search) came back on 13 Dec 2026, Insights on
-// 21 Dec 2026, and public profiles, follows and Top 5 on 28 Dec 2026. The rule
+// 21 Dec 2026, and public profiles and follows on 28 Dec 2026. The rule
 // with a switch
 // on is covered where each rule lives (themes, homeLayout, shareCards,
 // premiumFirstWeek, onboardingRedesign, panelLink, and web's search test).
@@ -16,6 +16,7 @@ import { upgradeSheetContent } from '../../upgradeSheet.js';
 
 const SWITCHES = [
   'BROWSE_ENABLED',
+  'TOP_FIVE_ENABLED',
   'SEASON_READY_ALERTS_ENABLED',
 ];
 
@@ -25,10 +26,9 @@ for (const name of SWITCHES) {
   });
 }
 
-test('public profiles, follows and Top 5 are back on (28 Dec 2026)', () => {
+test('public profiles and follows are back on (28 Dec 2026)', () => {
   assert.equal(features.PUBLIC_PROFILES_ENABLED, true);
   assert.equal(features.FOLLOWS_ENABLED, true);
-  assert.equal(features.TOP_FIVE_ENABLED, true);
 });
 
 test('Premium looks are back on (21 Dec 2026), so their upgrade sheets open and the sheet guard lets them through', () => {
@@ -74,8 +74,8 @@ test('a sidebar order saved before the cut still loads, without the hidden pages
   assert.deepEqual([...ordered].sort(), APP_NAV_ITEMS.map(item => item.id).sort());
 });
 
-test('My Lists has its Top 5 tab again', () => {
-  assert.equal(MY_LISTS_TABS.filter(tab => tab.id === 'top10').length, 1);
+test('My Lists has no Top 5 tab', () => {
+  assert.equal(MY_LISTS_TABS.some(tab => tab.id === 'top10'), false);
 });
 
 test('the upgrade sheet cannot open for a hidden feature, and still opens for the rest', () => {
@@ -104,6 +104,10 @@ test('follow notifications are listed again; old server person alerts and season
 test('search names friends again, and Settings search finds the profile sharing rows', () => {
   assert.equal(SEARCH_PALETTE.placeholder, 'Search titles, people and friends…');
   assert.equal(SEARCH_PALETTE.hintBody, 'Titles, franchises, actors, directors and friends, all from one box.');
+  // Top 5 is still hidden, so search does not name it.
+  for (const text of [SEARCH_PALETTE.placeholder, SEARCH_PALETTE.hintBody]) {
+    assert.doesNotMatch(text, /Top 5/i);
+  }
   const words = SETTINGS_SECTIONS.map(section => section.keywords).join(' ');
   // Ko-fi is gone for good, whatever the switches say.
   assert.doesNotMatch(words, /ko-fi|kofi/);

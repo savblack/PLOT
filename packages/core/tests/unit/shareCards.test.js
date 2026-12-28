@@ -90,12 +90,9 @@ test('buildShareCards keeps carousel order and marks availability', () => {
     profile: { username: 'sav' },
     topFive: true,
   });
-  // With Top 5 hidden (the switch passed as off) neither card is built.
-  const hidden = buildShareCards({ entries: days(12), year: 2026, now: NOW, topLists: { movies: five, tv: five }, profile: { username: 'sav' }, topFive: false });
+  // Top 5 is hidden for now (TOP_FIVE_ENABLED): by default neither card is built.
+  const hidden = buildShareCards({ entries: days(12), year: 2026, now: NOW, topLists: { movies: five, tv: five }, profile: { username: 'sav' } });
   assert.equal(hidden.some(c => c.id === CARD_IDS.TOP5_MOVIES || c.id === CARD_IDS.TOP5_TV), false);
-  // Top 5 is back on (28 Dec 2026): by default both cards are built.
-  const byDefault = buildShareCards({ entries: days(12), year: 2026, now: NOW, topLists: { movies: five, tv: five }, profile: { username: 'sav' } });
-  assert.equal(byDefault.filter(c => c.id === CARD_IDS.TOP5_MOVIES || c.id === CARD_IDS.TOP5_TV).length, 2);
   assert.deepEqual(cards.map(c => c.id), [CARD_IDS.TYPE, CARD_IDS.HIGHLIGHTS, CARD_IDS.STREAK, CARD_IDS.ACTIVITY, CARD_IDS.CROWD, CARD_IDS.TOP5_MOVIES, CARD_IDS.TOP5_TV, CARD_IDS.GENRES, CARD_IDS.PERSON, CARD_IDS.MONTH_WRAP]);
   assert.deepEqual(cards.map(c => c.available), [true, true, false, false, false, true, false, false, false, false]);
   assert.equal(presetIndex(cards, CARD_IDS.TOP5_MOVIES), 5);
