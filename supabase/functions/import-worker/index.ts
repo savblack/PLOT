@@ -48,6 +48,7 @@ import { hasServiceKeyBearer } from '../_shared/serviceBearer.ts';
 // @ts-ignore: generated JavaScript bundle (scripts/build-import-engine.mjs)
 import * as engineModule from '../_shared/importEngine.generated.js';
 import { reportError } from '../_shared/posthogLog.ts';
+import { simklReviewEntries } from '../_shared/simklReview.ts';
 import { type BookAnswer, lookupIsbnMatches, searchBookItems } from '../_shared/catalogBooks.ts';
 
 // The bundle keeps core's JSDoc, which Deno reads as types looser than the
@@ -451,10 +452,54 @@ async function runConnectionJob(admin: Db, job: Job) {
   if (res.status === 409) throw new TerminalError(ERRORS.plexSelection);
   if (res.status === 403 && body.code === SCREEN_READ_ONLY_CODE) throw new TerminalError(ERRORS.screenNotTracked);
   if (!res.ok) throw new Error(typeof body.error === 'string' ? body.error : `${fn} failed (${res.status})`);
+  // The import itself is done. What follows only decides whether the person is
+  // offered "Finish matching", so a failure here is reported and the job still
+  // finishes as the success it was.
+  let review = { count: 0, leftOut: 0 };
+  if (job.source === 'simkl') {
+    try {
+      review = await keepUnmatchedForReview(admin, job, body.unmatched);
+    } catch (error) {
+      reportError('import-worker', '[import-worker] simkl review list failed', error);
+    }
+  }
   return finish(admin, job, {
-    imported: Number(body.importedCount) || 0, duplicates: Number(body.alreadyCount) || 0, failed: 0, review_count: 0,
+    imported: Number(body.importedCount) || 0, duplicates: Number(body.alreadyCount) || 0, failed: 0, review_count: review.count,
     progress_total: Number(body.sourceCount) || 0, progress_done: Number(body.sourceCount) || 0, last_error: null,
+    ...(review.count || review.leftOut ? { checkpoint: { report: [], leftOut: review.leftOut } } : {}),
   }, true);
+}
+
+/**
+ * Watched titles a Simkl import could not place (no TMDB id from Simkl: mostly
+ * later anime seasons, OVAs and specials) go through the same matcher a file
+ * import uses, and the ones with something to choose from are kept as
+ * _review.json for the import page's "Finish matching" step. Nothing is written
+ * to history here: the person chooses.
+ *
+ * A title whose match is already in the person's history is dropped from the
+ * list. That is the usual case for a later season, which TMDB files under a
+ * series the import has just saved, and there is nothing left to decide.
+ */
+async function keepUnmatchedForReview(admin: Db, job: Job, unmatched: unknown): Promise<{ count: number; leftOut: number }> {
+  const entries = simklReviewEntries(unmatched, SLICE);
+  if (!entries.length) return { count: 0, leftOut: 0 };
+  // deno-lint-ignore no-explicit-any
+  const resolved: any[] = await engine.resolveImportEntries(entries, tmdbDeps);
+  const { rows: existing, error } = await engine.readExistingHistory({
+    userId: job.user_id,
+    // deno-lint-ignore no-explicit-any
+    tmdbIds: resolved.filter((r: any) => r.status === 'matched').map((r: any) => r.tmdbId),
+  });
+  if (error) throw new Error(ERRORS.historyRead);
+  // deno-lint-ignore no-explicit-any
+  const have = new Set((existing as any[]).map(row => `${row.media_type}:${row.tmdb_id}`));
+  // deno-lint-ignore no-explicit-any
+  const open = resolved.filter((r: any) => !(r.status === 'matched' && have.has(`${r.mediaType}:${r.tmdbId}`)));
+  // deno-lint-ignore no-explicit-any
+  const kept = open.filter((r: any) => (r.candidates || []).length).slice(0, REVIEW_CAP);
+  if (kept.length) await writeArtifact(admin, job, '_review.json', kept);
+  return { count: kept.length, leftOut: open.length - kept.length };
 }
 
 // ── Sweep ────────────────────────────────────────────────────────────────────

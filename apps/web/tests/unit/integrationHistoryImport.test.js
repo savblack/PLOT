@@ -156,6 +156,13 @@ test('Simkl brings watches in on both apps and sends nothing back', () => {
   assert.match(edge, /const unchanged = !full && !animeCatchUp && /);
   assert.match(edge, /anime = animeCatchUp \? await simklRequest\('\/sync\/all-items\/anime', token\) \?\? \{\} : changes/);
   assert.match(edge, /\} else if \(\(full \|\| animeCatchUp\) && integration\.simkl_last_activity\) \{/);
+  // Only the full import carries the titles it could not place, and the
+  // import-worker keeps them for "Finish matching" without writing history.
+  assert.match(edge, /\.\.\.\(full \? \{ unmatched: parseSimklUnmatched\(movies, shows, anime\)\.slice\(0, UNMATCHED_CAP\) \} : \{\}\)/);
+  const worker = read('../../../../supabase/functions/import-worker/index.ts');
+  assert.match(worker, /review = await keepUnmatchedForReview\(admin, job, body\.unmatched\)/);
+  assert.match(worker, /catch \(error\) \{\s*reportError\('import-worker', '\[import-worker\] simkl review list failed', error\)/);
+  assert.match(worker, /review_count: review\.count/);
   // Simkl sends no poster. Every sync, changed or not, fills in history rows
   // that lack one, and a failure there never fails the sync.
   assert.equal(edge.match(/await fillPosters\(admin, integration\.user_id\)/g)?.length, 2);
