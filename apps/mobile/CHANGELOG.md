@@ -1,5 +1,19 @@
 # Changelog
 
+## [1.11.0](https://github.com/savblack/PLOT/compare/mobile-v1.10.0...mobile-v1.11.0) (2026-12-28)
+
+
+### Features
+
+* **simkl:** Plot follows Simkl, with automatic sync for Premium ([#2163](https://github.com/savblack/PLOT/issues/2163)) ([6872f4f](https://github.com/savblack/PLOT/commit/6872f4f2f15d05468ab03a56ea9c9b7b838b5ee8))
+* **simkl:** put plan-to-watch titles on the Plot watchlist ([#2169](https://github.com/savblack/PLOT/issues/2169)) ([a4f33d6](https://github.com/savblack/PLOT/commit/a4f33d661d8a30e7bd521489b26ce200b9ced85a))
+
+
+### Bug Fixes
+
+* **launch:** fixes from the 26 Dec launch rehearsal ([#2167](https://github.com/savblack/PLOT/issues/2167)) ([a28ce13](https://github.com/savblack/PLOT/commit/a28ce13de0257f42e44a84c8f4598516d6451aff))
+* Prime Video once in Where to watch, typed search looks everywhere, upload size check ([#2154](https://github.com/savblack/PLOT/issues/2154)) ([4981d00](https://github.com/savblack/PLOT/commit/4981d007aa31248a66630126320ce9bb64c22624))
+
 ## [1.10.0](https://github.com/savblack/PLOT/compare/mobile-v1.9.0...mobile-v1.10.0) (2026-12-25)
 
 
