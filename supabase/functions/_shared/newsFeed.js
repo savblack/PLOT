@@ -41,6 +41,19 @@ export const NEWS_SOURCES = Object.freeze([
   { id: 'indiewire', name: 'IndieWire', feed: 'https://www.indiewire.com/feed/', hosts: ['indiewire.com'] },
 ]);
 
+/** The longest headline and link news_posts accepts (20261228120000). */
+export const NEWS_HEADLINE_MAX = 300;
+export const NEWS_URL_MAX = 2000;
+
+/**
+ * A headline cut to what the table holds, counted in characters as Postgres
+ * counts them, so an emoji at the limit is kept whole or dropped, never halved.
+ * @param {string} headline
+ */
+export function storedHeadline(headline) {
+  return [...String(headline ?? '')].slice(0, NEWS_HEADLINE_MAX).join('').trim();
+}
+
 /** Says who is asking. A publication that wants Plot gone can block this by name. */
 export const NEWS_USER_AGENT = 'PlotNewsReader/1.0 (+https://theplot.tv)';
 
@@ -65,7 +78,9 @@ const NAMED_ENTITIES = {
 };
 
 function codePoint(value) {
-  return Number.isInteger(value) && value > 0 && value <= 0x10ffff ? String.fromCodePoint(value) : '';
+  // Half of a surrogate pair is not a character, and Postgres refuses it.
+  const usable = Number.isInteger(value) && value > 0 && value <= 0x10ffff && !(value >= 0xd800 && value <= 0xdfff);
+  return usable ? String.fromCodePoint(value) : '';
 }
 
 /** Decode the HTML entities a feed uses. Unknown names are left as they are. */
@@ -124,6 +139,10 @@ export function parseFeed(xml) {
  * @param {string} url
  */
 export function isSourceUrl(source, url) {
+  // The link is stored as the feed wrote it, so it must already be in the
+  // shape news_posts.url accepts. A URL parser is more forgiving than that
+  // ("HTTPS://", "https:/host"), and one refused row would fail a whole write.
+  if (typeof url !== 'string' || !url.startsWith('https://') || url.length > NEWS_URL_MAX) return false;
   let parsed;
   try { parsed = new URL(url); } catch { return false; }
   if (parsed.protocol !== 'https:' || parsed.username || parsed.password) return false;

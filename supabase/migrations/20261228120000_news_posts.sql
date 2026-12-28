@@ -87,7 +87,7 @@ begin
       'Authorization', 'Bearer ' || bearer
     ),
     body := '{}'::jsonb,
-    -- The function stops looking titles up after about 100s and carries the
+    -- The function stops looking titles up after about 80s and carries the
     -- rest to the next hour.
     timeout_milliseconds := 150000
   );

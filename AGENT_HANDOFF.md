@@ -25,6 +25,7 @@ short captions.
 - iPhone shelf: `HomeSections.tsx`, `HomeShelvesStageB.tsx` (opens the article with `expo-web-browser`).
 - Docs: `docs/features/news.md`, `docs/analytics/README.md`, `docs/ops/monitoring.md`.
 - Tried on the real feeds of 2026-12-28 with TMDB: 19 posts from 34 stories, all on the right title.
+- A second agent read the migration and the job before the pull request opened. It found that a link the table refuses ("HTTPS://", over 2000 characters) would fail a whole write; fixed and tested, with a one-by-one fallback write. It found nothing wrong in the migration or the reading code.
 
 ## Checks
 

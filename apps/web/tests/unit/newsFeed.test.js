@@ -2,7 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   MIN_VOTES_CATEGORY, MIN_VOTES_QUOTED, NEWS_SOURCES,
-  decodeEntities, headlineCandidates, isSourceUrl, parseFeed, plainText, selectNewsMatch, skipReason,
+  NEWS_HEADLINE_MAX, NEWS_URL_MAX,
+  decodeEntities, headlineCandidates, isSourceUrl, parseFeed, plainText, selectNewsMatch, skipReason, storedHeadline,
 } from '../../../../supabase/functions/_shared/newsFeed.js';
 
 // News on Home. The bar is that a headline shown with the wrong title's artwork
@@ -65,6 +66,27 @@ test('only an https link on the publication\u2019s own site is kept', () => {
   assert.equal(isSourceUrl(SOURCE, 'https://user:pw@example.com/a/'), false);
   assert.equal(isSourceUrl(SOURCE, 'javascript:alert(1)'), false);
   assert.equal(isSourceUrl(SOURCE, ''), false);
+});
+
+test('a link the table would refuse is not kept, even though a URL parser accepts it', () => {
+  // news_posts.url must match ^https:// and be at most 2000 characters. One
+  // refused row fails a whole write, so these never reach it.
+  for (const url of ['HTTPS://example.com/a/', 'https:/example.com/a/', 'https:example.com/a/', ' https://example.com/a/']) {
+    assert.equal(isSourceUrl(SOURCE, url), false, url);
+  }
+  assert.equal(isSourceUrl(SOURCE, `https://example.com/${'a'.repeat(NEWS_URL_MAX)}`), false);
+  assert.equal(isSourceUrl(SOURCE, null), false);
+});
+
+test('a stored headline fits the table and never ends on half a character', () => {
+  const long = `${'a'.repeat(NEWS_HEADLINE_MAX - 1)}\u{1F3AC}\u{1F3AC}`;
+  const kept = storedHeadline(long);
+  assert.equal([...kept].length, NEWS_HEADLINE_MAX);
+  assert.equal(kept.isWellFormed(), true);
+  assert.equal(kept.endsWith('\u{1F3AC}'), true);
+  assert.equal(storedHeadline('  Short  '), 'Short');
+  // Half a surrogate pair written as an entity is dropped, not decoded.
+  assert.equal(decodeEntities('a&#xD800;b&#55357;c'), 'abc');
 });
 
 test('every listed publication has an https feed on its own site and a unique id', () => {

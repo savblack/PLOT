@@ -27,7 +27,7 @@
  *     run, never recorded as "no match";
  *   - a title Plot treats as adult (adultTitleReason) is never published;
  *   - the unique key on url makes a second run over the same feed a no-op;
- *   - it stops looking titles up after about 100s and carries the rest over;
+ *   - it stops looking titles up after about 80s and carries the rest over;
  *   - one row per run lands in alert_job_runs.
  *
  * Taking a publication off Home: delete its entry from NEWS_SOURCES. The next
@@ -48,7 +48,7 @@ import { reportError } from '../_shared/posthogLog.ts';
 import { adultTitleReason, tmdbKeywordNames } from '../_shared/adultTitles.js';
 import {
   headlineCandidates, isSourceUrl, NEWS_KEEP_DAYS, NEWS_SOURCES, NEWS_USER_AGENT, parseFeed,
-  selectNewsMatch, skipReason,
+  selectNewsMatch, skipReason, storedHeadline,
 } from '../_shared/newsFeed.js';
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!;
@@ -56,12 +56,12 @@ const JOB = 'news-refresh';
 const FEED_TIMEOUT_MS = 10_000;
 // A feed is a few hundred kilobytes. Anything far larger is not one.
 const FEED_MAX_BYTES = 3_000_000;
-// pg_net times out at 150s (run_news_refresh). Stop looking titles up well
-// before that so the writes still finish.
-const LOOKUP_DEADLINE_MS = 100_000;
+// pg_net times out at 150s (run_news_refresh). No new story is started after
+// this, and one already started can take about 30s more if TMDB is stalling
+// (retries), so this leaves the writes room to finish.
+const LOOKUP_DEADLINE_MS = 80_000;
 // The most names tried against TMDB for one headline.
 const MAX_CANDIDATES = 3;
-const HEADLINE_MAX = 300;
 
 type Source = (typeof NEWS_SOURCES)[number];
 type Story = { source: Source; headline: string; url: string; publishedAt: string; categories: string[] };
@@ -127,7 +127,7 @@ async function rowFor(story: Story, tmdbKey: string, now: Date): Promise<NewsPos
     source_id: story.source.id,
     source_name: story.source.name,
     url: story.url,
-    headline: story.headline.slice(0, HEADLINE_MAX),
+    headline: storedHeadline(story.headline),
     published_at: story.publishedAt,
     tmdb_id: null, media_type: null, media_title: null, poster_path: null, backdrop_path: null, release_date: null,
   };
@@ -226,7 +226,7 @@ Deno.serve(async (req) => {
       if (reason) {
         rows.push({
           source_id: story.source.id, source_name: story.source.name, url: story.url,
-          headline: story.headline.slice(0, HEADLINE_MAX), published_at: story.publishedAt,
+          headline: storedHeadline(story.headline), published_at: story.publishedAt,
           status: 'skipped', skip_reason: reason,
           tmdb_id: null, media_type: null, media_title: null, poster_path: null, backdrop_path: null, release_date: null,
         });
@@ -267,9 +267,17 @@ Deno.serve(async (req) => {
     if (dryRun) return json({ ...stats, would_publish: rows.filter(row => row.status === 'published').map(row => ({ source: row.source_id, headline: row.headline, title: row.media_title })) });
 
     stage = 'write';
+    let rowsRefused = 0;
     if (rows.length) {
-      const { error } = await db.from('news_posts').upsert(rows, { onConflict: 'url', ignoreDuplicates: true });
-      if (error) throw new Error(`news_posts write failed: ${error.message}`);
+      const write = (batch: NewsPostInsert[]) => db.from('news_posts').upsert(batch, { onConflict: 'url', ignoreDuplicates: true });
+      const { error } = await write(rows);
+      if (error) {
+        // One row the table refuses fails the whole statement. Write them one
+        // by one so a single odd story cannot hold back the rest, hour after hour.
+        for (const row of rows) if ((await write([row])).error) rowsRefused++;
+        reportError(JOB, `news_posts batch write failed (${error.message}); ${rowsRefused} of ${rows.length} rows refused one by one`);
+        if (rowsRefused === rows.length) throw new Error('news_posts write failed for every row');
+      }
     }
 
     stage = 'prune';
@@ -280,7 +288,7 @@ Deno.serve(async (req) => {
     const gone = await db.from('news_posts').delete().not('source_id', 'in', `(${sourceIds.join(',')})`);
     if (gone.error) throw new Error(`news_posts removal failed: ${gone.error.message}`);
 
-    return await finish(stats.ok ? 200 : 502, stats);
+    return await finish(stats.ok ? 200 : 502, { ...stats, rows_refused: rowsRefused });
   } catch (err) {
     reportError(JOB, `failed at ${stage}:`, err);
     return await finish(500, { ok: false, stage });
