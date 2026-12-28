@@ -267,3 +267,17 @@ Savannah asked for "Describe what you want to watch" on Home and For You as a ro
 - No new analytics event: the search itself already reports through the shared describe path.
 
 Checks: mobile `tsc` clean; `pnpm run check` exit 0 (126 warnings, baseline); `copy:check` pass; `test:unit` 836 + 2377 + 159 pass. Seen on the simulator: button on Home and For You, tap opens the sheet, a suggestion opens answers, the cross returns to Home, drag to the left docks and is remembered across tabs. Not seen: a real iPhone, VoiceOver, the place surviving an app restart.
+
+## Recent requests on the Describe sheet (28 Dec, about 21:30)
+
+Savannah: "work on the interaction after i've actually entered something, like how do i get to previous searches".
+
+- `packages/core/useRecentSearches.js`: `describeRequestsKey(userId)`, a separate per-account list for typed requests.
+- `apps/mobile/components/stageB/DescribeBar.tsx`: `rememberDescribeRequest` saves a request that had answers (newest first, 10 kept, on the phone only). `DescribeSheet` shows the last 3 under "Recent searches" with "Clear", in place of the three examples once there is one. On the answers screen the bar opens the same sheet with the current request above the earlier ones. The dim went from 0.55 to 0.7 so the list reads over artwork. Opening or clearing sends the existing `recent_search_opened` / `recent_searches_cleared` events (no new event, no search words sent).
+- `DescribeMatchesStageB.tsx`: calls `rememberDescribeRequest` when a request is understood.
+
+Checks: `pnpm run check` exit 0 (126 warnings, baseline); `copy:check` pass; `test:unit` 836 + 2377 + 159 pass. Seen on the simulator: recent list after one search, a second typed search, the list on the answers screen, the button's place surviving an app restart, Save first on the answers card. Not seen: tapping a recent, Clear, a real iPhone.
+
+Trap: another thread (`thr_karxq2dp89`) runs its own live server on port 8081. After a restart the simulator once loaded that older copy instead of port 8088. Open the app with the 8088 link and do not tap the launcher blindly. Do not stop the 8081 server.
+
+Open questions put to Savannah again (no answer yet): bookmark on iPhone shelf cards; release alert as a phone push; Most anticipated sorted soonest first; "Customize Home" at the top.

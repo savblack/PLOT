@@ -40,7 +40,7 @@ import Icon from '../Icon';
 import { useUserArtwork } from '@plot/core/useUserArtwork.js';
 import { useTheme } from '../../contexts/ThemeContext';
 import FeedCard, { FeedFooterText, type FeedAction, type FeedTab } from './FeedCard';
-import DescribeBar from './DescribeBar';
+import DescribeBar, { rememberDescribeRequest } from './DescribeBar';
 
 const H = HOME_STAGE_B.feed;
 const KINDS: Record<'movie' | 'tv' | 'anime', string> = ONBOARDING_FLOW.pick5.kinds;
@@ -107,6 +107,8 @@ export default function DescribeMatchesStageB({ query, turn }: {
     // Could not be read: the sheet stays up and says so.
     if (outcome === 'missed' || outcome === 'empty' || outcome === 'working') return false;
     setAsked(text.trim());
+    // Offered again on the sheet, under "Recent searches".
+    void rememberDescribeRequest(userId, text);
     setMissed(false);
     setGone([]);
     setIndex(0);

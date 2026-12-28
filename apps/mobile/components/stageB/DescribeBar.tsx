@@ -11,10 +11,15 @@
  * This file only draws the field.
  */
 import { useEffect, useMemo, useState } from 'react';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Keyboard, KeyboardAvoidingView, Modal, Pressable, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { TONIGHT_PICKER } from '@plot/core/copy/tonightPicker.js';
+import { SEARCH_STAGE_B } from '@plot/core/copy/searchStageB.js';
+import { getConfig } from '@plot/core/config.js';
 import { PICKER_TEXT_MAX } from '@plot/core/pickerFromText.js';
+import { describeRequestsKey, parseRecentSearches, rememberSearch } from '@plot/core/useRecentSearches.js';
+import { useAppData } from '../../contexts/AppDataContext';
 import { Palette, alpha, fontFamily, fontSize, radii, spacing } from '../../lib/tokens';
 import { useTheme } from '../../contexts/ThemeContext';
 import { TAB_BAR_HEIGHT, tabBarBottom } from '../../lib/tabBar';
@@ -24,6 +29,21 @@ import { TextInput } from '../TextInput';
 
 const D = TONIGHT_PICKER.describe;
 export const DESCRIBE_BAR_H = 44;
+/** How many earlier requests the sheet offers: what fits above the keyboard. */
+const RECENT_SHOWN = 3;
+
+/**
+ * Keep a request that had answers, newest first, per account on this phone
+ * (the same rules as Search's recent searches). Never sent anywhere.
+ */
+export async function rememberDescribeRequest(userId: string | null | undefined, text: string): Promise<void> {
+  if (!userId || !text.trim()) return;
+  try {
+    const key = describeRequestsKey(userId);
+    const items = rememberSearch(parseRecentSearches(await AsyncStorage.getItem(key)), text);
+    await AsyncStorage.setItem(key, JSON.stringify(items));
+  } catch { /* best effort: the request still ran */ }
+}
 
 export default function DescribeBar({ request, onSubmit, onClear }: {
   /** The request whose matches are showing, or null. */
@@ -74,6 +94,26 @@ export function DescribeSheet({ request, onSubmit, onClose }: {
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
   const [missed, setMissed] = useState(false);
+  // Earlier requests, read each time the sheet opens. The one showing is left out.
+  const { userId } = useAppData();
+  const [recent, setRecent] = useState<string[]>([]);
+  useEffect(() => {
+    if (!userId) return undefined;
+    let alive = true;
+    AsyncStorage.getItem(describeRequestsKey(userId)).then(raw => { if (alive) setRecent(parseRecentSearches(raw)); }).catch(() => {});
+    return () => { alive = false; };
+  }, [userId]);
+  const earlier = recent.filter(item => item.toLowerCase() !== (request ?? '').toLowerCase()).slice(0, RECENT_SHOWN);
+  const clearRecent = () => {
+    setRecent([]);
+    if (userId) void AsyncStorage.removeItem(describeRequestsKey(userId)).catch(() => {});
+    try { getConfig().onRecentSearchesCleared?.(); } catch { /* analytics is best-effort */ }
+  };
+  const openRecent = (value: string) => {
+    try { getConfig().onRecentSearchOpened?.(); } catch { /* analytics is best-effort */ }
+    setText(value);
+    void submit(value);
+  };
   // With no on-screen keyboard (a hardware keyboard, or before it rises) the
   // field sits where the bar was, above the tab bar, instead of over it.
   const [keyboardUp, setKeyboardUp] = useState(false);
@@ -109,7 +149,24 @@ export function DescribeSheet({ request, onSubmit, onClose }: {
               <View style={styles.message}>
                 <Text style={styles.messageText} numberOfLines={2}>{request}</Text>
               </View>
-            ) : (
+            ) : null}
+            {earlier.length ? (
+              <View style={styles.suggestions}>
+                <View style={styles.recentHead}>
+                  <Text style={styles.tryLabel}>{SEARCH_STAGE_B.recent}</Text>
+                  <TouchableOpacity onPress={clearRecent} disabled={busy} hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+                    accessibilityRole="button" accessibilityLabel={SEARCH_STAGE_B.clearRecentLabel}>
+                    <Text style={styles.tryLabel}>{SEARCH_STAGE_B.clearRecent}</Text>
+                  </TouchableOpacity>
+                </View>
+                {earlier.map(item => (
+                  <TouchableOpacity key={item} style={styles.suggestion} activeOpacity={0.75} disabled={busy}
+                    onPress={() => openRecent(item)} accessibilityRole="button">
+                    <Text style={styles.suggestionText} numberOfLines={1}>{item}</Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
+            ) : !missed && !request ? (
               <View style={styles.suggestions}>
                 <Text style={styles.tryLabel}>{D.tryLabel}</Text>
                 {D.suggestions.map((s: string) => (
@@ -119,7 +176,7 @@ export function DescribeSheet({ request, onSubmit, onClose }: {
                   </TouchableOpacity>
                 ))}
               </View>
-            )}
+            ) : null}
             <View style={styles.field}>
               <Icon name="spark" size={18} color={colors.textMuted} />
               <TextInput
@@ -162,10 +219,11 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
   barText: { flex: 1, fontFamily: fontFamily.sans, fontSize: fontSize.md, lineHeight: 22, color: colors.textMuted },
 
   sheet: { flex: 1, justifyContent: 'flex-end' },
-  dim: { backgroundColor: alpha(colors.imageDim, 0.55) },
+  dim: { backgroundColor: alpha(colors.imageDim, 0.7) },
   above: { paddingHorizontal: spacing.lg, gap: spacing.lg },
 
   suggestions: { alignItems: 'flex-start', gap: spacing.sm },
+  recentHead: { alignSelf: 'stretch', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   tryLabel: { fontFamily: fontFamily.sans, fontSize: fontSize.sm, lineHeight: 18, color: colors.imageTextSecondary },
   // Frosted, like the glass buttons on Home's artwork (HomeStageB.tsx, btnGlass).
   suggestion: {
