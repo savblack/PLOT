@@ -1,7 +1,7 @@
 /**
  * The part of the phone's Home page under the Up next cards (Figma "Proposal /
  * Home feed · 4 After the 3, Home page"), for returning accounts: For You,
- * Out this week, Library, Top TV, On this day, Movies of the moment, Top 20,
+ * Out this week, Library, Top TV, On this day, In the news, Movies of the moment, Top 20,
  * Now on streaming, Calendar, Most anticipated and Top 10 by platform (the
  * "Because you loved" row is not on the returning page: Savannah, 16 Dec 2026).
  * HomeStageB.tsx hands over the cards it already builds (For You, Out this
@@ -18,6 +18,7 @@
 import { ReactNode, useMemo, useState } from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { useRouter, type Href } from 'expo-router';
+import * as WebBrowser from 'expo-web-browser';
 import { stageBShelfSlots } from '@plot/core/homeLayout.js';
 import { useHomeLayout } from '@plot/core/useHomeLayout.js';
 import { usePinnedShelves } from '@plot/core/usePinnedShelves.js';
@@ -26,12 +27,14 @@ import { DEFAULT_REGION } from '@plot/core/regions.js';
 import { DISCOVER_VIEW } from '@plot/core/copy/discoverView.js';
 import { useDiscover } from '@plot/core/useDiscover.js';
 import { usePlatformCharts } from '@plot/core/usePlatformCharts.js';
+import { useNews } from '@plot/core/useNews.js';
+import { newsMetaLine, newsOpenedProps } from '@plot/core/news.js';
 import { outThisWeek, weekdayShort } from '@plot/core/homeStageB.js';
 import { HOME_STAGE_B } from '@plot/core/copy/homeStageB.js';
 import { SHARING } from '@plot/core/copy/sharing.js';
 import { buildTitleShareUrl } from '@plot/core/sharing.js';
 import { shareLink } from '../../lib/share';
-import { EVENTS } from '../../lib/analytics';
+import { EVENTS, track } from '../../lib/analytics';
 import { useMediaPanel } from '../../contexts/MediaPanelContext';
 import { useAppData } from '../../contexts/AppDataContext';
 import { useTheme } from '../../contexts/ThemeContext';
@@ -40,7 +43,7 @@ import { PREMIUM_SETTINGS_PATH } from '../../lib/premium';
 import { fontFamily, fontSize, spacing } from '../../lib/tokens';
 import CustomizeHomeSheet from './CustomizeHomeSheet';
 import ReleasesDaySheet from './ReleasesDaySheet';
-import { CaughtUpCard, ImageCard, PlatformChartCard, PosterShelf, WeekStrip, type CardAction, type ChartPlatform, type ShelfTile } from './HomeSections';
+import { CaughtUpCard, ImageCard, NewsShelf, PlatformChartCard, PosterShelf, WeekStrip, type CardAction, type ChartPlatform, type NewsTile, type ShelfTile } from './HomeSections';
 
 const P = HOME_STAGE_B.page;
 
@@ -102,6 +105,26 @@ export default function HomeShelvesStageB({
   const [dayOpen, setDayOpen] = useState<{ key: string; label: string } | null>(null);
   const platforms = usePlatformCharts() as ChartPlatform[];
   const open = (id: number, mediaType: 'movie' | 'tv') => openPanel(id, mediaType, { enter: 'right' });
+  // In the news (off until NEWS_ENABLED: useNews returns nothing). The article
+  // opens in the system's in-app browser, over Home, so closing it returns to
+  // the same place on the page.
+  const newsPosts = useNews({ userId });
+  const news: NewsTile[] = newsPosts.map(post => ({
+    key: String(post.id),
+    source: post.source_name,
+    headline: post.headline,
+    meta: newsMetaLine(post),
+    title: post.media_title,
+    backdropPath: post.backdrop_path,
+    posterPath: post.poster_path,
+    onRead: () => {
+      void WebBrowser.openBrowserAsync(post.url).then(
+        () => track(EVENTS.NEWS_POST_OPENED, newsOpenedProps(post)),
+        () => { /* no browser could open: nothing was read, nothing is counted */ },
+      );
+    },
+    onOpenTitle: () => open(post.tmdb_id, post.media_type),
+  }));
   const share = (id: number, mediaType: string, name: string) => shareLink({
     url: buildTitleShareUrl({ tmdbId: id, mediaType, source: 'home' }),
     title: name,
@@ -204,6 +227,7 @@ export default function HomeShelvesStageB({
         />
       ) : null}
 
+      <NewsShelf posts={news} />
       <PosterShelf title={P.cinema.title} sub={P.cinema.sub} tiles={tiles(data.cinemaMovies, () => P.captions.movie, () => P.captions.movie)} />
       {at(0)}
       {at(1)}
