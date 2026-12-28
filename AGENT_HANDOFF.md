@@ -254,3 +254,16 @@ In plain words: Home on iPhone no longer starts with the full-screen "Up next" c
 - Open: whether to delete the full-screen cards and Describe search from Home entirely, or give Describe a new home.
 - Metro restarted about 20:15 (task `bnfw4g46v`), stops about 22:15.
 - Last updated: 28 Dec 2026, about 20:30.
+
+## Floating Describe button (28 Dec, about 21:00)
+
+Savannah asked for "Describe what you want to watch" on Home and For You as a round floating button she can move, that docks on the side edges and opens the search bar on tap.
+
+- `apps/mobile/components/stageB/DescribeButton.tsx` (new): `DescribeButtonProvider` wraps the tabs in `app/(app)/_layout.tsx`. Shows the button on `/` and `/for-you` only when the phone's language model reports `available`. Drag, spring to the nearer side edge, place saved on the phone (`plot.describeButton.place.v1`). A tap opens `DescribeSheet`. Custom chrome at Savannah's explicit request.
+- `DescribeBar.tsx`: the typing sheet is now the exported `DescribeSheet`; the bar reuses it.
+- `DescribeMatchesStageB.tsx` + route `app/(app)/describe.tsx` (new): the answers screen. Replaces `HomeFeedStageB.tsx` (deleted). Save is the first action.
+- `HomeStageB.tsx`: the full-screen Up next cards view is gone; the Describe tip opens the same sheet.
+- Copy removed from `homeStageB.js`: `feed.tabs.upNext`, `feed.tabs.moreLikeThis`, `feed.counter`, `feed.counterLast`.
+- No new analytics event: the search itself already reports through the shared describe path.
+
+Checks: mobile `tsc` clean; `pnpm run check` exit 0 (126 warnings, baseline); `copy:check` pass; `test:unit` 836 + 2377 + 159 pass. Seen on the simulator: button on Home and For You, tap opens the sheet, a suggestion opens answers, the cross returns to Home, drag to the left docks and is remembered across tabs. Not seen: a real iPhone, VoiceOver, the place surviving an app restart.

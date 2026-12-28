@@ -59,11 +59,10 @@ import ScreenHeaderBar, { SCREEN_HEADER_H } from '../ScreenHeaderBar';
 import { useDialog } from '../Dialog';
 import Icon from '../Icon';
 import ServicesSheet, { type Service } from './ServicesSheet';
-import HomeFeedStageB from './HomeFeedStageB';
+import { useDescribeOpen } from './DescribeButton';
 import { useHomeTopCard } from './HomeTopCard';
 import GlassSurface from '../GlassSurface';
 import Button from '../Button';
-import { getLanguageModelStatus } from '../../modules/plot-language-model';
 import HomeShelvesStageB from './HomeShelvesStageB';
 import { ImageCard, PosterShelf, type CardAction, type ShelfTile } from './HomeSections';
 import { useUserArtwork } from '@plot/core/useUserArtwork.js';
@@ -203,9 +202,6 @@ export default function HomeStageB() {
   const upNextRows: UpNextRow[] = useMemo(() => upNextMixed.map((row): UpNextRow => (row.source === 'media'
     ? { ...(row as HomeMediaRow), eyebrow: row.kindLabel, meta: H.upNext.mediaMeta(row.status, row.percent), progress: row.percent == null ? null : row.percent / 100 }
     : { ...row, ...upNextText(row, upNextDetails.get(row.key), { isNew, kinds: KINDS, copy: H.upNext }) })), [upNextMixed, upNextDetails, isNew]);
-  // The full-screen Up next cards are for movies and TV (their actions are
-  // Watched, Save and Share); books, games and anime are on the page's shelf.
-  const screenUpNextRows = useMemo(() => upNextRows.filter((row): row is ScreenUpNextRow => !isMediaRow(row)), [upNextRows]);
   const [markBusy, setMarkBusy] = useState<string | null>(null);
   const [markFailed, setMarkFailed] = useState(false);
   const markRow = useCallback(async (row: HomeUpNextRow) => {
@@ -264,19 +260,9 @@ export default function HomeStageB() {
     () => (railOwned ? homeForYouPicks({ forYou: recs.forYou, because: recs.because, popular: sources.popular, owned: railOwned }) : []),
     [railOwned, recs.forYou, recs.because, sources.popular],
   );
-  // Home opens on the page (Savannah, 28 Dec 2026: no Up next cards first).
-  // The full-screen cards are only reached from the Describe tip now.
-  const [view, setView] = useState<'feed' | 'page'>('page');
-  // The typed-sentence search lives on the Up next cards (HomeFeedStageB's
-  // Describe bar), and only where the phone's own model runs.
-  const [modelReady, setModelReady] = useState(false);
-  useEffect(() => {
-    let alive = true;
-    getLanguageModelStatus().then(status => { if (alive) setModelReady(status === 'available'); }).catch(() => {});
-    return () => { alive = false; };
-  }, []);
-  const hasFeed = upNextRows.length > 0;
-  const openDescribe = useMemo(() => (modelReady && hasFeed ? () => setView('feed') : null), [modelReady, hasFeed]);
+  // The typed-sentence search is the floating button's (DescribeButton.tsx);
+  // the tip that offers it opens the same sheet. null where the phone cannot run it.
+  const openDescribe = useDescribeOpen();
   const topCard = useHomeTopCard({
     settled: settled && dismissedRead,
     setupDone: setup.allDone || dismissed,
@@ -373,24 +359,6 @@ export default function HomeStageB() {
       }))}
     />
   ) : null;
-
-  // The full-screen cards (up to three), opened from the Describe tip.
-  const feedRows = screenUpNextRows.slice(0, 3);
-  if (feedRows.length > 0 && view === 'feed') {
-    return (
-      <HomeFeedStageB
-        rows={feedRows}
-        picks={picks}
-        markBusy={markBusy}
-        markFailed={markFailed}
-        onMark={row => { void markRow(row); }}
-        isSaved={id => watchlist.isInList(id)}
-        onSave={item => { void watchlist.addToList(item, { source: 'home_feed' }); }}
-        onOpen={(id, mediaType) => openPanel(id, mediaType, { enter: 'right' })}
-        onPage={() => setView('page')}
-      />
-    );
-  }
 
   const tipNode = !isNew || topCard.opensPage ? topCard.node : null;
 

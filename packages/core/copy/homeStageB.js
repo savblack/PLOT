@@ -89,15 +89,13 @@ export const HOME_STAGE_B = {
   // time, swipe up for the next, and past the last one the Home page.
   feed: {
     // `matches` holds the answers to a typed request (the describe field above the menu).
-    tabs: { upNext: 'Up next', moreLikeThis: 'More like this', matches: 'Matches' },
+    tabs: { matches: 'Matches' },
     watched: 'Watched',
     save: 'Save',
     saved: 'Saved',
     share: 'Share',
     more: 'More',
-    counter: (n, total) => `Up next ${n} of ${total}`,
     pickCounter: (n, total) => `Pick ${n} of ${total}`,
-    counterLast: (n, total) => `Up next ${n} of ${total} · swipe up for more`,
     open: (title) => `Open ${title}`,
   },
   // The phone's Home page under the Up next cards (Figma "Home page").

@@ -7,6 +7,7 @@ import { useAppData } from '../../contexts/AppDataContext';
 import { LIBRARY_STAGE_B } from '@plot/core/copy/libraryStageB.js';
 import GlassSurface from '../../components/GlassSurface';
 import { TrailerHostProvider } from '../../components/stageB/TrailerHost';
+import { DescribeButtonProvider } from '../../components/stageB/DescribeButton';
 import { FOR_YOU_TRAILERS_ENABLED } from '../../lib/launchFeatures';
 import { STAGE_B_NAV_ITEMS } from '@plot/core/navigation.js';
 import Icon from '../../components/Icon';
@@ -34,7 +35,7 @@ const STAGE_B_HIDDEN = [
   'history', 'search', 'profile', 'new-releases', 'u/[username]', 'insights', 'settings',
   'requests', 'notifications', 'tonight', 'watchlist-visibility', 'themes', 'home-layout',
   'app-icon', 'smart-list/[id]', 'smart-lists', 'media/[id]', 'profile-section',
-  'person/[personId]', 'browse', 'your-people', 'people-you-follow',
+  'person/[personId]', 'browse', 'your-people', 'people-you-follow', 'describe',
 ];
 
 // Four tabs on the phone (Savannah, 18 Dec 2026). Search is at the top of every
@@ -77,6 +78,7 @@ function StageBTabsLayout() {
     <>
       <AppIconEntitlement />
       <TrailerHostProvider enabled={FOR_YOU_TRAILERS_ENABLED}>
+      <DescribeButtonProvider>
       <Tabs
         // Back returns to the screen you came from. The default ("firstRoute")
         // sent every Back in this group to Home: Insights opened from your
@@ -133,6 +135,7 @@ function StageBTabsLayout() {
         ))}
         {STAGE_B_HIDDEN.map(name => <Tabs.Screen key={name} name={name} options={{ href: null }} />)}
       </Tabs>
+      </DescribeButtonProvider>
       </TrailerHostProvider>
     </>
   );

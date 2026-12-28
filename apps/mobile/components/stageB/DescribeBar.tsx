@@ -7,7 +7,7 @@
  * field. Once a request has matches, the field shows the request and a cross
  * that clears it.
  *
- * The screen reads the sentence and deals the matches (HomeFeedStageB.tsx).
+ * The screen reads the sentence and deals the matches (DescribeMatchesStageB.tsx).
  * This file only draws the field.
  */
 import { useEffect, useMemo, useState } from 'react';
@@ -32,10 +32,45 @@ export default function DescribeBar({ request, onSubmit, onClear }: {
   onSubmit: (text: string) => Promise<boolean>;
   onClear: () => void;
 }) {
-  const insets = useSafeAreaInsets();
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const [typing, setTyping] = useState(false);
+  return (
+    <>
+      {/* The same glass as the tab bar under it (components/GlassSurface.tsx). */}
+      <GlassSurface radius={DESCRIBE_BAR_H / 2} style={styles.bar} interactive>
+        <TouchableOpacity style={styles.barPress} activeOpacity={0.8} onPress={() => setTyping(true)} accessibilityRole="button"
+          accessibilityLabel={request ? `${D.label}: ${request}` : D.label}>
+          <Icon name="spark" size={18} color={colors.textMuted} />
+          <Text style={[styles.barText, !!request && { color: colors.textPrimary }]} numberOfLines={1}>{request ?? D.label}</Text>
+        </TouchableOpacity>
+        {request ? (
+          <TouchableOpacity onPress={onClear} hitSlop={{ top: 12, bottom: 12, left: 10, right: 10 }} accessibilityRole="button" accessibilityLabel={D.clear}>
+            <Icon name="close" size={16} color={colors.textSecondary} />
+          </TouchableOpacity>
+        ) : null}
+      </GlassSurface>
+      {/* Mounted while it is up, so every opening starts with an empty field. */}
+      {typing ? <DescribeSheet request={request} onSubmit={onSubmit} onClose={() => setTyping(false)} /> : null}
+    </>
+  );
+}
+
+/**
+ * The typing sheet on its own: the screen dims, the keyboard comes up with the
+ * field riding above it, and three examples to tap. Opened by the bar above,
+ * and by the floating button on Home and For You (DescribeButton.tsx).
+ */
+export function DescribeSheet({ request, onSubmit, onClose }: {
+  request: string | null;
+  /** Resolves false when the sentence could not be read: the sheet stays up and says so. */
+  onSubmit: (text: string) => Promise<boolean>;
+  onClose: () => void;
+}) {
+  const insets = useSafeAreaInsets();
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
+  const typing = true;
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
   const [missed, setMissed] = useState(false);
@@ -51,33 +86,17 @@ export default function DescribeBar({ request, onSubmit, onClear }: {
   // FeedCard.tsx puts the bar 12pt above the tab bar.
   const clearTabBar = tabBarBottom(insets.bottom) + TAB_BAR_HEIGHT + 12;
 
-  const open = () => { setText(''); setMissed(false); setTyping(true); };
-  const close = () => { if (!busy) setTyping(false); };
+  const close = () => { if (!busy) onClose(); };
   const submit = async (value: string) => {
     if (busy || !value.trim()) return;
     setBusy(true);
     setMissed(false);
     const understood = await onSubmit(value);
     setBusy(false);
-    if (understood) { setTyping(false); setText(''); } else setMissed(true);
+    if (understood) onClose(); else setMissed(true);
   };
 
   return (
-    <>
-      {/* The same glass as the tab bar under it (components/GlassSurface.tsx). */}
-      <GlassSurface radius={DESCRIBE_BAR_H / 2} style={styles.bar} interactive>
-        <TouchableOpacity style={styles.barPress} activeOpacity={0.8} onPress={open} accessibilityRole="button"
-          accessibilityLabel={request ? `${D.label}: ${request}` : D.label}>
-          <Icon name="spark" size={18} color={colors.textMuted} />
-          <Text style={[styles.barText, !!request && { color: colors.textPrimary }]} numberOfLines={1}>{request ?? D.label}</Text>
-        </TouchableOpacity>
-        {request ? (
-          <TouchableOpacity onPress={onClear} hitSlop={{ top: 12, bottom: 12, left: 10, right: 10 }} accessibilityRole="button" accessibilityLabel={D.clear}>
-            <Icon name="close" size={16} color={colors.textSecondary} />
-          </TouchableOpacity>
-        ) : null}
-      </GlassSurface>
-
       <Modal visible={typing} transparent animationType="fade" onRequestClose={close} statusBarTranslucent>
         <KeyboardAvoidingView style={styles.sheet} behavior="padding">
           <Pressable style={[StyleSheet.absoluteFill, styles.dim]} onPress={close} accessibilityRole="button" accessibilityLabel={TONIGHT_PICKER.gate.close} />
@@ -131,7 +150,6 @@ export default function DescribeBar({ request, onSubmit, onClear }: {
           </View>
         </KeyboardAvoidingView>
       </Modal>
-    </>
   );
 }
 
