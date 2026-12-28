@@ -15,6 +15,7 @@ import { DEFAULT_REGION } from '@plot/core/regions.js';
 import { HOME_STAGE_B } from '@plot/core/copy/homeStageB.js';
 import { pickKind } from '@plot/core/onboardingPick5.js';
 import { titleForView } from '@plot/core/navigation.js';
+import { shortDayMonth } from '@plot/core/date.js';
 import { useApp } from '../../hooks/useApp.js';
 import { usePremium } from '../../hooks/usePremium.js';
 import { useDiscover } from '../../hooks/useDiscover.js';
@@ -99,7 +100,8 @@ export default function HomeShelvesStageB({ todayStr, events, kinds, hideKids, w
     cinema: tiles(data.cinemaMovies, () => P.captions.movie),
     weekly: tiles(data.weekly, kindWord),
     streaming: tiles(data.streamingMovies, () => P.captions.rentOrBuy),
-    anticipated: tiles(data.anticipatedMovies, () => P.captions.movie),
+    // The day each one opens: the shelf is all movies, so the kind says nothing.
+    anticipated: tiles(data.anticipatedMovies, (item) => shortDayMonth(item.release_date) || P.captions.movie),
   };
 
   const pinnedShelves = pinned.shelves.filter(shelf => shelf.kind !== 'person').map(shelf => ({

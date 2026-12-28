@@ -183,8 +183,10 @@ export type ShelfTile = {
   artworkOf?: ArtworkOf;
 };
 
-export function PosterShelf({ title, sub, tiles, onSeeAll, seeAllLabel }: {
+export function PosterShelf({ title, sub, tiles, onSeeAll, seeAllLabel, note }: {
   title: string; sub?: string; tiles: ShelfTile[]; onSeeAll?: () => void; seeAllLabel?: string;
+  /** A line under the shelf. */
+  note?: string;
 }) {
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
@@ -221,6 +223,7 @@ export function PosterShelf({ title, sub, tiles, onSeeAll, seeAllLabel }: {
           );
         })}
       </ScrollView>
+      {note ? <Text style={styles.shelfNote}>{note}</Text> : null}
     </View>
   );
 }
@@ -350,6 +353,7 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
   shelfHead: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', gap: spacing.lg },
   shelfTitles: { flex: 1, minWidth: 0, gap: 4 },
   shelfTitle: { fontFamily: fontFamily.displaySemi, fontSize: 22, lineHeight: 26, letterSpacing: -0.33, color: colors.textPrimary },
+  shelfNote: { fontFamily: fontFamily.sansMedium, fontSize: fontSize.sm, lineHeight: 18, color: colors.textSecondary },
   shelfSub: { fontFamily: fontFamily.sansMedium, fontSize: fontSize.sm, lineHeight: 18, color: colors.textMuted },
   seeAll: { minHeight: 32, justifyContent: 'center' },
   railBleed: { marginHorizontal: -spacing.lg },

@@ -55,7 +55,7 @@ function Rail({ children }) {
   return <div className="hs-rail">{children}</div>;
 }
 
-function PosterShelf({ id, title, sub, items, cards, className = '' }) {
+function PosterShelf({ id, title, sub, items, cards, className = '', note = '' }) {
   if (!items.length) return null;
   return (
     <section className={`hb-shelf${className}`} aria-labelledby={id}>
@@ -65,6 +65,7 @@ function PosterShelf({ id, title, sub, items, cards, className = '' }) {
           <PosterCard key={`${item.media_type}-${item.id}`} item={item} kind={kind} meta={meta} saved={cards.isSaved(item)} onOpen={cards.onOpen} onToggleSave={cards.onToggleSave} />
         ))}
       </ul>
+      {note && <p className="hs-shelf-note">{note}</p>}
     </section>
   );
 }
@@ -228,7 +229,7 @@ export default function HomeShelvesStageBView({ library, shelves, onThisDay, wee
   const movable = {
     weekly: <PosterShelf key="weekly" id="hs-weekly" title={P.weekly.title} sub={P.weekly.sub} items={shelves.weekly} cards={cards} />,
     streaming: <PosterShelf key="streaming" id="hs-streaming" title={P.streaming.title} sub={P.streaming.sub} items={shelves.streaming} cards={cards} />,
-    anticipated: <PosterShelf key="anticipated" id="hs-anticipated" title={P.anticipated.title} sub={P.anticipated.sub} items={shelves.anticipated} cards={cards} />,
+    anticipated: <PosterShelf key="anticipated" id="hs-anticipated" title={P.anticipated.title} sub={P.anticipated.sub} items={shelves.anticipated} cards={cards} note={cards.onToggleSave ? P.anticipated.note : ''} />,
     platforms: <ChartPanel key="platforms" platforms={platforms} onOpen={onOpenTitle} onPickServices={onPickServices} />,
   };
   const at = (i) => (slots[i] ? movable[slots[i]] : null);

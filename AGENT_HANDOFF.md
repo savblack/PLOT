@@ -227,3 +227,14 @@ In plain words: on the "Most anticipated" shelf every card said "Movie · Coming
 - `packages/core/copy/homeStageB.js` (`captions.comingSoon` deleted), `apps/web/src/components/stageB/HomeShelvesStageB.jsx`, `apps/mobile/components/stageB/HomeShelvesStageB.tsx`, story fixture.
 - Checks: Home Storybook tests 12 passed; `pnpm run check` exit 0; `copy:check` pass; `test:unit` 0 fail; mobile `tsc` clean. Not looked at on screen.
 - Last updated: 28 Dec 2026, about 14:25.
+
+## Most anticipated: release dates and a save prompt (28 Dec 2026)
+
+In plain words: each card on "Most anticipated" now shows the day the movie opens ("Jan 16", with the year when it is not this year), and a line under the shelf says "Save any of these and we'll tell you the day it's out." Website and iPhone. Savannah asked for both on 28 Dec 2026.
+
+- The promise is real: `supabase/functions/movie-release-notifications` writes an in-app notification on release day for any movie on a list. It is in-app only (not a phone push).
+- The shelf is movies only today (`anticipatedMoviesFrom` in `packages/core/useDiscover.js`). If other kinds are added, put the kind back beside the date.
+- No icon is named in the line: web saves with a plus on the card; iPhone shelf tiles have no save button, saving is on the title's page.
+- Files: `packages/core/copy/homeStageB.js` (`anticipated.note`), web `HomeShelvesStageB.jsx` / `HomeShelvesStageBView.jsx` / `HomeShelvesStageB.css`, mobile `HomeSections.tsx` / `HomeShelvesStageB.tsx`, story fixture. Web hides the line for read-only accounts.
+- Checks: Home Storybook tests 12 passed; `pnpm run check` exit 0; `copy:check` pass; `test:unit` 0 fail; mobile `tsc` clean. Seen on the simulator (`sim/ob10/ant-1.png`); web not looked at on screen.
+- Last updated: 28 Dec 2026, about 14:40.

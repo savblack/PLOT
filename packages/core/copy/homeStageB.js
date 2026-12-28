@@ -130,7 +130,10 @@ export const HOME_STAGE_B = {
     // Renamed from "Top 20 this week / Worldwide, ranked" (Savannah, 26 Dec 2026).
     weekly: { title: 'Global Top 20', sub: 'This week worldwide' },
     streaming: { title: 'Now on streaming', sub: 'Just left cinemas, now to rent or buy' },
-    anticipated: { title: 'Most anticipated', sub: 'Coming soon' },
+    // `note` sits under the shelf: a saved movie gets a notification the day it
+    // is out (movie-release-notifications). No icon named: web's save button is
+    // a plus, and iPhone saves from the title's page.
+    anticipated: { title: 'Most anticipated', sub: 'Coming soon', note: 'Save any of these and we’ll tell you the day it’s out.' },
     captions: { tv: 'TV', movie: 'Movie', rentOrBuy: 'Movie · Rent or buy' },
     // The web Home's Library and Calendar panels (Figma "Proposal / Web Home"). The Library
     // panel is about what is saved for later: what is in progress is Up next's job.

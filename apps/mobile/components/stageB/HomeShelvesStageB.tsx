@@ -26,6 +26,7 @@ import { DEFAULT_REGION } from '@plot/core/regions.js';
 import { DISCOVER_VIEW } from '@plot/core/copy/discoverView.js';
 import { useDiscover } from '@plot/core/useDiscover.js';
 import { chartsForServices, usePlatformCharts } from '@plot/core/usePlatformCharts.js';
+import { shortDayMonth } from '@plot/core/date.js';
 import { outThisWeek, weekdayShort } from '@plot/core/homeStageB.js';
 import { HOME_STAGE_B } from '@plot/core/copy/homeStageB.js';
 import { SHARING } from '@plot/core/copy/sharing.js';
@@ -146,7 +147,7 @@ export default function HomeShelvesStageB({
   const movable: Record<string, ReactNode> = {
     weekly: <PosterShelf key="weekly" title={P.weekly.title} sub={P.weekly.sub} tiles={tiles(data.weekly, kindWord, (_item, i) => `#${i + 1}`)} />,
     streaming: <PosterShelf key="streaming" title={P.streaming.title} sub={P.streaming.sub} tiles={tiles(data.streamingMovies, () => P.captions.rentOrBuy)} />,
-    anticipated: <PosterShelf key="anticipated" title={P.anticipated.title} sub={P.anticipated.sub} tiles={tiles(data.anticipatedMovies, () => P.captions.movie)} />,
+    anticipated: <PosterShelf key="anticipated" title={P.anticipated.title} sub={P.anticipated.sub} note={P.anticipated.note} tiles={tiles(data.anticipatedMovies, item => shortDayMonth(item.release_date ?? '') || P.captions.movie)} />,
     platforms: <PlatformChartCard key="platforms" platforms={platforms} onOpen={open} onCustomize={services.length === 0 ? onPickServices : undefined} />,
   };
   const at = (i: number) => (slots[i] ? movable[slots[i] as string] ?? null : null);
