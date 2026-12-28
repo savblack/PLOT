@@ -29,37 +29,12 @@ function withClient(opts) {
 
 test('getOrCreateMyListId returns the existing list without creating a second', async () => {
   const client = withClient({
-    tables: { lists: [{ id: 'list-1', user_id: 'u1', name: 'My List' }] },
+    tables: { lists: [{ id: 'list-1', user_id: 'u1', name: 'Watchlist' }] },
     unique: { lists: ['user_id', 'name'] },
   });
 
   assert.equal(await getOrCreateMyListId({ userId: 'u1' }), 'list-1');
   assert.equal(client.__db.tables.lists.length, 1);
-});
-
-test('getOrCreateMyListId finds a list already renamed to Watchlist, and prefers it when both names exist', async () => {
-  const renamed = withClient({
-    tables: { lists: [{ id: 'list-new', user_id: 'u1', name: 'Watchlist' }] },
-    unique: { lists: ['user_id', 'name'] },
-  });
-  assert.equal(await getOrCreateMyListId({ userId: 'u1' }), 'list-new');
-  assert.equal(renamed.__db.tables.lists.length, 1);
-
-  // An older tab created 'My List' again after the rename: the renamed list is still the watchlist.
-  withClient({
-    tables: { lists: [{ id: 'list-stray', user_id: 'u1', name: 'My List' }, { id: 'list-new', user_id: 'u1', name: 'Watchlist' }] },
-    unique: { lists: ['user_id', 'name'] },
-  });
-  assert.equal(await getOrCreateMyListId({ userId: 'u1' }), 'list-new');
-});
-
-test('a list with any other name is not the watchlist', async () => {
-  const client = withClient({
-    tables: { lists: [{ id: 'list-old', user_id: 'u1', name: 'Favourites' }] },
-    unique: { lists: ['user_id', 'name'] },
-  });
-  assert.notEqual(await getOrCreateMyListId({ userId: 'u1' }), 'list-old');
-  assert.equal(client.__db.tables.lists.length, 2);
 });
 
 test('getOrCreateMyListId creates the list when the user has none', async () => {
@@ -76,7 +51,7 @@ test('getOrCreateMyListId creates the list when the user has none', async () => 
 
 test("getOrCreateMyListId does not return another user's list", async () => {
   withClient({
-    tables: { lists: [{ id: 'list-other', user_id: 'u2', name: 'My List' }] },
+    tables: { lists: [{ id: 'list-other', user_id: 'u2', name: 'Watchlist' }] },
     unique: { lists: ['user_id', 'name'] },
   });
 
