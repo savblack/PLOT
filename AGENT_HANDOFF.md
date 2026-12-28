@@ -294,3 +294,18 @@ Savannah: make the notification and search icons glass so the full glass bar acr
 Checks: mobile `tsc` clean; `pnpm run check` exit 0 (126 warnings, baseline); `copy:check` pass. Seen on the simulator at the top and scrolled. Not seen: Dark theme, Reduce Transparency, a real iPhone.
 
 Simulator rule after two stray taps on 28 Dec: take a picture and read it before every tap or swipe that follows a restart or a scroll; never reuse coordinates from an earlier screen. Staging read at 21:40 showed no alert settings row for the test account, so nothing was switched on.
+
+## Bookmarks on Home shelves, Most anticipated soonest first (28 Dec, about 21:50)
+
+Savannah's answers: bookmark on shelf posters "yes all titles should have this"; soonest first "yes"; Customize Home at the top "if you can do it nicely, otherwise maybe this should sit in settings"; lock-screen release alert "this is a premium feature isnt it?".
+
+- `apps/mobile/components/stageB/HomeSections.tsx`: `SaveDot`, a round glass bookmark on every `PosterShelf` tile that passes `onToggleSave`, and a plain bookmark at the end of every Top 10 row. It is a sibling of the poster's button, not a child.
+- `apps/mobile/components/stageB/HomeShelvesStageB.tsx`: Home's discovery shelves, pinned shelves and the chart pass `watchlist.toggle(..., { source: 'home_shelf' })`. Not on a read-only account. Library shelves and "Out this week" have none: those titles are already the person's own.
+- `packages/core/watchQueued.js`: a `home_shelf` save no longer opens the title page (`HOME_SHELF_SOURCE`). This also changes the website's Home shelf bookmark, which used to open the title after a save. Test extended.
+- `packages/core/useDiscover.js`: `anticipatedMoviesFrom` takes TMDB's ten most popular, then orders them by release date. Web and iPhone both read it. Test added.
+- Lock-screen alerts: already built as Premium. `supabase/functions/send-push` covers `movie_release` and `_shared/pushDelivery.js` `pushBlocked` refuses non-Premium. Nothing to build.
+- Customize Home: already a row in Settings (`app/(app)/settings.tsx`, about line 1372). The link at the foot of Home is unchanged, waiting on Savannah.
+
+Checks: mobile `tsc` clean; `pnpm run check` exit 0 (126 warnings, baseline); `copy:check` pass; `test:unit` 836 + 2378 + 159 pass. Seen on the simulator: bookmarks on posters and chart rows, the filled state, remove with the Undo toast, dates in order. NOT seen: a save staying on Home after the `watchQueued.js` change (someone else began using the simulator, so I stopped driving it).
+
+Test account `trial6-1227@plot-staging.test` now also has "Pride and Prejudice" saved by my test. Remove it from the app when the simulator is free.

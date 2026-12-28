@@ -120,7 +120,12 @@ export default function HomeShelvesStageB({
   const tiles = (items: Item[] | undefined, caption: (item: Item) => string, label?: (item: Item, i: number) => string): ShelfTile[] =>
     (items ?? []).slice(0, 12).map((item, i) => {
       const title = item.title || item.name || '';
-      return { key: `${item.media_type}-${item.id}`, title, posterPath: item.poster_path, label: label?.(item, i), caption: caption(item), onOpen: () => open(item.id, item.media_type), artworkOf: { id: item.id, mediaType: item.media_type } };
+      return {
+        key: `${item.media_type}-${item.id}`, title, posterPath: item.poster_path, label: label?.(item, i), caption: caption(item), onOpen: () => open(item.id, item.media_type), artworkOf: { id: item.id, mediaType: item.media_type },
+        // A bookmark on every poster (Savannah, 28 Dec 2026). Not on a read-only account.
+        saved: watchlist.isInList(item.id),
+        onToggleSave: screenReadOnly ? undefined : () => { void watchlist.toggle({ id: item.id, media_type: item.media_type, title, poster_path: item.poster_path }, { source: 'home_shelf' }); },
+      };
     });
   const kindWord = (item: Item) => (item.media_type === 'tv' ? P.captions.tv : P.captions.movie);
 
@@ -148,7 +153,9 @@ export default function HomeShelvesStageB({
     weekly: <PosterShelf key="weekly" title={P.weekly.title} sub={P.weekly.sub} tiles={tiles(data.weekly, kindWord, (_item, i) => `#${i + 1}`)} />,
     streaming: <PosterShelf key="streaming" title={P.streaming.title} sub={P.streaming.sub} tiles={tiles(data.streamingMovies, () => P.captions.rentOrBuy)} />,
     anticipated: <PosterShelf key="anticipated" title={P.anticipated.title} sub={P.anticipated.sub} note={P.anticipated.note} tiles={tiles(data.anticipatedMovies, item => shortDayMonth(item.release_date ?? '') || P.captions.movie)} />,
-    platforms: <PlatformChartCard key="platforms" platforms={platforms} onOpen={open} onCustomize={services.length === 0 ? onPickServices : undefined} />,
+    platforms: <PlatformChartCard key="platforms" platforms={platforms} onOpen={open} onCustomize={services.length === 0 ? onPickServices : undefined}
+      isSaved={row => watchlist.isInList(row.id)}
+      onToggleSave={screenReadOnly ? undefined : row => { void watchlist.toggle({ id: row.id, media_type: row.media_type, title: row.title, poster_path: row.poster_path }, { source: 'home_shelf' }); }} />,
   };
   const at = (i: number) => (slots[i] ? movable[slots[i] as string] ?? null : null);
   const shelfLabels: Record<string, string> = { weekly: P.weekly.title, streaming: P.streaming.title, anticipated: P.anticipated.title, platforms: P.charts.title };

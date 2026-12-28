@@ -6,9 +6,16 @@
 /** A save from calendar suggestions stays on that surface. */
 export const CALENDAR_SUGGESTIONS_SOURCE = 'calendar_suggestions';
 
+/**
+ * A bookmark on a Home shelf poster or chart row stays on Home: the shelf
+ * invites saving several in a row ("Save any of these and we'll tell you the
+ * day it's out"), and opening each title in turn would stop that (28 Dec 2026).
+ */
+export const HOME_SHELF_SOURCE = 'home_shelf';
+
 /** @param {string | null | undefined} source */
 export function shouldOpenPendingWatchPanel(source) {
-  return source !== CALENDAR_SUGGESTIONS_SOURCE;
+  return source !== CALENDAR_SUGGESTIONS_SOURCE && source !== HOME_SHELF_SOURCE;
 }
 
 /** @type {Set<(payload: { tmdb_id: number, media_type: string, source?: string }) => void>} */

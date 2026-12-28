@@ -15,6 +15,7 @@ import { backdropUrl, posterUrl, Palette, alpha, fontFamily, fontSize, palettes,
 import { useTheme } from '../../contexts/ThemeContext';
 import Icon from '../Icon';
 import Button from '../Button';
+import GlassSurface from '../GlassSurface';
 
 const P = HOME_STAGE_B.page;
 const INK = palettes.light.imageInk;
@@ -181,7 +182,28 @@ export type ShelfTile = {
   onOpen: () => void;
   /** Whose poster this is, for a custom choice. */
   artworkOf?: ArtworkOf;
+  /** Draws a bookmark on the poster's top right. Left off where the title is already the person's own. */
+  onToggleSave?: () => void;
+  saved?: boolean;
 };
+
+/** The round glass bookmark on a poster or a chart row: one tap saves, another removes. */
+function SaveDot({ saved, title, onPress, onImage }: { saved: boolean; title: string; onPress: () => void; onImage: boolean }) {
+  const { colors } = useTheme();
+  const ink = onImage ? colors.imageTextPrimary : colors.textPrimary;
+  const dot = (
+    <TouchableOpacity style={saveDot.press} activeOpacity={0.75} onPress={onPress} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+      accessibilityRole="button" accessibilityState={{ selected: saved }} accessibilityLabel={saved ? HOME_STAGE_B.unsave(title) : HOME_STAGE_B.save(title)}>
+      <Icon name="bookmark" size={18} color={ink} filled={saved} />
+    </TouchableOpacity>
+  );
+  return onImage ? <GlassSurface radius={SAVE_DOT / 2} interactive style={saveDot.onPoster}>{dot}</GlassSurface> : dot;
+}
+const SAVE_DOT = 34;
+const saveDot = StyleSheet.create({
+  press: { width: SAVE_DOT, height: SAVE_DOT, alignItems: 'center', justifyContent: 'center' },
+  onPoster: { position: 'absolute', top: spacing.sm, right: spacing.sm },
+});
 
 export function PosterShelf({ title, sub, tiles, onSeeAll, seeAllLabel, note }: {
   title: string; sub?: string; tiles: ShelfTile[]; onSeeAll?: () => void; seeAllLabel?: string;
@@ -210,7 +232,10 @@ export function PosterShelf({ title, sub, tiles, onSeeAll, seeAllLabel, note }: 
           const chosen = tile.artworkOf ? art.path(tile.artworkOf.mediaType, tile.artworkOf.id, 'poster') : null;
           const uri = tile.artUri || posterUrl(chosen || tile.posterPath, 'w342');
           return (
-            <TouchableOpacity key={tile.key} style={styles.tile} activeOpacity={0.85} onPress={tile.onOpen} accessibilityRole="button" accessibilityLabel={HOME_STAGE_B.forYou.open(tile.title)}>
+            // The bookmark sits beside the poster's own button, not inside it, so a
+            // tap on it saves without also opening the title.
+            <View key={tile.key}>
+            <TouchableOpacity style={styles.tile} activeOpacity={0.85} onPress={tile.onOpen} accessibilityRole="button" accessibilityLabel={HOME_STAGE_B.forYou.open(tile.title)}>
               <View style={styles.poster}>
                 {uri ? <Image source={{ uri }} style={StyleSheet.absoluteFill} resizeMode="cover" /> : null}
                 <LinearGradient colors={POSTER_SCRIM} locations={[0, 0.4, 1]} style={StyleSheet.absoluteFill} pointerEvents="none" />
@@ -220,6 +245,8 @@ export function PosterShelf({ title, sub, tiles, onSeeAll, seeAllLabel, note }: 
               <Text style={styles.tileTitle} numberOfLines={1}>{tile.title}</Text>
               <Text style={styles.tileCaption} numberOfLines={1}>{tile.caption}</Text>
             </TouchableOpacity>
+            {tile.onToggleSave ? <SaveDot saved={!!tile.saved} title={tile.title} onPress={tile.onToggleSave} onImage /> : null}
+            </View>
           );
         })}
       </ScrollView>
@@ -233,7 +260,10 @@ export function PosterShelf({ title, sub, tiles, onSeeAll, seeAllLabel, note }: 
 export type ChartRow = { id: number; title: string; poster_path: string | null; media_type: 'movie' | 'tv'; _rank: number };
 export type ChartPlatform = { key: string; id: string; name: string; logo_path: string | null; movies: ChartRow[]; tv: ChartRow[] };
 
-export function PlatformChartCard({ platforms, onOpen, onCustomize }: {
+export function PlatformChartCard({ platforms, onOpen, onCustomize, isSaved, onToggleSave }: {
+  /** With both, each row ends in a bookmark. */
+  isSaved?: (row: ChartRow) => boolean;
+  onToggleSave?: (row: ChartRow) => void;
   platforms: ChartPlatform[]; onOpen: (id: number, mediaType: 'movie' | 'tv') => void;
   /** Opens the services picker. Given while no services are picked: the chart shows the default platforms and says so. */
   onCustomize?: () => void;
@@ -289,7 +319,8 @@ export function PlatformChartCard({ platforms, onOpen, onCustomize }: {
             const uri = posterUrl(art.path(row.media_type, row.id, 'poster') || row.poster_path, 'w154');
             const rank = row._rank ?? i + 1;
             return (
-              <TouchableOpacity key={`${row.media_type}-${row.id}`} style={styles.chartRow} activeOpacity={0.75} onPress={() => onOpen(row.id, row.media_type)} accessibilityRole="button" accessibilityLabel={HOME_STAGE_B.forYou.open(row.title)}>
+              <View key={`${row.media_type}-${row.id}`} style={styles.chartRowWrap}>
+              <TouchableOpacity style={styles.chartRow} activeOpacity={0.75} onPress={() => onOpen(row.id, row.media_type)} accessibilityRole="button" accessibilityLabel={HOME_STAGE_B.forYou.open(row.title)}>
                 <Text style={[styles.chartRank, rank <= 3 && styles.chartRankTop]}>{rank}</Text>
                 <View style={styles.chartPoster}>{uri ? <Image source={{ uri }} style={StyleSheet.absoluteFill} resizeMode="cover" /> : null}</View>
                 <View style={styles.chartText}>
@@ -297,6 +328,8 @@ export function PlatformChartCard({ platforms, onOpen, onCustomize }: {
                   <Text style={styles.chartSub} numberOfLines={1}>{P.charts.rowSub(row.media_type === 'tv' ? P.charts.tv : P.charts.movie)}</Text>
                 </View>
               </TouchableOpacity>
+              {onToggleSave ? <SaveDot saved={!!isSaved?.(row)} title={row.title} onPress={() => onToggleSave(row)} onImage={false} /> : null}
+              </View>
             );
           })}
         </View>
@@ -387,7 +420,8 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
   kindLine: { height: 2, borderRadius: 1, backgroundColor: 'transparent' },
   kindLineOn: { backgroundColor: colors.accentText },
   chartRows: { gap: spacing.sm },
-  chartRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: 64 },
+  chartRowWrap: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  chartRow: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: 64 },
   chartRank: { width: 22, textAlign: 'center', fontFamily: fontFamily.displaySemi, fontSize: 20, lineHeight: 24, color: colors.textMuted },
   chartRankTop: { color: colors.accentText },
   chartPoster: { width: 40, height: 60, borderRadius: 8, overflow: 'hidden', backgroundColor: colors.surfaceSunken },

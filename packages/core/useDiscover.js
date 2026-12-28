@@ -59,7 +59,9 @@ export function currentCinemaMovies(nowPlayingResults, { today, hideKids = false
 
 /**
  * Most Anticipated: the next ten English-origin movies from TMDB's upcoming
- * results that open after `today`, kids content dropped when asked. The
+ * results that open after `today`, kids content dropped when asked. The ten
+ * are TMDB's most popular; they are then shown soonest first, so the dates
+ * under the posters run in order (Savannah, 28 Dec 2026). The
  * strict `>` keeps it apart from currentCinemaMovies. Home reads this on web
  * and mobile.
  * @param {any[] | null | undefined} upcomingResults
@@ -71,7 +73,7 @@ export function anticipatedMoviesFrom(upcomingResults, { today, hideKids = false
     excludeKidsContent((upcomingResults || []).filter(isEnglishOriginTitle), hideKids)
       .filter(movie => (movie.release_date || '') > today)
       .map(movie => ({ ...movie, media_type: 'movie' })),
-  ).slice(0, 10);
+  ).slice(0, 10).sort((a, b) => (a.release_date || '').localeCompare(b.release_date || ''));
 }
 
 /**
