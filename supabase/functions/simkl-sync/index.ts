@@ -5,6 +5,7 @@ import type { Database } from '../_shared/database.types.ts'
 import {
   parseSimklHistory, parseSimklNeverWatched, parseSimklWatchlist, simklAutoSyncDue, simklHistoryRowWasMisimported, SIMKL_STATUS_FIX_AT,
   SIMKL_AUTO_SYNC_MIN_MS,
+  simklAnimeCatchUpDue,
 } from '../_shared/simklSync.js'
 import { addToMyList } from '../_shared/myList.ts'
 import { tmdbTitleFacts } from '../_shared/tmdbTitleFacts.ts'
@@ -260,7 +261,10 @@ async function removeMisimportedHistory(
 // had removed from their Plot watchlist, which is what importing it again means.
 async function pullFromSimkl(admin: Db, integration: Integration, token: string, full = false) {
   const activities = await simklRequest('/sync/activities', token) as { all?: string }
-  const unchanged = !full && integration.simkl_last_activity && activities.all === integration.simkl_last_activity
+  // One time per connection made before anime was read (see SIMKL_ANIME_AT):
+  // this sync also reads the whole anime bucket, even if nothing changed.
+  const animeCatchUp = !full && !!integration.simkl_last_activity && simklAnimeCatchUpDue(integration.last_sync_at)
+  const unchanged = !full && !animeCatchUp && integration.simkl_last_activity && activities.all === integration.simkl_last_activity
   if (unchanged) return { sourceCount: 0, importedCount: 0, alreadyCount: 0, unmatchedCount: 0, watchlistCount: 0, removedCount: 0 }
 
   let movies: unknown
@@ -272,7 +276,7 @@ async function pullFromSimkl(admin: Db, integration: Integration, token: string,
     const changes = await simklRequest(`/sync/all-items?date_from=${encodeURIComponent(integration.simkl_last_activity)}`, token) ?? {}
     movies = changes
     shows = changes
-    anime = changes
+    anime = animeCatchUp ? await simklRequest('/sync/all-items/anime', token) ?? {} : changes
   } else {
     // Simkl asks multi-type initial pulls to run sequentially.
     movies = await simklRequest('/sync/all-items/movies', token) ?? {}
@@ -324,10 +328,11 @@ async function pullFromSimkl(admin: Db, integration: Integration, token: string,
     await admin.from('media_integrations').update({
       simkl_last_activity: activities.all || new Date().toISOString(),
     }).eq('id', integration.id)
-  } else if (full && integration.simkl_last_activity) {
-    // A full read that could not finish the watchlist: with the old stamp
-    // kept, later syncs would read only changes and never reach the rest.
-    // Clearing it makes each sync a full read until one finishes.
+  } else if ((full || animeCatchUp) && integration.simkl_last_activity) {
+    // A full read (or the one-time anime read) that could not finish the
+    // watchlist: with the old stamp kept, later syncs would read only changes
+    // and never reach the rest. Clearing it makes each sync a full read until
+    // one finishes.
     await admin.from('media_integrations').update({ simkl_last_activity: null }).eq('id', integration.id)
   }
   return {
