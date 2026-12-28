@@ -259,6 +259,7 @@ function AccountImportHistoryModal({ userId, onClose, entry = IMPORT_ENTRY_POINT
   const [documentReport, setDocumentReport] = useState([] as string[]);
   const [alreadyCount, setAlreadyCount] = useState(0);
   const [watchlistCount, setWatchlistCount] = useState(0);
+  const [unplacedCount, setUnplacedCount] = useState(0);
   // Set after Trakt's Sync now finished: the done step shows this sentence.
   const [syncSummary, setSyncSummary] = useState<string | null>(null);
   // Which Trakt button is running ('sync' or 'import'): both share `syncing`.
@@ -514,6 +515,7 @@ function AccountImportHistoryModal({ userId, onClose, entry = IMPORT_ENTRY_POINT
     setImportedCount(result.importedCount || 0);
     setAlreadyCount(result.alreadyCount || 0);
     setWatchlistCount(result.watchlistCount || 0);
+    setUnplacedCount(result.unplacedCount || 0);
     onImported?.(platform, result.importedCount || 0);
     setStep('done');
   }, [connection, platform, importReport, onImported, notify]);
@@ -783,7 +785,7 @@ function AccountImportHistoryModal({ userId, onClose, entry = IMPORT_ENTRY_POINT
               {syncSummary
                 ? syncSummary
                 : platform === 'simkl'
-                ? IMPORT_VIEW.simklSyncedSummary(importedCount, alreadyCount, watchlistCount)
+                ? IMPORT_VIEW.simklSyncedSummary(importedCount, alreadyCount, watchlistCount, unplacedCount)
                 : platform === 'plex' || platform === 'trakt'
                   ? IMPORT_VIEW.importedSummary(importedCount, alreadyCount)
                   : IMPORT_VIEW.resultSummary(importedCount, importResult.duplicates, importResult.failed, unmatched)}

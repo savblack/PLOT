@@ -174,7 +174,9 @@ var IMPORT_VIEW = {
   simklSyncHint: "Connect Simkl to bring what you\u2019ve watched and plan to watch there into Plot, then catch up whenever you choose Sync now. Automatic sync is part of Premium.",
   simklConnectedReady: "Simkl is connected. Use Sync now whenever you want to bring in new watches and anything new you plan to watch.",
   // The watchlist sentence appears only when Simkl's plan-to-watch titles were added.
-  simklSyncedSummary: (imported, existing, watchlist = 0) => `${imported} title${imported !== 1 ? "s" : ""} added to Plot${existing ? `, ${existing} already in your history` : ""}.${watchlist ? ` ${watchlist} title${watchlist !== 1 ? "s" : ""} added to your watchlist.` : ""}`,
+  // The last sentence appears only when Simkl has watched titles Plot could not
+  // place. Sync now has no list to show them in; the full import does.
+  simklSyncedSummary: (imported, existing, watchlist = 0, unplaced = 0) => `${imported} title${imported !== 1 ? "s" : ""} added to Plot${existing ? `, ${existing} already in your history` : ""}.${watchlist ? ` ${watchlist} title${watchlist !== 1 ? "s" : ""} added to your watchlist.` : ""}${unplaced ? ` ${unplaced} title${unplaced !== 1 ? "s" : ""} couldn\u2019t be matched. Choose \u201CImport history and watchlist\u201D in Settings to match ${unplaced !== 1 ? "them" : "it"}.` : ""}`,
   // Trakt's Sync now brings in new watches and the watchlist. Changes only go
   // back to Trakt when sending is turned on for the account, so that part of
   // the summary appears only when something was sent.
