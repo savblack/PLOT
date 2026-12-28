@@ -75,7 +75,7 @@ test('public profile route is reachable without auth', async ({ page }) => {
   }
   await expect(page).toHaveURL(/\/u\/smoke-test-user$/);
   // A non-existent (or private, to an anon viewer) profile shows the placeholder.
-  await expect(page.getByRole('heading', { name: /isn't public/i })).toBeVisible();
-  await expect(page.getByText(/either doesn't exist or hasn't made their profile public yet/i)).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Sign in' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /isn.t public/i })).toBeVisible();
+  await expect(page.getByText(/either doesn.t exist or hasn.t made their profile public yet/i)).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Sign in', exact: true })).toBeVisible();
 });

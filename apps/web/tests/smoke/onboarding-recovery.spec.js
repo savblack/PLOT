@@ -80,7 +80,7 @@ test('a failed title load still lets onboarding finish', async ({ page }, testIn
   await expect(page.getByText(PICK.loadError, { exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: COPY.seed.retry, exact: true })).toBeVisible();
   // Continue stays locked: nothing is picked and no import is queued.
-  await expect(page.getByRole('button', { name: PICK.moreToGo(5), exact: true })).toBeDisabled();
+  await expect(page.getByRole('button', { name: PICK.continue, exact: true })).toBeDisabled();
   await page.screenshot({ path: testInfo.outputPath('titles-failure-can-skip.png'), fullPage: true });
   const skip = page.getByRole('button', { name: PICK.skip, exact: true });
   await expect(skip).toBeEnabled();
