@@ -9,6 +9,7 @@ import {
 } from '../_shared/simklSync.js'
 import { addToMyList } from '../_shared/myList.ts'
 import { tmdbTitleFacts } from '../_shared/tmdbTitleFacts.ts'
+import { fillMissingHistoryFacts } from '../_shared/historyFacts.ts'
 import { insertMissingHistory, type ImportedHistoryRow } from '../_shared/importHistory.ts'
 import { serviceKey } from '../_shared/serviceKey.ts'
 import { workerActingUser } from '../_shared/workerActingUser.ts'
@@ -256,6 +257,17 @@ async function removeMisimportedHistory(
   return removed
 }
 
+// Simkl sends no poster, so history rows are saved without one and filled in
+// here (see _shared/historyFacts.ts). Decoration only: a failure is reported
+// and never fails the sync.
+async function fillPosters(admin: Db, userId: string) {
+  try {
+    await fillMissingHistoryFacts(admin, userId)
+  } catch (error) {
+    reportError('simkl-sync', '[simkl-sync] history poster step failed', error)
+  }
+}
+
 // `full` reads everything again instead of only what changed since the last
 // sync. Only the background "Import history and watchlist" may ask for it
 // (the import-worker, see the request handler); Sync now and automatic sync
@@ -267,7 +279,11 @@ async function pullFromSimkl(admin: Db, integration: Integration, token: string,
   // this sync also reads the whole anime bucket, even if nothing changed.
   const animeCatchUp = !full && !!integration.simkl_last_activity && simklAnimeCatchUpDue(integration.last_sync_at)
   const unchanged = !full && !animeCatchUp && integration.simkl_last_activity && activities.all === integration.simkl_last_activity
-  if (unchanged) return { sourceCount: 0, importedCount: 0, alreadyCount: 0, unmatchedCount: 0, watchlistCount: 0, removedCount: 0 }
+  if (unchanged) {
+    // Nothing new on Simkl, but rows from an earlier sync may still lack a poster.
+    await fillPosters(admin, integration.user_id)
+    return { sourceCount: 0, importedCount: 0, alreadyCount: 0, unmatchedCount: 0, watchlistCount: 0, removedCount: 0 }
+  }
 
   let movies: unknown
   let shows: unknown
@@ -337,6 +353,7 @@ async function pullFromSimkl(admin: Db, integration: Integration, token: string,
     // one finishes.
     await admin.from('media_integrations').update({ simkl_last_activity: null }).eq('id', integration.id)
   }
+  await fillPosters(admin, integration.user_id)
   return {
     sourceCount: parsed.length,
     unmatchedCount: Math.max(0, rawMovieCount + rawShowCount + rawAnimeCount - parsed.length),

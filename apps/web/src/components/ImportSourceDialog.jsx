@@ -10,6 +10,7 @@ import { IMPORT_JOBS } from '../copy/importJobs.js';
 import { COMMON } from '../copy/common.js';
 import ResponsiveDialog from './ResponsiveDialog.jsx';
 import ImportSourceIcon from './ImportSourceIcon.jsx';
+import './DialogActions.css';
 import './ImportSourcePicker.css';
 
 const S = ONBOARDING_FLOW.importSources;
@@ -115,6 +116,9 @@ export function PlexPicker({ plex, quiet = false }) {
  * }} props
  * `quiet` drops the spinners and keeps their words (onboarding shows no loader
  * before its last step). Settings keeps them.
+ *
+ * Every step ends the way the app's other dialogs do (DialogActions): the main
+ * button bottom right at the compact size, a quieter second choice to its left.
  */
 export default function ImportSourceDialog({ start, onContinue, continueLabel = I.continue, onAddAnother, quiet = false }) {
   const src = findImportSource(start.source);
@@ -132,8 +136,10 @@ export default function ImportSourceDialog({ start, onContinue, continueLabel = 
         <div className="isp-import-check"><CheckIcon /></div>
         <p className="isp-import-title">{start.queuedBehind ? I.queuedBehind(name, start.queuedBehind) : I.queued(name)}</p>
         <p className="isp-import-body">{I.queuedBody}</p>
-        <button type="button" className="btn btn-primary" onClick={onContinue}>{continueLabel}</button>
-        {onAddAnother && <button type="button" className="btn btn-text btn-sm" onClick={onAddAnother}>{I.addAnother}</button>}
+        <div className="dialog-actions isp-actions">
+          {onAddAnother && <button type="button" className="btn btn-text btn-sm" onClick={onAddAnother}>{I.addAnother}</button>}
+          <button type="button" className="btn btn-primary btn-sm" onClick={onContinue}>{continueLabel}</button>
+        </div>
       </div>
     );
   } else if (src.lane === 'upload') {
@@ -166,9 +172,11 @@ export default function ImportSourceDialog({ start, onContinue, continueLabel = 
           </ol>
         )}
         <p className="isp-privacy"><LockIcon /><span>{src.noRatings ? S.privacyNoRatings : S.privacy}</span></p>
-        <button type="button" className="btn btn-primary" disabled={!ready || phase === 'uploading' || (start.listChoiceNeeded && !start.listChoice)} onClick={start.upload}>
-          {phase === 'uploading' ? I.uploading : S.importRows(start.pendingRows)}
-        </button>
+        <div className="dialog-actions isp-actions">
+          <button type="button" className="btn btn-primary btn-sm" disabled={!ready || phase === 'uploading' || (start.listChoiceNeeded && !start.listChoice)} onClick={start.upload}>
+            {phase === 'uploading' ? I.uploading : S.importRows(start.pendingRows)}
+          </button>
+        </div>
       </div>
     );
   } else if (phase === 'connect') {
@@ -176,14 +184,18 @@ export default function ImportSourceDialog({ start, onContinue, continueLabel = 
       <div className="isp-import">
         {start.error && <p className="isp-error" role="alert">{start.error}</p>}
         <ReadsList id={src.id} />
-        <button type="button" className="btn btn-primary" onClick={start.connect}>{S.continueTo(name)}</button>
+        <div className="dialog-actions isp-actions">
+          <button type="button" className="btn btn-primary btn-sm" onClick={start.connect}>{S.continueTo(name)}</button>
+        </div>
       </div>
     );
   } else if (phase === 'connecting') {
     body = (
       <div className="isp-import">
         <div className="isp-import-wait">{!quiet && <PlotLoader size="sm" />}<span>{I.connecting}</span></div>
-        <button type="button" className="btn btn-text btn-sm" onClick={start.connect}>{S.openAgain}</button>
+        <div className="dialog-actions isp-actions">
+          <button type="button" className="btn btn-text btn-sm" onClick={start.connect}>{S.openAgain}</button>
+        </div>
       </div>
     );
   } else {
@@ -193,9 +205,11 @@ export default function ImportSourceDialog({ start, onContinue, continueLabel = 
         {start.error && <p className="isp-error" role="alert">{start.error}</p>}
         <p className="isp-import-status"><span className="isp-st isp-st--ok"><i>✓</i>{S.tileConnected}</span>{start.connectedAs ? I.connectedAs(start.connectedAs) : null}</p>
         {plex && <PlexPicker plex={plex} quiet={quiet} />}
-        <button type="button" className="btn btn-primary" disabled={phase === 'starting' || (plex && !plex.selected)} onClick={start.startJob}>
-          {phase === 'starting' ? I.starting : plex ? I.startPlexImport : I.startImport}
-        </button>
+        <div className="dialog-actions isp-actions">
+          <button type="button" className="btn btn-primary btn-sm" disabled={phase === 'starting' || (plex && !plex.selected)} onClick={start.startJob}>
+            {phase === 'starting' ? I.starting : plex ? I.startPlexImport : I.startImport}
+          </button>
+        </div>
       </div>
     );
   }

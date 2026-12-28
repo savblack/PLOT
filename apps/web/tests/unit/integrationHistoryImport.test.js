@@ -163,6 +163,10 @@ test('Simkl brings watches in on both apps and sends nothing back', () => {
   assert.match(worker, /review = await keepUnmatchedForReview\(admin, job, body\.unmatched\)/);
   assert.match(worker, /catch \(error\) \{\s*reportError\('import-worker', '\[import-worker\] simkl review list failed', error\)/);
   assert.match(worker, /review_count: review\.count/);
+  // Simkl sends no poster. Every sync, changed or not, fills in history rows
+  // that lack one, and a failure there never fails the sync.
+  assert.equal(edge.match(/await fillPosters\(admin, integration\.user_id\)/g)?.length, 2);
+  assert.match(edge, /async function fillPosters[^}]*try \{\s*await fillMissingHistoryFacts\(admin, userId\)\s*\} catch \(error\) \{\s*reportError\('simkl-sync', '\[simkl-sync\] history poster step failed', error\)/);
   assert.doesNotMatch(edge, /setInterval|cron/);
   for (const source of [webImport, mobileImport]) {
     assert.match(source, /id: 'simkl'/);
