@@ -12,6 +12,8 @@ short captions.
 - **Branch:** `bb/integrate-reliable-news-into-media-feed-thr_ndfebbm7hs`
 - **Worktree:** `~/.bb/plugins/environment-git-worktree/host-data/worktrees/thr_ndfebbm7hs-1/PLOT`
   (opened by bb; not under `../PLOT-worktrees/`, and not nested in the main checkout)
+- **Pull request:** https://github.com/savblack/PLOT/pull/2186 (draft)
+- **Latest code commit:** d03ed0e5e
 - **Last updated:** 2026-12-28
 - **Full record:** `docs/features/news.md`
 
