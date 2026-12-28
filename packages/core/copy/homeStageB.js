@@ -27,51 +27,32 @@ export const HOME_STAGE_B = {
     evening: (name) => (name ? `Good evening, ${name}.` : 'Good evening.'),
   },
 
+  // The setup card shows one step at a time, with one button, on web and
+  // iPhone (Savannah, 27 and 28 Dec 2026). Each line says what you get.
   setup: {
-    // Reworded so each line says what you get, not what to do (Savannah, 27 Dec 2026).
-    title: 'Make it yours',
-    body: 'Three steps, about two minutes. Home fills in as you go.',
     progress: (done, total) => `${done} of ${total} done`,
-    progressShort: (done, total) => `${done} of ${total}`,
-    // iPhone's card shows one step at a time (Savannah, 27 Dec 2026).
     stepOf: (n, total) => `Step ${n} of ${total}`,
     dismiss: 'Close setup',
-    done: COMMON.done,
-    stepNumber: (n) => `Step ${n}`,
     steps: {
       titles: {
-        // No number to reach (Savannah, 27 Dec 2026): one title ticks the step.
+        // No number to reach (Savannah, 27 Dec 2026): one title finishes the step.
         title: 'Add something you love',
         action: 'Find a title',
-        subDone: (count) => `${count} added. Every one sharpens your picks`,
-        // Each open step says what you get for doing it (Savannah, 27 Dec 2026).
-        subOpen: 'One title is enough to start your picks',
         subOpenSearch: 'Search for one. It’s enough to start your picks',
       },
       services: {
         title: 'Tell us what you stream',
         action: 'Pick services',
         sub: 'We’ll show what’s on the apps you pay for',
-        subDone: (n) => `${n} ${n === 1 ? 'service' : 'services'} picked. Change them anytime`,
       },
       alerts: {
         // The step's own heading; the button elsewhere still says "Turn on alerts".
         title: 'Never miss a release',
         action: EPISODE_ALERTS.promptAction,
         sub: 'A heads-up the day new episodes land',
-        subDone: 'Alerts are on. We’ll only ping you for your titles',
         error: 'Couldn’t turn on alerts. Try again.',
       },
     },
-    searchPlaceholder: 'Search movies, shows and anime…',
-    searchLabel: 'Search for a title to add',
-    add: COMMON.add,
-    added: 'Added to your list',
-    addTitle: (title) => `Add ${title}`,
-    noResults: 'No titles found. Try another spelling.',
-    searchError: 'Search didn’t load. Try again.',
-    importLead: 'Have a history elsewhere?',
-    importLink: 'Bring it over from Letterboxd, Trakt, Netflix or TMDB.',
   },
 
   services: {
@@ -102,15 +83,6 @@ export const HOME_STAGE_B = {
     mediaMeta: (status, percent) => [status, percent == null ? '' : `${percent}%`].filter(Boolean).join(' · '),
   },
 
-  becauseSaved: {
-    title: (name) => `Because you saved ${name}`,
-    // No icon named: web's shelf button is a plus, iPhone's a bookmark.
-    sub: 'Save anything that looks good. Each one sharpens your picks.',
-  },
-  popular: {
-    title: 'Popular this week',
-    sub: 'Save anything that looks good.',
-  },
   outThisWeek: {
     meta: (kind, label, day) => [kind, label, day].filter(Boolean).join(' · '),
     title: 'Out this week',

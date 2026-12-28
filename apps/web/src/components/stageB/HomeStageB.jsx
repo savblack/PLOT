@@ -8,12 +8,11 @@ import { useContinueWatching, useRecommendationShelves } from '@plot/core/useHom
 import { ownedKeys } from '@plot/core/recommendations.js';
 import { pickKind } from '@plot/core/onboardingPick5.js';
 import { logLastEpisodeSeen } from '@plot/core/watchingProgress.js';
-import { IMPORT_ENTRY_POINTS } from '@plot/core/importPipeline.js';
 import { titleForView } from '@plot/core/navigation.js';
 import {
   countOwnTitles, deriveHomeSetup, greetingPart, homeForYouPicks,
-  homeSetupKey, homeStageBMode, homeUpNextRows, outThisWeek, parseHomeSetup, railTitles, runtimeLabel,
-  savedSeed, serialiseHomeSetup, serviceForTitle, serviceNames, upNextText, weekdayShort,
+  homeSetupKey, homeStageBMode, homeUpNextRows, outThisWeek, parseHomeSetup, runtimeLabel,
+  serialiseHomeSetup, serviceForTitle, serviceNames, upNextText, weekdayShort,
   HOME_UP_NEXT_MIXED_LIMIT, homeMediaCount, homeMediaReleases, homeMediaUpNext, homeUpNextMixed, mergeReleases,
 } from '@plot/core/homeStageB.js';
 import { useMediaLibrary } from '@plot/core/useMediaLibrary.js';
@@ -25,7 +24,7 @@ import { FOR_YOU } from '@plot/core/copy/forYou.js';
 import UpgradeSheet from '../UpgradeSheet.jsx';
 import { mediaItemPath } from '@plot/core/navigation.js';
 import { CATALOG_SEARCH } from '@plot/core/copy/searchPalette.js';
-import { useHomeRailSources, useHomeUpNextDetails, useQuickAddSearch } from '@plot/core/useHomeStageB.js';
+import { useHomeRailSources, useHomeUpNextDetails } from '@plot/core/useHomeStageB.js';
 import { useHomeSetupAlerts } from '@plot/core/useHomeSetupAlerts.js';
 import { HOME_STAGE_B } from '@plot/core/copy/homeStageB.js';
 import { FREE_PLAN } from '@plot/core/copy/freePlan.js';
@@ -77,8 +76,9 @@ export default function HomeStageB() {
   // Until the lists and the alerts choice have loaded nobody is "new": the
   // card would flash for someone who finished it long ago.
   const settled = listsReady && !history.loading && !alerts.loading && !(media.loading && media.rows.length === 0);
-  const mode = settled ? homeStageBMode({ setup, state: setupState, titlesCount: ownCount, readOnly: screenReadOnly }) : 'returning';
-  const isNew = mode !== 'returning';
+  // A new account gets the whole Home, with the setup card on top of it
+  // (Savannah, 28 Dec 2026). `isNew` only decides whether the card shows.
+  const isNew = settled && homeStageBMode({ setup, state: setupState, titlesCount: ownCount, readOnly: screenReadOnly }) !== 'returning';
   const [servicesOpen, setServicesOpen] = useState(false);
 
   const dismissSetup = useCallback(() => {
@@ -89,29 +89,13 @@ export default function HomeStageB() {
   }, [userId, setup.doneCount]);
 
   const onStep = useCallback(async (id) => {
-    if (id === 'titles') {
-      // Desktop adds from the search on the card. The phone card has no
-      // search of its own, so its first step opens Search.
-      const field = document.getElementById('hb-quick-add');
-      if (field?.offsetParent) field.focus(); else openSearch();
-      return;
-    }
+    if (id === 'titles') { openSearch(); return; }
     if (id === 'services') { setServicesOpen(true); return; }
     if (id === 'alerts') {
       const ok = await alerts.turnOn();
       if (ok) track(EVENTS.HOME_SETUP_STEP_COMPLETED, { step: 'alerts' });
     }
   }, [alerts, openSearch]);
-
-  const [query, setQuery] = useState('');
-  const search = useQuickAddSearch(tmdb, query);
-  const [addBusy, setAddBusy] = useState(/** @type {string | null} */ (null));
-  const isSaved = useCallback((item) => watchlist.isInList(item.id) || watching.isWatching(item.id), [watchlist, watching]);
-  const addTitle = useCallback(async (item) => {
-    setAddBusy(`${item.media_type}-${item.id}`);
-    await watchlist.addToList(item, { source: 'home_setup' });
-    setAddBusy(null);
-  }, [watchlist]);
 
   /* ── Books, games and anime ── */
 
@@ -163,52 +147,37 @@ export default function HomeStageB() {
 
   /* ── Rails and For You ── */
   const owned = useMemo(() => ownedKeys(history.entries, watchlist.items, watching.items), [history.entries, watchlist.items, watching.items]);
-  const seed = useMemo(() => (isNew ? savedSeed(watchlist.items) : null), [isNew, watchlist.items]);
-  const sources = useHomeRailSources({ tmdb, seed, popular: true });
+  const sources = useHomeRailSources({ tmdb, seed: null, popular: true });
   const recs = useRecommendationShelves({
     history: history.entries,
     watchlist: watchlist.items,
     watching: watching.items,
     fetchDetails: getTitleDetails,
     today: todayStr,
-    enabled: settled && !isNew,
+    enabled: settled,
     userId,
     storage: RECS_STORAGE,
   });
 
-  // The rails keep a title in place after it is saved (the + turns into a
-  // check), so only what was owned when the rail was built is left out.
+  // A pick stays in place after it is saved, so only what was owned when
+  // Home first settled is left out.
   const [railOwned, setRailOwned] = useState(/** @type {Set<string> | null} */ (null));
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- frozen once, when the lists first settle
     if (settled && !railOwned) setRailOwned(owned);
   }, [settled, railOwned, owned]);
-  const rails = useMemo(() => {
-    if (!railOwned) return [];
-    if (mode === 'skipped') return [{ id: 'popular', title: H.popular.title, sub: H.popular.sub, items: railTitles(sources.popular, { owned: railOwned }) }];
-    if (mode === 'new') {
-      const similar = railTitles(sources.similar, { owned: railOwned, fallbackType: seed?.media_type ?? 'tv' });
-      return similar.length && seed
-        ? [{ id: 'because-saved', title: H.becauseSaved.title(seed.title), sub: H.becauseSaved.sub, items: similar }]
-        : [{ id: 'popular', title: H.popular.title, sub: H.popular.sub, items: railTitles(sources.popular, { owned: railOwned }) }];
-    }
-    // Returning accounts: the For You banner and the shelves under Out this week (HomeShelvesStageB)
-    // carry the page. The "Because you loved" row is not on it (Savannah, 16 Dec 2026).
-    return [];
-  }, [railOwned, mode, sources.popular, sources.similar, seed]);
-
   // The day's books, games and anime picks, the same keep For You reads, so
   // Home adds no request of its own once For You has asked (or the other way).
   const catalogPicks = useCatalogPicks({
     userId,
     mediaRows: media.rows,
     history: history.entries,
-    ready: media.active && !media.loading && !history.loading && mode === 'returning',
+    ready: media.active && !media.loading && !history.loading && settled,
     today: todayStr,
     storage: RECS_STORAGE,
   });
   const picks = useMemo(() => {
-    if (mode !== 'returning' || !railOwned) return [];
+    if (!railOwned) return [];
     const catalog = orderByTaste(catalogCards(catalogPicks.picks, {
       titles: seedTitles({ mediaRows: media.rows, history: history.entries }),
       owned: new Set(media.rows.map(row => row.media_item_id)),
@@ -219,7 +188,7 @@ export default function HomeStageB() {
       share: catalogShare({ mediaCount: media.rows.length, screenCount: railOwned.size }),
       access: planAccess,
     });
-  }, [mode, railOwned, recs.forYou, recs.because, sources.popular, catalogPicks.picks, media.rows, history.entries, planAccess]);
+  }, [railOwned, recs.forYou, recs.because, sources.popular, catalogPicks.picks, media.rows, history.entries, planAccess]);
   const [pickIndex, setPickIndex] = useState(0);
   const pick = picks.length ? picks[pickIndex % picks.length] : null;
   const pickKey = pick ? pick.key : '';
@@ -299,7 +268,7 @@ export default function HomeStageB() {
 
   /* ── Out this week ── */
   const releases = useMemo(() => {
-    if (mode !== 'returning') return null;
+    if (!settled) return null;
     const names = serviceNames(services);
     // Saved books, games and anime out this week sit with the movies and shows, by day.
     const cards = mergeReleases(outThisWeek(events, todayStr), homeMediaReleases(media.rows, todayStr));
@@ -312,7 +281,7 @@ export default function HomeStageB() {
       onSeeAll: () => navigateTo('calendar'),
       onOpen: (card) => (card.source === 'media' ? navigate(mediaItemPath(card.mediaItemId)) : openPanel(card.tmdbId, card.mediaType, 'home_out_this_week')),
     };
-  }, [mode, services, events, todayStr, media.rows, navigate, navigateTo, openPanel]);
+  }, [settled, services, events, todayStr, media.rows, navigate, navigateTo, openPanel]);
 
   /* ── Greeting ── */
   const head = useMemo(() => {
@@ -321,17 +290,9 @@ export default function HomeStageB() {
     return { title: H.greeting[greetingPart(new Date())](profile?.first_name || '') };
   }, [profile?.first_name]);
 
-  const cards = useMemo(() => ({
-    kindOf: pickKind,
-    isSaved: (item) => watchlist.isInList(item.id),
-    onOpen: (item) => openPanel(item.id, item.media_type, 'home_rail'),
-    onToggleSave: canSave ? (item) => watchlist.toggle(item, { source: 'home_rail', undo: true }) : null,
-  }), [watchlist, openPanel, canSave]);
-
   return (
     <>
       <HomeStageBView
-        mode={mode}
         look={uiPrefs?.prefs}
         state={settled ? null : { kind: 'loading' }}
         notice={<>
@@ -343,14 +304,10 @@ export default function HomeStageB() {
         kinds={KINDS}
         setup={isNew ? {
           ...setup,
-          servicesCount: services.length,
-          shelfBelow: rails.some(rail => rail.items.length > 0),
           alertsBusy: alerts.busy,
           alertsFailed: alerts.failed,
           onStep,
           onDismiss: dismissSetup,
-          onImport: canSave ? () => navigate(`/import?from=${IMPORT_ENTRY_POINTS.FINISHING_TOUCHES}`) : null,
-          quickAdd: !canSave ? null : { query, onQuery: setQuery, ...search, isSaved, onAdd: addTitle, busyKey: addBusy, kindOf: pickKind },
         } : null}
         upNext={{
           rows: upNextRows,
@@ -364,9 +321,7 @@ export default function HomeStageB() {
         }}
         forYou={forYou}
         releases={releases}
-        rails={rails}
-        cards={cards}
-        shelves={mode === 'returning' ? (
+        shelves={settled ? (
           <HomeShelvesStageB
             todayStr={todayStr}
             events={events}

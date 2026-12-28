@@ -172,3 +172,16 @@ In plain words: the first trailer on For You now shows about one second after th
 - Checks: mobile `tsc --noEmit` clean; `pnpm run check` exit 0; `copy:check` pass; `test:unit` 823 + 2376 + 159 pass.
 - Not checked: a real iPhone (simulator only), and a slow connection. Priming is not limited to Wi-Fi.
 - Last updated: 28 Dec 2026, about 11:20.
+
+## Website Home matches iPhone; alert promise line deleted (28 Dec 2026)
+
+In plain words: a new account on the website now gets the whole Home with a small setup card on top that asks for one thing at a time with one button, the same as iPhone. The line "We'll only ping you for your titles" is gone. Savannah said yes to both on 28 Dec 2026; she also said background trailer loading on mobile data is fine as long as it costs Plot nothing (it does not; the video comes from YouTube).
+
+- `apps/web/src/components/stageB/HomeStageB.jsx`: no short Home. For You pick, Out this week and the shelves load for every settled account; rails, the card's inline search and the import line are removed.
+- `apps/web/src/components/stageB/HomeStageBView.jsx` + `HomeStageB.css`: `SetupNext` replaces the three-step card; `mode`, `rails`, `cards` props removed.
+- `apps/web/src/stories/HomeStageB.stories.jsx`: `SetupOneStepAtATime` and `NewUserSeesFullHome` replace the three old setup tests.
+- `packages/core/copy/homeStageB.js`: `alerts.subDone` deleted, plus setup wording nothing reads any more (old card title/body, search and import lines, `becauseSaved`, `popular`).
+- Decisions made without asking (reversible): the website keeps "Good evening, Sam." and keeps three steps (services is still a step there; iPhone asks on the Top 10 chart instead).
+- Left in core, now unused by either app: `railTitles`, `savedSeed`, `useQuickAddSearch` (they have tests).
+- Checks: Home Storybook tests 11 passed; `pnpm run check` exit 0 (126 warnings, baseline); `copy:check` pass; `test:unit` 823 + 2376 + 159 pass; mobile `tsc` clean. Looked at in Storybook at desktop and phone widths (`sim/ob10`). Not looked at in the real web app signed in.
+- Last updated: 28 Dec 2026, about 11:50.
