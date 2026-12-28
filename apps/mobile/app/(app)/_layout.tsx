@@ -6,6 +6,8 @@ import { fontFamily, palettes } from '../../lib/tokens';
 import { useAppData } from '../../contexts/AppDataContext';
 import { LIBRARY_STAGE_B } from '@plot/core/copy/libraryStageB.js';
 import GlassSurface from '../../components/GlassSurface';
+import { TrailerHostProvider } from '../../components/stageB/TrailerHost';
+import { FOR_YOU_TRAILERS_ENABLED } from '../../lib/launchFeatures';
 import { STAGE_B_NAV_ITEMS } from '@plot/core/navigation.js';
 import Icon from '../../components/Icon';
 import { TAB_BAR_HEIGHT, TAB_BAR_INSET, tabBarBottom } from '../../lib/tabBar';
@@ -74,6 +76,7 @@ function StageBTabsLayout() {
   return (
     <>
       <AppIconEntitlement />
+      <TrailerHostProvider enabled={FOR_YOU_TRAILERS_ENABLED}>
       <Tabs
         // Back returns to the screen you came from. The default ("firstRoute")
         // sent every Back in this group to Home: Insights opened from your
@@ -130,6 +133,7 @@ function StageBTabsLayout() {
         ))}
         {STAGE_B_HIDDEN.map(name => <Tabs.Screen key={name} name={name} options={{ href: null }} />)}
       </Tabs>
+      </TrailerHostProvider>
     </>
   );
 }

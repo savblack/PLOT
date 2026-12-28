@@ -57,7 +57,7 @@ import UpgradeSheet from '../UpgradeSheet';
 import { usePremiumCheckout } from '../../lib/usePremiumCheckout';
 import { PREMIUM_SETTINGS_PATH } from '../../lib/premium';
 import GlassSurface from '../GlassSurface';
-import { TrailerDeck } from '../TrailerPlayer';
+import { useTrailerSlot, type TrailerFrame } from './TrailerHost';
 import { FOR_YOU_TRAILERS_ENABLED } from '../../lib/launchFeatures';
 import { titleTrailerKeys } from '@plot/core/titleStageB.js';
 import { tapLight } from '../../lib/feedback';
@@ -161,10 +161,13 @@ export default function ForYouStageB({ initialFilter = null }: { initialFilter?:
   }, [userId]);
   // The swipe-up hint plays the first time For You is opened on this device.
   const [swipeHint, setSwipeHint] = useState(false);
+  // The first trailer is only got ready ahead of time for someone who has used
+  // For You before, so nobody's data is spent on a tab they never open.
+  const [openedBefore, setOpenedBefore] = useState(false);
   useEffect(() => {
     if (!userId) return undefined;
     let active = true;
-    readStorage(forYouSwipeHintSeenKey(userId)).then(done => { if (active) setSwipeHint(!done); });
+    readStorage(forYouSwipeHintSeenKey(userId)).then(done => { if (active) { setSwipeHint(!done); setOpenedBefore(!!done); } });
     return () => { active = false; };
   }, [userId]);
   const [screenReader, setScreenReader] = useState(false);
@@ -347,7 +350,7 @@ export default function ForYouStageB({ initialFilter = null }: { initialFilter?:
         onPrevious={hasPrevious ? previous : undefined}
         nextLabel={F.nextLabel}
         onRefresh={() => { tapLight(); feed.refresh(); }}
-        media={trailersOn ? <FeedTrailer videoKeys={focused ? trailerKeys : NO_TRAILERS} primeKey={focused ? null : trailerKeys[0] ?? null} onPlayed={() => track(EVENTS.FOR_YOU_TRAILER_PLAYED, { media_type: current.item.media_type })} /> : undefined}
+        media={trailersOn ? <FeedTrailer videoKeys={focused ? trailerKeys : NO_TRAILERS} primeKey={focused || !openedBefore ? null : trailerKeys[0] ?? null} active={focused} onPlayed={() => track(EVENTS.FOR_YOU_TRAILER_PLAYED, { media_type: current.item.media_type })} /> : undefined}
         refreshLabel={F.refreshHint}
       >
         {state.seen && !state.hidden ? <RateBox feed={feed} title={title} styles={styles} /> : state.hidden ? <HiddenBox feed={feed} title={title} styles={styles} /> : undefined}
@@ -365,10 +368,12 @@ export default function ForYouStageB({ initialFilter = null }: { initialFilter?:
  * title's next one. The card must be still for a moment first, so swiping
  * through picks does not start a video for each one passed.
  */
-function FeedTrailer({ videoKeys, primeKey, onPlayed }: {
+function FeedTrailer({ videoKeys, primeKey, active, onPlayed }: {
   videoKeys: string[];
   /** The pick's first video while the tab is not on screen, so it is ready when it is. */
   primeKey: string | null;
+  /** The tab is on screen. */
+  active: boolean;
   /** Once per pick, when its video first plays. */
   onPlayed: () => void;
 }) {
@@ -376,52 +381,68 @@ function FeedTrailer({ videoKeys, primeKey, onPlayed }: {
   // Which of the pick's videos is being tried; past the end means none would play.
   const [turn, setTurn] = useState({ list, at: 0, settled: false });
   const [playing, setPlaying] = useState<string | null>(null);
-  const [shown] = useState(() => new Animated.Value(0));
   if (turn.list !== list) setTurn({ list, at: 0, settled: false });
   const wanted = turn.list === list && turn.settled ? videoKeys[turn.at] ?? null : null;
   const isPlaying = !!wanted && playing === wanted;
   useEffect(() => {
-    shown.setValue(0);
     if (!list) return undefined;
     const wait = setTimeout(() => setTurn(now => (now.list === list ? { ...now, settled: true } : now)), TRAILER_WAIT_MS);
     return () => clearTimeout(wait);
-  }, [list, shown]);
+  }, [list]);
   // A video that has not started in time gives way to the next.
   useEffect(() => {
     if (!wanted || isPlaying) return undefined;
     const giveUp = setTimeout(() => setTurn(now => (now.list === list ? { ...now, at: now.at + 1 } : now)), TRAILER_GIVE_UP_MS);
     return () => clearTimeout(giveUp);
   }, [wanted, isPlaying, list]);
+
+  // The player itself lives above the tabs (TrailerHost.tsx). This is its slot:
+  // it tells the player where to sit, what to play and when to show.
+  const place = useTrailerSlot();
+  const box = useRef<View>(null);
+  const [frame, setFrame] = useState<TrailerFrame | null>(null);
+  const measure = useCallback(() => {
+    box.current?.measureInWindow((x, y, width, height) => {
+      // A screen that is not showing measures as nothing.
+      if (width > 0 && height > 0) setFrame(now => (now && now.x === x && now.y === y && now.width === width && now.height === height ? now : { x, y, width, height }));
+    });
+  }, []);
+  useEffect(() => { if (active) measure(); }, [active, measure]);
+  const live = useRef({ wanted, playing, list, onPlayed });
+  useEffect(() => { live.current = { wanted, playing, list, onPlayed }; });
+  const [handlers] = useState(() => ({
+    onPlaying: (key: string) => {
+      const now = live.current;
+      if (key === now.wanted && now.playing !== key) { now.onPlayed(); setPlaying(key); }
+    },
+    onFailed: (key: string) => {
+      const now = live.current;
+      if (key === now.wanted) setTurn(turnNow => (turnNow.list === now.list ? { ...turnNow, at: turnNow.at + 1 } : turnNow));
+    },
+  }));
   useEffect(() => {
-    if (isPlaying) Animated.timing(shown, { toValue: 1, duration: TRAILER_FADE_MS, useNativeDriver: true }).start();
-  }, [isPlaying, shown]);
+    place?.({ frame, videoKey: wanted, primeKey, show: active && isPlaying, ...handlers });
+  }, [place, frame, wanted, primeKey, active, isPlaying, handlers]);
+  useEffect(() => () => place?.(null), [place]);
+
   const waiting = !!list && !isPlaying && turn.at < videoKeys.length;
-  // The frame stays invisible (and lets touches through) until YouTube says the
-  // video is playing, then fades in over the loading pill. A trailer that never
-  // starts never shows, and the pill leaves once there is nothing left to try.
+  // The player stays invisible until YouTube says the video is playing, then
+  // fades in over the loading pill. A trailer that never starts never shows,
+  // and the pill leaves once there is nothing left to try.
   return (
-    <View style={trailerStyles.slot} pointerEvents="box-none">
+    <View ref={box} style={trailerStyles.slot} pointerEvents="none" onLayout={measure}>
       {waiting ? (
-        <View style={trailerStyles.loading} pointerEvents="none" accessible accessibilityRole="progressbar" accessibilityLabel={F.trailerLoading}>
+        <View style={trailerStyles.loading} accessible accessibilityRole="progressbar" accessibilityLabel={F.trailerLoading}>
           <Spinner color={palettes.light.imageTextPrimary} />
           <Text style={trailerStyles.loadingText}>{F.trailerLoading}</Text>
         </View>
       ) : null}
-      <Animated.View style={[trailerStyles.frame, { opacity: shown }]} pointerEvents={isPlaying ? 'auto' : 'none'}>
-        <TrailerDeck
-          videoKey={wanted}
-          primeKey={primeKey}
-          onPlaying={key => { if (key === wanted && playing !== key) { onPlayed(); setPlaying(key); } }}
-          onFailed={key => { if (key === wanted) setTurn(now => (now.list === list ? { ...now, at: now.at + 1 } : now)); }}
-        />
-      </Animated.View>
     </View>
   );
 }
 
 const trailerStyles = StyleSheet.create({
   slot: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  frame: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, backgroundColor: '#000' },
   // A scrim pill so the words read over any artwork.
   loading: {
     flexDirection: 'row', alignItems: 'center', gap: spacing.sm,

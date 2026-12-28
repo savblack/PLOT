@@ -159,3 +159,16 @@ Savannah reviews the profile tab. Open: Activity shows finished movies and shows
 - After the sign-up and onboarding batch: `pnpm run check` pass, mobile `tsc --noEmit` pass, `copy:check` pass, `onboardingPick5.test.js` 14 pass. Storybook's interaction tests for the web onboarding story were not run.
 - After the 27 Dec follow-up batch: `pnpm run check` pass, mobile `tsc --noEmit` pass, `copy:check` pass, `pnpm run test:unit` pass (823 + 2374 + 159). `edge:check`: types and 398 tests pass; its lint step cannot write to `/tmp` in the sandbox. Storybook interaction tests not run.
 - After the profile tab: `pnpm run check` pass, mobile `tsc --noEmit` pass, `copy:check` pass, `pnpm run test:unit` pass (823 + 2374 + 159), `pnpm run edge:check` pass in full.
+
+## App-level trailer player (28 Dec 2026, after "ok let's try this thanks")
+
+In plain words: the first trailer on For You now shows about one second after the tab is tapped (it was about 8 seconds, then about 5). The player no longer lives inside the For You screen, where iOS put it to sleep until the tab opened. It lives beside the tabs and gets the first trailer ready while the person is still on Home.
+
+- `apps/mobile/components/stageB/TrailerHost.tsx` (new): `TrailerHostProvider` holds the one `TrailerDeck`; `useTrailerSlot()` lets the For You card say where the frame is, which video to play or prime, and when to show it.
+- `apps/mobile/app/(app)/_layout.tsx`: wraps `<Tabs>` in the provider (only when `FOR_YOU_TRAILERS_ENABLED`).
+- `apps/mobile/components/stageB/ForYouStageB.tsx`: `FeedTrailer` is now only a measuring slot plus the loading pill. Priming happens only for people who have opened For You before (`openedBefore`).
+- Idle player placement, tried in this order: 1% opacity above the tabs (fast, but a ghost showed through Home's glass card); parked off-screen with translateX (no ghost, but the player slept and the trailer never started); `zIndex: -1` behind the tab screens (fast and no ghost). Keep the third.
+- Measured on the simulator (`sim/ob9/m3`): trailer on screen at about 1.1s after the tap; Home shows no ghost.
+- Checks: mobile `tsc --noEmit` clean; `pnpm run check` exit 0; `copy:check` pass; `test:unit` 823 + 2376 + 159 pass.
+- Not checked: a real iPhone (simulator only), and a slow connection. Priming is not limited to Wi-Fi.
+- Last updated: 28 Dec 2026, about 11:20.
