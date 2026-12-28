@@ -85,6 +85,6 @@ rules above are what fixed them.
 - **Books, games and anime.** Each needs its own title matching (Open Library,
   IGDB, AniList) and its own publications. Anime News Network is the one
   outlet found so far whose terms allow it.
-- **The shelf in Customize Home.** It has a fixed place under "Movies of the
+- **The shelf in Customize Home.** It has a fixed place just above "Movies of the
   moment" and cannot be hidden or moved.
 - **A Storybook page.** The shelf has no story yet.

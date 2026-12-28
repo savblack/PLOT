@@ -1,7 +1,7 @@
 /**
  * The part of the phone's Home page under the Up next cards (Figma "Proposal /
  * Home feed · 4 After the 3, Home page"), for returning accounts: For You,
- * Out this week, Library, Top TV, On this day, Movies of the moment, In the news, Top 20,
+ * Out this week, Library, Top TV, On this day, In the news, Movies of the moment, Top 20,
  * Now on streaming, Calendar, Most anticipated and Top 10 by platform (the
  * "Because you loved" row is not on the returning page: Savannah, 16 Dec 2026).
  * HomeStageB.tsx hands over the cards it already builds (For You, Out this
@@ -227,8 +227,8 @@ export default function HomeShelvesStageB({
         />
       ) : null}
 
-      <PosterShelf title={P.cinema.title} sub={P.cinema.sub} tiles={tiles(data.cinemaMovies, () => P.captions.movie, () => P.captions.movie)} />
       <NewsShelf posts={news} />
+      <PosterShelf title={P.cinema.title} sub={P.cinema.sub} tiles={tiles(data.cinemaMovies, () => P.captions.movie, () => P.captions.movie)} />
       {at(0)}
       {at(1)}
 

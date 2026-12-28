@@ -1,6 +1,6 @@
 // The part of Stage B Home under "Out this week" for returning accounts
-// (Figma "Proposal / Web Home"): Library, Top TV, On this day, Movies of the
-// moment, In the news, Top 20, Now on streaming, This week on your calendar,
+// (Figma "Proposal / Web Home"): Library, Top TV, On this day, In the news,
+// Movies of the moment, Top 20, Now on streaming, This week on your calendar,
 // Most anticipated and Top 10 by platform. Render only: HomeShelvesStageB.jsx owns
 // the data. Panel buttons are round icon buttons on the right of the panel,
 // like the For You screens, so the panel's own width carries the content.
@@ -276,8 +276,8 @@ export default function HomeShelvesStageBView({ library, shelves, onThisDay, wee
       {library && <LibraryPanel library={library} />}
       <PosterShelf id="hs-top-tv" title={P.topTv.title} sub={P.topTv.sub} items={shelves.topTv} cards={cards} />
       {onThisDay && <OnThisDayPanel day={onThisDay} />}
-      <PosterShelf id="hs-cinema" title={P.cinema.title} sub={P.cinema.sub} items={shelves.cinema} cards={cards} />
       <NewsShelf posts={news} />
+      <PosterShelf id="hs-cinema" title={P.cinema.title} sub={P.cinema.sub} items={shelves.cinema} cards={cards} />
       {at(0)}
       {at(1)}
       <CalendarPanel week={week} />
