@@ -424,7 +424,7 @@ export default function HomeStageB() {
                         <Text style={styles.nextTitle} numberOfLines={1}>{row.title}</Text>
                         <Text style={styles.nextMeta} numberOfLines={1}>{row.meta}</Text>
                         {row.progress != null ? (
-                          <View style={styles.bar}>
+                          <View style={[styles.bar, styles.nextBar]}>
                             <View style={[styles.barFill, { width: `${Math.round(Math.max(0, Math.min(1, row.progress)) * 100)}%` }]} />
                           </View>
                         ) : null}
@@ -617,8 +617,10 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
   nextList: { gap: spacing.md },
   next: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: 100, paddingVertical: spacing.md, paddingLeft: spacing.md, paddingRight: spacing.sm, borderWidth: 1, borderColor: colors.border, borderRadius: 20, backgroundColor: colors.surface },
   nextOpen: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: spacing.lg },
-  nextBody: { flex: 1, minWidth: 0, gap: 6 },
-  nextTitle: { fontFamily: fontFamily.displaySemi, fontSize: 18, lineHeight: 24, letterSpacing: -0.18, color: colors.textPrimary },
+  // The three lines sit close together and the bar a little apart under them (Savannah, 28 Dec 2026).
+  nextBody: { flex: 1, minWidth: 0, gap: 2 },
+  nextBar: { marginTop: 6 },
+  nextTitle: { fontFamily: fontFamily.displaySemi, fontSize: 18, lineHeight: 22, letterSpacing: -0.18, color: colors.textPrimary },
   nextMeta: { fontFamily: fontFamily.sansMedium, fontSize: fontSize.sm, lineHeight: 18, color: colors.textMuted },
   bar: { height: 4, borderRadius: radii.pill, backgroundColor: colors.borderStrong, overflow: 'hidden' },
   barFill: { height: 4, borderRadius: radii.pill, backgroundColor: colors.accentFill },
