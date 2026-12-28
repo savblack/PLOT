@@ -2,7 +2,7 @@
 -- publications, each shown with Plot's own artwork for the title it is about
 -- and a link straight to the publication's article.
 --
--- The news-refresh Edge Function runs hourly. It reads each publication's
+-- The news-refresh Edge Function runs once a day. It reads each publication's
 -- public RSS feed, works out which movie or show a headline is about, and
 -- writes one row per story. Rules: supabase/functions/_shared/newsFeed.js,
 -- unit-tested in apps/web/tests/unit/newsFeed.test.js.
@@ -31,7 +31,7 @@ create table if not exists public.news_posts (
   published_at  timestamptz not null,
   -- 'published' is shown on Home. 'unmatched' (no title could be told from the
   -- headline) and 'skipped' (off topic, or an adult title) are kept only so the
-  -- job does not look the same headline up again every hour.
+  -- job does not look the same headline up again every day.
   status        text not null check (status in ('published', 'unmatched', 'skipped')),
   skip_reason   text check (skip_reason in ('off_topic', 'not_news', 'adult')),
   -- The title the story is about, from TMDB.
@@ -57,7 +57,7 @@ create policy "published news readable" on public.news_posts
 revoke all on public.news_posts from anon, authenticated;
 grant select on public.news_posts to authenticated;
 
--- ── 2. Hourly schedule ──────────────────────────────────────────────────────
+-- ── 2. Daily schedule ───────────────────────────────────────────────────────
 
 -- Same shape as run_streaming_arrival_alerts() (20261004090000): the bearer and
 -- base URL come from Vault, so no credential lands in the schema.
@@ -112,11 +112,12 @@ begin
   perform cron.unschedule('news-refresh')
     where exists (select 1 from cron.job where jobname = 'news-refresh');
 
-  -- :50 each hour, clear of send-push (every 15 minutes from :00) and
-  -- push-receipts (:07, :22, :37, :52).
+  -- Once a day at 21:50 UTC (late afternoon in the US, so the shelf holds the
+  -- day's stories by the evening). :50 is clear of send-push (every 15 minutes
+  -- from :00) and push-receipts (:07, :22, :37, :52).
   perform cron.schedule(
     'news-refresh',
-    '50 * * * *',
+    '50 21 * * *',
     $cron$select public.run_news_refresh()$cron$
   );
 end

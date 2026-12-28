@@ -1,7 +1,7 @@
 /**
  * news-refresh: collects headlines about movies and TV for the Home news shelf.
  *
- * Each hour it reads the public RSS feed of every publication in NEWS_SOURCES
+ * Once a day it reads the public RSS feed of every publication in NEWS_SOURCES
  * (_shared/newsFeed.js), works out which movie or show each new headline is
  * about, and stores one row per story in news_posts. Home shows the rows with
  * status 'published'.

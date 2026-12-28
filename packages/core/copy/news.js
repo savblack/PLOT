@@ -5,7 +5,7 @@
 
 export const NEWS = {
   title: 'In the news',
-  sub: 'The latest entertainment headlines',
+  sub: 'Daily entertainment headlines',
   // The link under a headline, and what a screen reader says for the whole post.
   readAt: (source) => `Read at ${source}`,
   opens: (headline, source) => `${headline}. Opens the story at ${source}.`,

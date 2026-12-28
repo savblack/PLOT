@@ -176,7 +176,7 @@ export const MEDIA_CATALOG_ENABLED = true;
  * (supabase/functions/_shared/newsFeed.js), each with Plot's own artwork for
  * the title it is about and a link to the publication's article.
  *
- * Off: the news-refresh job still collects stories every hour, and no screen
+ * Off: the news-refresh job still collects stories once a day, and no screen
  * reads them. That is deliberate. Which title a headline is about is worked
  * out by rule, so the first days of rows (news_posts, and each run's counts in
  * alert_job_runs) are looked at before anyone sees a post. Switching it on is

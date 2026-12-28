@@ -6,7 +6,7 @@ Plot's own artwork for the title the story is about. Decided with Savannah on
 2026-12-28. This is the record later work builds from.
 
 **It is collecting but not showing.** `NEWS_ENABLED` in
-`packages/core/features.js` is off. The hourly job fills the table so the first
+`packages/core/features.js` is off. The daily job fills the table so the first
 days of posts can be looked at before anyone sees them. Switching the shelf on
 is that one line.
 
@@ -43,7 +43,7 @@ happened.
 
 ## Taking a publication off
 
-Delete its entry from `NEWS_SOURCES` and merge. The next hourly run deletes
+Delete its entry from `NEWS_SOURCES` and merge. The next daily run deletes
 its rows, so its posts leave Home within the hour. To take one post down
 sooner, delete its row from `news_posts` on production (a production write:
 it needs Savannah's yes).
@@ -66,11 +66,11 @@ rules above are what fixed them.
 
 ## Where things are
 
-- Job: `supabase/functions/news-refresh` (hourly at :50, `run_news_refresh`).
+- Job: `supabase/functions/news-refresh` (daily at 21:50 UTC, `run_news_refresh`).
   Each run leaves a row in `alert_job_runs` with what it read and wrote.
 - Table: `news_posts` (`20261228120000_news_posts.sql`). Signed-in people can
   read rows with status `published`. `unmatched` and `skipped` rows are kept so
-  a headline is not looked up again each hour, and to judge the rules.
+  a headline is not looked up again each day, and to judge the rules.
 - Shared reading code: `packages/core/news.js`, `useNews.js`, `copy/news.js`.
 - Web: `NewsShelf` in `apps/web/src/components/stageB/HomeShelvesStageBView.jsx`.
 - iPhone: `NewsShelf` in `apps/mobile/components/stageB/HomeSections.tsx`.
