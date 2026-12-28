@@ -752,6 +752,21 @@ that signals human intent" above): they fire from theplot.tv, which Tier 1 does
 not cover. Real visitors (494034) was left alone. It lists no marketing-site
 click, and a visitor who adds a title is already kept out of Bots.
 
+## News on Home
+
+The news shelf on Home (`docs/features/news.md`), behind `NEWS_ENABLED`. Props
+come from `newsOpenedProps` in `packages/core/news.js`, so both apps send the
+same shape:
+
+| Event | When | Props |
+|---|---|---|
+| `news_post_opened` | A post's "Read at" link was opened | `source_id` (the publication, such as `deadline`), `tmdb_id`, `media_type` |
+
+On web it fires on the click of the link, which opens the article in a new
+tab. On iPhone it fires after the in-app browser has opened. The headline and
+the link are never sent. Opening the title from a post's picture is the usual
+`title_viewed`.
+
 ## Title awards
 
 The title panel's Awards row (issue 1273) shows OMDb's awards line when a title

@@ -90,6 +90,11 @@ export const EVENTS = Object.freeze({
   // and are not comparable to the cohort.
   ACTIVATED: 'activated',
   TITLE_SHARED: 'title_shared',
+  // A post on Home's news shelf was opened: the publication's article, in a
+  // new tab on web and the system's in-app browser on iPhone. Carries
+  // { source_id, tmdb_id, media_type }, built by newsOpenedProps in news.js so
+  // both apps send the same shape. Never the headline or the link.
+  NEWS_POST_OPENED: 'news_post_opened',
   // A genre or keyword chip on a title page was tapped to browse more like it.
   // Carries { kind: 'genre' | 'keyword', id, name, media_type, source }, built
   // by browseTapProps in browse.js so both apps send the same shape. Fires on

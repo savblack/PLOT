@@ -722,7 +722,7 @@ export default function DesignSystemPage() {
             </div>
             <div className="ds-modal-demos">
               <div className="ds-modal-card">
-                <p className="ds-modal-title">Save to My List?</p>
+                <p className="ds-modal-title">Save to Watchlist?</p>
                 <p className="ds-modal-message">This title will appear in your saved list.</p>
                 <div className="ds-modal-actions">
                   <button className="btn btn-text ds-modal-btn">Cancel</button>
