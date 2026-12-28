@@ -95,13 +95,13 @@ begin
         'release_date', '2001-02-03', 'genre_ids', '[18, "x", 35, -4, 1.5, 0, [7], null]'::jsonb))));
   if result->>'inserted' <> '1' or result ? 'not_imported'
     or not exists (select 1 from public.imported_list_entries where user_id = a and source_key = 'worker-proof-list')
-    or not exists (select 1 from public.lists where user_id = a and name = 'My List') then
+    or not exists (select 1 from public.lists where user_id = a and name = 'Watchlist') then
     raise exception 'Watchlist entry was not saved for the account: %', result;
   end if;
   select li.* into saved from public.list_items li join public.lists l on l.id = li.list_id
-    where l.user_id = a and l.name = 'My List' and li.tmdb_id = t2.tmdb_id;
+    where l.user_id = a and l.name = 'Watchlist' and li.tmdb_id = t2.tmdb_id;
   if saved.id is null or saved.user_id <> a or saved.release_date is distinct from '2001-02-03' or saved.genre_ids is distinct from array[18, 35] then
-    raise exception 'Watchlist row is not on My List with its date and genres: %', to_jsonb(saved);
+    raise exception 'Watchlist row is not on the watchlist with its date and genres: %', to_jsonb(saved);
   end if;
   raise notice 'PASS the worker saves a watchlist entry for the account, with its release date and genres';
 
@@ -111,7 +111,7 @@ begin
       'summary', jsonb_build_object('tmdb_id', t.tmdb_id, 'media_type', t.media_type, 'title', t.title, 'poster_path', null))));
   if result->>'inserted' <> '0' or result->>'duplicates' <> '1'
     or exists (select 1 from public.list_items li join public.lists l on l.id = li.list_id
-      where l.user_id = a and l.name = 'My List' and li.tmdb_id = t.tmdb_id) then
+      where l.user_id = a and l.name = 'Watchlist' and li.tmdb_id = t.tmdb_id) then
     raise exception 'A watched title was put on the watchlist: %', result;
   end if;
   raise notice 'PASS a title already watched is left off the watchlist';
@@ -124,7 +124,7 @@ begin
       'summary', jsonb_build_object('tmdb_id', t.tmdb_id, 'media_type', t.media_type, 'title', t.title, 'poster_path', null,
         'release_date', 'not a date', 'genre_ids', 'drama'))));
   select li.* into saved from public.list_items li join public.lists l on l.id = li.list_id
-    where l.user_id = a and l.name = 'My List' and li.tmdb_id = t.tmdb_id;
+    where l.user_id = a and l.name = 'Watchlist' and li.tmdb_id = t.tmdb_id;
   if result->>'inserted' <> '1' or saved.id is null or saved.release_date is not null or saved.genre_ids is distinct from '{}'::integer[] then
     raise exception 'A malformed date or genres did not save as a plain row: % %', result, to_jsonb(saved);
   end if;

@@ -225,22 +225,20 @@ export async function deleteListItem({ listId, tmdbId, userId, mediaType }) {
 /* The default watchlist every account gets. useWatchlist's bootstrap resolves
    it as part of loading items; this is the standalone path for callers that
    need the id without the hook — currently the home screen's lazy create, for
-   accounts onboarded before My List was guaranteed at signup.
+   accounts onboarded before the watchlist was guaranteed at signup.
 
    Reads before inserting rather than upserting: an upsert has to supply
    is_public, so losing the race would quietly reset a list the user had made
    public. lists carries a unique (user_id, name), so a genuine race surfaces
    as 23505 and is recovered by re-reading the winner.
 
-   The row's name is moving from 'My List' to 'Watchlist', the name people see,
-   in three steps. This is step 1: every read accepts both names and prefers
-   the new one, and nothing else changes. A new list is still created as
-   'My List', because a browser tab still running older code knows only that
-   name: it would not see a 'Watchlist' row and would create a second, empty
-   list beside it. Step 2 renames the rows (and the database functions that
-   read the name) once those tabs are gone; step 3 drops 'My List' here. */
+   The row is named 'Watchlist', the name people see. It was 'My List' until
+   migration 20261228100000 renamed the rows, and reads still accept the old
+   name: this code can be live a few minutes before that migration runs. Once
+   it has run, the database refuses a new 'My List' row, so the old name here
+   is dead weight and can go in a later change. */
 export const WATCHLIST_NAMES = ['Watchlist', 'My List'];
-const DEFAULT_LIST_NAME = 'My List';
+const DEFAULT_LIST_NAME = 'Watchlist';
 
 /**
  * The watchlist among rows of `lists`: the new name wins if someone has both.
@@ -270,7 +268,7 @@ export async function getOrCreateMyListId({ userId, logger = console }) {
 
   const existing = await readList();
   if (existing.error) {
-    logger.warn('[userMedia] read My List failed:', existing.error);
+    logger.warn('[userMedia] read watchlist failed:', existing.error);
     return null;
   }
   if (existing.listId) return existing.listId;
@@ -286,13 +284,13 @@ export async function getOrCreateMyListId({ userId, logger = console }) {
   if (error?.code === '23505') {
     const retry = await readList();
     if (retry.error) {
-      logger.warn('[userMedia] retry read My List failed:', retry.error);
+      logger.warn('[userMedia] retry read watchlist failed:', retry.error);
       return null;
     }
     return retry.listId;
   }
 
-  logger.warn('[userMedia] create My List failed:', error);
+  logger.warn('[userMedia] create watchlist failed:', error);
   return null;
 }
 

@@ -64,10 +64,10 @@ Deno.test('a list already renamed to Watchlist is the one used, also when an old
   assertEquals(db.tables.list_items.map(row => row.list_id), ['renamed']);
 });
 
-Deno.test('titles go on the list named My List, created private, with what TMDB said', async () => {
+Deno.test('titles go on the list named Watchlist, created private, with what TMDB said', async () => {
   const db = fakeDb({ lists: [], list_items: [], history: [], tracking_import_items: [] });
   assertEquals(await run(db, [film, show], {}), { added: 2, complete: true });
-  assertEquals(db.tables.lists.map(row => [row.name, row.is_public, row.user_id]), [['My List', false, USER]]);
+  assertEquals(db.tables.lists.map(row => [row.name, row.is_public, row.user_id]), [['Watchlist', false, USER]]);
   assertEquals(db.tables.list_items[0], {
     list_id: db.tables.lists[0].id, user_id: USER, tmdb_id: -1, media_type: 'movie', title: 'First',
     poster_path: '/p.jpg', release_date: '2020-02-02', genre_ids: [18],

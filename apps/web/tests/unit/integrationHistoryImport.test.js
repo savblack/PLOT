@@ -194,13 +194,13 @@ test('the iPhone import screen asks what an unnamed IMDb or Letterboxd list file
 
 test('every account sync saves watchlist titles to the list the apps show, and never over a saved title', () => {
   const shared = read('../../../../supabase/functions/_shared/myList.ts');
-  // The apps read the list named "My List" (DEFAULT_LIST_NAME in core).
-  assert.match(read('../../../../packages/core/userMedia.js'), /DEFAULT_LIST_NAME = 'My List'/);
+  // The apps read the list named "Watchlist" (DEFAULT_LIST_NAME in core).
+  assert.match(read('../../../../packages/core/userMedia.js'), /DEFAULT_LIST_NAME = 'Watchlist'/);
   // Reads accept the new name too, while the row is renamed in steps; the two lists must agree.
   assert.match(read('../../../../packages/core/userMedia.js'), /WATCHLIST_NAMES = \['Watchlist', 'My List'\];/);
   assert.match(shared, /WATCHLIST_NAMES = \['Watchlist', 'My List'\]/);
   assert.match(shared, /\.in\('name', WATCHLIST_NAMES\)/);
-  assert.match(shared, /name: 'My List', is_public: false/);
+  assert.match(shared, /name: WATCHLIST_NAMES\[0\], is_public: false/);
   // Add only: a title the person saved by hand keeps its row as it is.
   assert.match(shared, /onConflict: 'list_id,tmdb_id', ignoreDuplicates: true/);
   assert.equal(shared.match(/\.upsert\(/g).length, 2);
