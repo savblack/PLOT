@@ -198,3 +198,15 @@ In plain words: the website's Home no longer says "Good evening". Its setup card
 - Checks: Home Storybook tests 12 passed; `pnpm run check` exit 0 (126 warnings, baseline); `copy:check` pass; `test:unit` 823 + 2375 + 159 pass; mobile `tsc` clean. Pictures in `sim/ob10/web2-*.png`.
 - Metro restarted about 11:50 (task `bgnav4w4f`), stops by itself about 13:50.
 - Last updated: 28 Dec 2026, about 11:55.
+
+## Services prompt moved under the Top 10 chart (28 Dec 2026)
+
+In plain words: the pink banner above the chart is gone. Under the chart there is now a line, "Showing the most popular platforms. See charts for what you stream.", with a "Pick services" button, on the website and iPhone. Savannah picked this design (mock-up D) and the wording on 28 Dec 2026. It also ends the two-buttons-called-"Customize" problem on the website.
+
+- `packages/core/copy/homeStageB.js`: `page.charts.customize` body and action reworded.
+- `apps/web/src/components/stageB/HomeShelvesStageBView.jsx`, `HomeShelvesStageB.css`: `.hs-chart-foot` replaces `.hs-chart-banner`.
+- `apps/mobile/components/stageB/HomeSections.tsx`: `chartFoot*` styles and a primary `Button` replace the banner.
+- Mock-ups kept at thread storage `mockups/chart-customize.html`.
+- Checks: Home Storybook tests 12 passed; `pnpm run check` exit 0 (126 warnings, baseline); `copy:check` pass; `test:unit` 0 fail; mobile `tsc` and eslint clean. Seen in Storybook (`sim/ob10/d-2.png`) and on the simulator (`sim/ob10/sim-chart-a.png`). The button was not tapped on the simulator.
+- Metro restarted about 13:55 (task `b79pzzvqj`), stops by itself about 15:55.
+- Last updated: 28 Dec 2026, about 14:00.

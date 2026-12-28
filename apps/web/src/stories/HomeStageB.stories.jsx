@@ -208,16 +208,15 @@ export const NewUserSeesFullHome = {
   },
 };
 
-// Services are asked on the Top 10 chart, not the setup card: the banner
-// opens the picker, and leaves once services are picked.
+// Services are asked on the Top 10 chart, not the setup card: the line
+// under it opens the picker, and leaves once services are picked.
 export const ChartAsksForServices = {
   tags: ['interaction-test'],
   render: () => <Preview mode="returning" titlesCount={12} alertsOn />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.getByText(H.page.charts.customize.body)).toBeInTheDocument();
-    // Home's own Customize button (the shelf order) has the same name, so look inside the banner.
-    await userEvent.click(within(canvasElement.querySelector('.hs-chart-banner')).getByRole('button', { name: H.page.charts.customize.action }));
+    await userEvent.click(canvas.getByRole('button', { name: H.page.charts.customize.action }));
     await expect(canvas.queryByText(H.page.charts.customize.body)).toBeNull();
   },
 };

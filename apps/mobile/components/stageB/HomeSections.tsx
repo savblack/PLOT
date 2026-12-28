@@ -14,6 +14,7 @@ import { useUserArtwork } from '@plot/core/useUserArtwork.js';
 import { backdropUrl, posterUrl, Palette, alpha, fontFamily, fontSize, palettes, radii, spacing } from '../../lib/tokens';
 import { useTheme } from '../../contexts/ThemeContext';
 import Icon from '../Icon';
+import Button from '../Button';
 
 const P = HOME_STAGE_B.page;
 const INK = palettes.light.imageInk;
@@ -251,14 +252,6 @@ export function PlatformChartCard({ platforms, onOpen, onCustomize }: {
         <Text style={styles.shelfSub}>{P.charts.sub}</Text>
       </View>
       <View style={styles.chart}>
-        {onCustomize ? (
-          <View style={styles.chartBanner}>
-            <Text style={styles.chartBannerText}>{P.charts.customize.body}</Text>
-            <TouchableOpacity onPress={onCustomize} activeOpacity={0.75} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }} accessibilityRole="button">
-              <Text style={styles.chartBannerAction}>{P.charts.customize.action}</Text>
-            </TouchableOpacity>
-          </View>
-        ) : null}
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chartPlatforms}>
           {platforms.map((p, i) => {
             const on = i === pick;
@@ -304,6 +297,13 @@ export function PlatformChartCard({ platforms, onOpen, onCustomize }: {
             );
           })}
         </View>
+        {/* Under the chart (Savannah, 28 Dec 2026): what is showing, and the way to change it. */}
+        {onCustomize ? (
+          <View style={styles.chartFoot}>
+            <Text style={styles.chartFootText}>{P.charts.customize.body}</Text>
+            <Button variant="primary" label={P.charts.customize.action} onPress={onCustomize} style={styles.chartFootAction} />
+          </View>
+        ) : null}
       </View>
     </View>
   );
@@ -361,9 +361,9 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
   tileCaption: { fontFamily: fontFamily.sansMedium, fontSize: fontSize.sm, lineHeight: 18, color: colors.textMuted },
 
   // Top 10 by platform
-  chartBanner: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingVertical: spacing.sm, paddingHorizontal: spacing.md, borderRadius: 14, backgroundColor: colors.accentDim },
-  chartBannerText: { flex: 1, minWidth: 0, fontFamily: fontFamily.sansMedium, fontSize: fontSize.sm, lineHeight: 18, color: colors.textPrimary },
-  chartBannerAction: { fontFamily: fontFamily.sansBold, fontSize: fontSize.sm, lineHeight: 18, color: colors.accentText },
+  chartFoot: { gap: spacing.md, paddingTop: spacing.md, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
+  chartFootText: { fontFamily: fontFamily.sansMedium, fontSize: fontSize.sm, lineHeight: 18, color: colors.textSecondary },
+  chartFootAction: { alignSelf: 'flex-start' },
   chart: { gap: spacing.md, padding: spacing.lg, borderWidth: 1, borderColor: colors.border, borderRadius: 24, backgroundColor: colors.surface },
   chartPlatforms: { gap: spacing.md },
   platform: { alignItems: 'center', gap: 6, width: 64 },

@@ -163,10 +163,11 @@ export const HOME_STAGE_B = {
     charts: {
       title: 'Top 10 by platform',
       sub: 'Official chart for your region',
-      // The banner on the chart until services are picked (Savannah, 27 Dec 2026).
+      // Under the chart until services are picked (Savannah, 28 Dec 2026): it
+      // says what is showing, and the button opens the services picker.
       customize: {
-        body: 'These are the most popular platforms. Pick the ones you want to see.',
-        action: 'Customize',
+        body: 'Showing the most popular platforms. See charts for what you stream.',
+        action: 'Pick services',
       },
       tv: 'TV',
       movies: 'Movies',

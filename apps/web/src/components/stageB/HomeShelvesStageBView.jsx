@@ -163,13 +163,6 @@ function ChartPanel({ platforms, onOpen, onPickServices }) {
     <section className="hb-shelf" aria-labelledby="hs-charts">
       <ShelfHeader id="hs-charts" title={P.charts.title} sub={P.charts.sub} />
       <div className="hs-panel hs-panel--chart">
-        {/* Until services are picked: says these are the popular ones and offers the picker. */}
-        {onPickServices && (
-          <p className="hs-chart-banner">
-            <span>{P.charts.customize.body}</span>
-            <button type="button" className="btn btn-text btn-sm" onClick={onPickServices}>{P.charts.customize.action}</button>
-          </p>
-        )}
         <div className="hs-chart-top">
           <div className="hs-platforms" role="radiogroup" aria-label={P.charts.title}>
             {platforms.map((p, i) => (
@@ -203,6 +196,13 @@ function ChartPanel({ platforms, onOpen, onPickServices }) {
             );
           })}
         </ol>
+        {/* Until services are picked: says what is showing and offers the picker. */}
+        {onPickServices && (
+          <div className="hs-chart-foot">
+            <p>{P.charts.customize.body}</p>
+            <button type="button" className="btn btn-primary btn-sm" onClick={onPickServices}>{P.charts.customize.action}</button>
+          </div>
+        )}
       </div>
     </section>
   );
