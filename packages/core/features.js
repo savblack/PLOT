@@ -66,9 +66,8 @@ export const PUBLIC_PROFILES_ENABLED = true;
  * rows in Notifications.
  *
  * Back on since 28 Dec 2026 (Savannah). The daily job that keeps the Your
- * people feed current (premium-alerts-people) is still paused: a person's
- * feed is filled when they are followed and not refreshed after that. See
- * docs/ops/pivot-cut-flags.md.
+ * people feed current (premium-alerts-people) is restarted by migration
+ * 20261228120100. See docs/ops/pivot-cut-flags.md.
  */
 export const FOLLOWS_ENABLED = true;
 
@@ -105,8 +104,8 @@ export const CUSTOM_LOOKS_ENABLED = true;
  * Premium account looks at the people it follows, at most once a day and a
  * capped number of people a day, through the TMDB proxy
  * (usePersonAlerts.js, rules in personAlerts.js). The daily server job
- * (premium-alerts-people) stays paused, and its old person_release rows stay
- * hidden: they are worded for the day they were written. Following is still
+ * (premium-alerts-people) runs again for the Your people feed (20261228120100),
+ * but its person_release rows stay hidden: alerts come from the device. Following is still
  * Premium (the database's insert policy asks is_premium()).
  */
 export const PERSON_ALERTS_ENABLED = true;
@@ -157,8 +156,9 @@ export function upgradeReasonAllowed(reason) {
 export const HIDDEN_NOTIFICATION_TYPES = Object.freeze([
   ...(FOLLOWS_ENABLED ? [] : ['follow_request', 'new_follower', 'follow_accepted']),
   // Person alerts are made on the device now (type person_work, never in the
-  // table). The paused server job's person_release rows say "today" about a
-  // day long gone, so they stay hidden whatever the switch says.
+  // table). The server job's person_release rows would repeat them (and its
+  // older ones say "today" about a day long gone), so they stay hidden
+  // whatever the switch says.
   'person_release',
   ...(SEASON_READY_ALERTS_ENABLED ? [] : ['season_ready']),
 ]);

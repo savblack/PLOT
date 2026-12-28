@@ -1,14 +1,13 @@
 # Handoff: social features back on
 
 **In plain words.** Public profiles and following accounts (with Your people) are
-switched back on in the code, on a branch. Top 5 was switched on too and then dropped
-again the same day (Savannah, 28 Dec 2026): it stays hidden while the concept is rethought. Nothing is live yet: it goes live on the website
-the moment this branch is merged, and on iPhone with the next App Store build. Three things
-do not come back just by flipping the switches, and each needs Savannah's answer before a
-merge: (1) other people's watch history will not show on their profile until a database
-change reopens it, (2) the Your people feed will go out of date unless a paused daily job is
-restarted, and (3) Apple's review notes and the community guidelines still say every profile
-is private.
+switched back on in the code, on a branch. Top 5 stays hidden while the concept is rethought
+(Savannah, 28 Dec 2026). Savannah also said yes, on 28 Dec 2026, to two database changes, and
+both are now written on this branch: one lets visitors see a public profile's watch history
+again, the other restarts the daily job that keeps Your people current. Nothing is live yet.
+Everything, including both database changes on the live database, takes effect the moment
+this branch is merged (iPhone needs the next App Store build). Still open before a merge:
+Apple's review notes and the community guidelines still say every profile is private.
 
 Status: **paused**. Checkpoint commits are pushed to GitHub on
 `agent/2026-12-28-social-back-on`. No pull request is open.
@@ -60,27 +59,40 @@ Turn `PUBLIC_PROFILES_ENABLED` and `FOLLOWS_ENABLED` back on (`TOP_FIVE_ENABLED`
   and then `pnpm run test:smoke`.
 - Nothing was opened in a browser or a simulator.
 
-## Approvals needed from Savannah
+## Database changes (third commit)
 
-1. **Merge.** Merging puts all three features live on the website at once.
-2. **History on other people's profiles.** `20261222230000_close_cross_user_review_reads.sql`
-   made `history` readable by its owner only. A visitor to a profile sees 0 watched, no
-   recent titles and no average rating. Reopening it is a new migration (the SQL is in that
-   file's "TO RESTORE" comment) and it makes review text readable through the API again for
-   public profiles and accepted followers. Not written. Needs a yes, and a different agent
-   to read it first (it is a permission change).
-3. **The Your people daily job.** `premium-alerts-people` is paused. Without it the feed is
-   filled only at the moment of a follow. Restarting it is one line in a migration:
-   `select cron.alter_job(job_id := jobid, active := true) from cron.job where jobname = 'premium-alerts-people';`
-   Not written. It calls TMDB for every followed person every day.
-4. **Apple.** The review notes and the community guidelines must change before the next
-   iPhone build. See `docs/launch/app-review-notes.md`.
+- `supabase/migrations/20261228120000_reopen_profile_history_reads.sql`: puts the `history`
+  and `feed_posts` select policies back to "visible by profile visibility", undoing
+  `20261222230000`. A public profile's review text and ratings are readable through the API
+  again, on purpose. Private profiles: accepted followers only. Nobody across a block.
+- `supabase/migrations/20261228120100_resume_people_feed_job.sql`: sets pg_cron job
+  `premium-alerts-people` active. `premium-alerts-seasons` stays paused.
+- `scripts/staging-review-access-test.sql` rewritten for the new rule (28 checks, four
+  viewpoints, public, private and blocked); one line flipped in
+  `scripts/staging-visibility-test.sql`.
+- Neither migration has been applied anywhere. They apply to production and Staging on merge.
+
+Checks for these: `migrations:check`, `migrations:contract`, `db:block-clause` pass.
+`pnpm run staging:test -- review-access`: 28 of 28 on Staging (rolled back). See the latest
+commit message for `staging:test -- all` and `db:migration-test`.
+
+## Approvals
+
+- Given by Savannah on 28 Dec 2026: both migrations above; Profile A (Shelves) is the layout
+  to build.
+- Still needed: **merge** (it makes the features and both database changes live at once),
+  and the Apple review notes and community guidelines wording
+  (`docs/launch/app-review-notes.md`).
+- A different agent should read the policy migration before the pull request opens (it is a
+  permission change).
 
 ## Exact next action
 
-Get answers to 2 and 3. Then either write the migration(s) on this branch or merge without
-them knowing what is missing. Install Chromium and run the smoke tests. Open the pull request
-as a draft, and delete this file in the last push before merge.
+Have a second agent read `20261228120000`. Install Chromium and run the smoke tests. Open the
+pull request as a draft, delete this file in the last push, and merge only when Savannah asks,
+with `pnpm run pr:merge -- <number> --wait`. After merge, confirm both versions are in
+production's `supabase_migrations.schema_migrations` and that `cron.job` shows
+`premium-alerts-people` active.
 
 ## Not done, noticed
 

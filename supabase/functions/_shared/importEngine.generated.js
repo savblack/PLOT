@@ -3468,8 +3468,9 @@ var HIDDEN_UPGRADE_REASONS = Object.freeze([
 var HIDDEN_NOTIFICATION_TYPES = Object.freeze([
   ...FOLLOWS_ENABLED ? [] : ["follow_request", "new_follower", "follow_accepted"],
   // Person alerts are made on the device now (type person_work, never in the
-  // table). The paused server job's person_release rows say "today" about a
-  // day long gone, so they stay hidden whatever the switch says.
+  // table). The server job's person_release rows would repeat them (and its
+  // older ones say "today" about a day long gone), so they stay hidden
+  // whatever the switch says.
   "person_release",
   ...SEASON_READY_ALERTS_ENABLED ? [] : ["season_ready"]
 ]);
