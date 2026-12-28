@@ -109,7 +109,7 @@ to be turned off. What was done, and how each piece comes back:
 |---|---|---|---|
 | `functions/u/[username].js` (server-rendered public profile) | **On since 28 Dec 2026.** A public profile renders its snapshot and can be indexed again. With the switch off, every handle gets the plain app shell with `noindex` (meta tag and `X-Robots-Tag`), `no-store`, and Supabase is not asked. Not a 404, so an old shared link still opens Plot, which sends it Home | Yes, it imports `PUBLIC_PROFILES_ENABLED` | Done |
 | `functions/sitemap-profiles.xml.js` | **On since 28 Dec 2026.** Lists public profiles again. With the switch off it is an empty sitemap and Supabase is not asked. `robots.txt` and `sitemap.xml` point at it either way | Yes, same import | Done |
-| pg_cron `premium-alerts-people` (the Your people feed; it also writes hidden `person_release` rows) | **Running again once `20261228120100_resume_people_feed_job.sql` has merged** (Savannah, 28 Dec 2026). Paused from 4 Dec 2026 until then. Person alerts do not depend on it: they are worked out on the device (see "Person alerts on the device" below), and its `person_release` rows stay hidden | No. The database cannot read `features.js` | To pause it again: `select cron.alter_job(job_id := jobid, active := false) from cron.job where jobname = 'premium-alerts-people';` in a migration. It calls TMDB for every followed person every day. |
+| pg_cron `premium-alerts-people` (the Your people feed; it also writes hidden `person_release` rows) | **Running again once `20261228130100_resume_people_feed_job.sql` has merged** (Savannah, 28 Dec 2026). Paused from 4 Dec 2026 until then. Person alerts do not depend on it: they are worked out on the device (see "Person alerts on the device" below), and its `person_release` rows stay hidden | No. The database cannot read `features.js` | To pause it again: `select cron.alter_job(job_id := jobid, active := false) from cron.job where jobname = 'premium-alerts-people';` in a migration. It calls TMDB for every followed person every day. |
 | pg_cron `premium-alerts-seasons` (season-ready alerts) | Paused, same migration | No | A migration, in the same change as `SEASON_READY_ALERTS_ENABLED`: the same line, for `premium-alerts-seasons` |
 | pg_cron `alert-email-delivery` (the "also email me" option; its app switch was deleted on 21 Dec 2026) | Removed on 22 Dec 2026 by `20261222100200_remove_alert_email_job.sql`, with its two edge functions. It was never switched on: each daily run planned and sent nothing | No | Not planned. The code is in git history before that migration |
 
@@ -158,7 +158,7 @@ are `true`; `TOP_FIVE_ENABLED` is `false`. The switches only bring back what the
 did not come back with them, and each needs its own decision:
 
 1. **Another person's History on their profile: fixed by
-   `20261228120000_reopen_profile_history_reads.sql`** (Savannah said yes on
+   `20261228130000_reopen_profile_history_reads.sql`** (Savannah said yes on
    28 Dec 2026). `20261222230000_close_cross_user_review_reads.sql` had made
    `history` and `feed_posts` readable by their owner only, so a visitor saw a
    watched count of 0, no recent titles and no average rating. The new
@@ -169,7 +169,7 @@ did not come back with them, and each needs its own decision:
    proves all of that from four viewpoints. It takes effect when the branch
    merges.
 2. **The Your people feed: the daily job is restarted by
-   `20261228120100_resume_people_feed_job.sql`** (Savannah said yes on 28 Dec
+   `20261228130100_resume_people_feed_job.sql`** (Savannah said yes on 28 Dec
    2026). Your people reads `people_feed`. `people-feed-refresh` fills it for
    one person when a Premium account follows them, and only the daily job
    `premium-alerts-people` refreshes it afterwards. Running again, the job

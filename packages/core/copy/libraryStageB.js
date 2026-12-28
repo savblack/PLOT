@@ -63,6 +63,16 @@ export const LIBRARY_STAGE_B = {
   // every shelf is a row of covers, with your picture, Sort and filter, New
   // list and a search box at the top. On iPhone and on web.
   page: {
+    // The profile tab on iPhone (Savannah, 27 Dec 2026, "option B"): your
+    // picture and name over a switch between your Library, your Activity
+    // (what you finished, by month) and Insights.
+    you: {
+      tab: APP_SHELL.profile,
+      viewsLabel: 'Show',
+      library: CUSTOM_LISTS.backToMyLists,
+      activity: 'Activity',
+      insights: INSIGHTS_VIEW.title,
+    },
     heading: 'Your library',
     openProfile: APP_SHELL.viewYourProfile,
     search: 'Search your library',

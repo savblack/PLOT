@@ -407,8 +407,15 @@ Decided 22 Dec 2026: share behavior, not screens
   palette is for content.
 - **System text is plain text.** A system alert or header title says "Plot"; the
   lowercase mark is only for the drawn wordmark.
-- **Glass on floating bars** (18 Dec 2026) becomes the system tab bar's job. Do not
-  polish the hand-built blur bars.
+- **Glass is Apple's Liquid Glass, through one component** (Savannah, 26 Dec 2026, who
+  asked for more glass and chose Apple's own). `apps/mobile/components/GlassSurface.tsx`
+  draws the system's Liquid Glass on iOS 26, the system blur before it, and a solid
+  surface with Reduce Transparency on. Everything that floats over content uses it: the
+  tab bar, Home's describe field, the toasts, and the round buttons and pills on artwork
+  (`onArtwork`, drawn dark so the cream image ink reads). Pages on the cream ground stay
+  flat: glass with nothing behind it is only a grey box. Do not hand-draw a second blur.
+  The tab bar's glass still becomes the system tab bar's job at step 5 of
+  `docs/ops/iphone-system-ui-plan.md`.
 
 ## Accessibility contract
 

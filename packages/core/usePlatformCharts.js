@@ -65,6 +65,25 @@ export function groupChartRows(rows) {
   return byPlatform;
 }
 
+/**
+ * The charts to show someone. With no services picked, or none of theirs
+ * among the platforms that publish a chart, that is every chart (the default
+ * set). Otherwise only the charts of the services they picked, in the usual order.
+ * @template {{ key: string }} T
+ * @param {T[]} platforms
+ * @param {Array<{ name?: string | null }> | null | undefined} services
+ * @returns {T[]}
+ */
+export function chartsForServices(platforms, services) {
+  const names = (services ?? []).map(s => s?.name || '').filter(Boolean);
+  if (!names.length) return platforms;
+  const mine = platforms.filter(p => {
+    const def = OFFICIAL_PLATFORMS.find(d => d.key === p.key);
+    return !!def && names.some(name => def.match.test(name));
+  });
+  return mine.length ? mine : platforms;
+}
+
 export function usePlatformCharts() {
   const [platforms, setPlatforms] = useState(/** @type {PlatformChart[]} */ ([]));
 

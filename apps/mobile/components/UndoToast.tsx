@@ -9,6 +9,7 @@ import { useMediaPanel } from '../contexts/MediaPanelContext';
 import { fontFamily, fontSize, spacing, radii } from '../lib/tokens';
 import { TAB_BAR_HEIGHT, tabBarBottom } from '../lib/tabBar';
 import Button from './Button';
+import GlassSurface from './GlassSurface';
 
 /**
  * The undo toast, mobile's half of web's UndoToast.jsx. The logic (what can
@@ -41,14 +42,9 @@ export default function UndoToast({ placement = 'tabs' }: { placement?: 'tabs' |
         onTouchStart={toast.pause}
         onTouchEnd={toast.resume}
         onTouchCancel={toast.resume}
-        style={[
-          styles.toast,
-          {
-            backgroundColor: colors.surfaceRaised,
-            borderColor: toast.failed ? colors.dangerBorder : colors.borderStrong,
-          },
-        ]}
       >
+      {/* Glass, like the notice toast and the tab bar under it. */}
+      <GlassSurface radius={radii.lg} style={[styles.toast, toast.failed && { borderColor: colors.dangerBorder }]}>
         <Text style={[styles.message, { color: colors.textPrimary }]}>{toast.message}</Text>
         {toast.offer ? (
           <>
@@ -66,6 +62,7 @@ export default function UndoToast({ placement = 'tabs' }: { placement?: 'tabs' |
             </TouchableOpacity>
           </>
         ) : null}
+      </GlassSurface>
       </View>
     </View>
   );
@@ -85,15 +82,6 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.sm,
     paddingLeft: spacing.lg,
     paddingRight: spacing.sm,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderRadius: radii.lg,
-    // Legibility over whatever is scrolling underneath, the same job
-    // --shadow-overlay does on web.
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.16,
-    shadowRadius: 16,
-    elevation: 6,
   },
   message: {
     flex: 1,

@@ -17,7 +17,7 @@ import { ONBOARDING_FLOW } from '../copy/onboardingFlow.js';
 import { availableImportSources } from '@plot/core/onboardingSetup.js';
 import { importTileState } from '@plot/core/importJobs.js';
 import { getConfig } from '@plot/core/config.js';
-import { PICK_TABS, PICK_TARGET, pickKey, pickKind, pickStatus } from '@plot/core/onboardingPick5.js';
+import { PICK_TABS, pickKey, pickTileKind, pickStatus } from '@plot/core/onboardingPick5.js';
 import { useSeedTileTimer } from '../hooks/useSeedTileTimer.js';
 import { MEDIA } from '@plot/core/copy/media.js';
 import './OnboardingPick5.css';
@@ -35,10 +35,11 @@ const LOAD_MORE_MARGIN = '800px';
 
 function Tile({ item, status, onPick }) {
   const title = item.title || item.name || F.untitled;
-  const kind = P.kinds[pickKind(item)];
+  const kindId = pickTileKind(item);
+  const kind = P.kinds[kindId];
   return (
     <li className={`p5-tile${status ? ' is-picked' : ''}`}>
-      {/* Just the artwork: "Want to watch" and "Seen it" under it are the only saves (Savannah, 24 Dec 2026). */}
+      {/* Just the artwork: "Want to watch" and "Watched" under it are the only saves (Savannah, 24 Dec 2026). */}
       <div className={`p5-cover${item.poster_path ? '' : ' p5-cover--bare'}`}>
         {/* No poster (search can return one): the title stands in, as on the mockup's covers. */}
         {item.poster_path
@@ -47,8 +48,8 @@ function Tile({ item, status, onPick }) {
       </div>
       <p className="p5-caption">{P.caption(title, kind)}</p>
       <div className="p5-actions">
-        <button type="button" className="btn btn-outline btn-sm p5-action" aria-pressed={status === 'want'} aria-label={P.wantLabel(title)} onClick={() => onPick(item, 'want')}>{P.want}</button>
-        <button type="button" className="btn btn-outline btn-sm p5-action" aria-pressed={status === 'seen'} aria-label={P.seenLabel(title)} onClick={() => onPick(item, 'seen')}>{P.seen}</button>
+        <button type="button" className="btn btn-outline btn-sm p5-action" aria-pressed={status === 'want'} aria-label={P.wantForLabel(kindId, title)} onClick={() => onPick(item, 'want')}>{P.wantFor(kindId)}</button>
+        <button type="button" className="btn btn-outline btn-sm p5-action" aria-pressed={status === 'seen'} aria-label={P.doneForLabel(kindId, title)} onClick={() => onPick(item, 'seen')}>{P.doneFor(kindId)}</button>
       </div>
     </li>
   );
@@ -105,7 +106,7 @@ export default function OnboardingPick5({ saving, saveError, onSkip, onContinue,
 
   const cta = (
     <button type="button" className="p5-continue" disabled={!progress.ready || saving} onClick={onContinue}>
-      {progress.ready ? P.continue : P.moreToGo(progress.remaining)}
+      {P.continue}
     </button>
   );
 
@@ -122,12 +123,6 @@ export default function OnboardingPick5({ saving, saveError, onSkip, onContinue,
             <div className="p5-heading">
               <h1 className="p5-title">{P.title}</h1>
               <p className="p5-sub"><span className="p5-only-wide">{P.subtitle}</span><span className="p5-only-narrow">{P.subtitleShort}</span></p>
-            </div>
-            <div className="p5-meter" role="img" aria-label={P.meterLabel(progress.count, PICK_TARGET)}>
-              <p className="p5-meter-count"><strong>{progress.count}</strong> {P.ofTarget(PICK_TARGET)}</p>
-              <div className="p5-meter-bar">
-                {Array.from({ length: PICK_TARGET }, (_, i) => <span key={i} className={i < progress.count ? 'is-on' : ''} />)}
-              </div>
             </div>
           </header>
 
@@ -200,13 +195,11 @@ export default function OnboardingPick5({ saving, saveError, onSkip, onContinue,
                 );
               })}
             </ul>
-            <p className="p5-express-note">{P.express.counts}</p>
           </section>
 
           <div className="p5-continue-box p5-only-wide">
             {saveError && <p className="ob-error" role="alert">{saveError}</p>}
             {cta}
-            <p className="p5-hint">{P.hint}</p>
           </div>
         </aside>
       </div>

@@ -122,6 +122,17 @@ export function forYouPrefsKey(userId) {
   return `plot.forYou.${userId}`;
 }
 
+/** Where a device notes that the swipe-up hint on For You has played. @param {string} userId */
+export function forYouSwipeHintSeenKey(userId) {
+  return `plot.forYou.swipeHintSeen.${userId}`;
+}
+
+/**
+ * "Picks are getting personal" waits until someone has moved through this many
+ * picks, so it follows something they did (Savannah, 27 Dec 2026). iPhone only so far.
+ */
+export const FOR_YOU_PERSONAL_AFTER = 3;
+
 /** Where a device notes that "Picks are getting personal" has been shown. @param {string} userId */
 export function forYouPersonalSeenKey(userId) {
   return `plot.forYou.personalSeen.${userId}`;
@@ -314,6 +325,19 @@ export function buildForYouDeck({ screenCards = [], catalogCards = [], share = C
   const catalog = [...catalogCards.filter(c => !less(c)), ...catalogCards.filter(less)];
   const mixed = mixForYouDeck(screenCards, catalog, share);
   return leadWithTrackable(mixed, card => forYouLocked(card, access));
+}
+
+/**
+ * A refreshed deck (pull down on For You): the picks already shown go to the
+ * back, in their order, so the first card after a refresh is one the viewer
+ * has not been dealt yet. With nothing new left the order is unchanged.
+ * @param {ForYouCard[]} cards
+ * @param {Set<string>} passed the keys of the picks already shown
+ * @returns {ForYouCard[]}
+ */
+export function passedToBack(cards, passed) {
+  if (!passed?.size) return cards;
+  return [...cards.filter(card => !passed.has(card.key)), ...cards.filter(card => passed.has(card.key))];
 }
 
 /**

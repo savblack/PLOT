@@ -29,10 +29,15 @@ export function useGlassOnScroll() {
   }), [scrollY]);
 }
 
-export default function GlassHeader({ scrollY, height, children }: {
+export default function GlassHeader({ scrollY, height, bare = false, children }: {
   scrollY: Animated.Value;
   /** The bar's full height, status bar included. */
   height: number;
+  /**
+   * No bar at all: the buttons inside are glass themselves and float over the
+   * page, and touches between them reach the page (Home; Savannah, 28 Dec 2026).
+   */
+  bare?: boolean;
   children: ReactNode;
 }) {
   const { colors, resolved } = useTheme();
@@ -40,14 +45,14 @@ export default function GlassHeader({ scrollY, height, children }: {
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const glass = scrollY.interpolate({ inputRange: [0, GLASS_IN], outputRange: [0, 1], extrapolate: 'clamp' });
   return (
-    <View style={[styles.bar, { height, paddingTop: insets.top }]}>
-      <Animated.View style={[StyleSheet.absoluteFill, styles.glass, { opacity: glass }]} pointerEvents="none">
+    <View style={[styles.bar, { height, paddingTop: insets.top }]} pointerEvents={bare ? 'box-none' : 'auto'}>
+      {bare ? null : <Animated.View style={[StyleSheet.absoluteFill, styles.glass, { opacity: glass }]} pointerEvents="none">
         <BlurView
           intensity={80}
           tint={resolved === 'dark' ? 'systemChromeMaterialDark' : 'systemChromeMaterialLight'}
           style={StyleSheet.absoluteFill}
         />
-      </Animated.View>
+      </Animated.View>}
       {children}
     </View>
   );

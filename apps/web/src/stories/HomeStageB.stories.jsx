@@ -12,7 +12,7 @@ import { ONBOARDING_FLOW } from '../copy/onboardingFlow.js';
 import { HOME_STAGE_B } from '@plot/core/copy/homeStageB.js';
 import { FOR_YOU } from '@plot/core/copy/forYou.js';
 import { STATE_STAGE_B } from '@plot/core/copy/stateStageB.js';
-import { deriveHomeSetup, HOME_SETUP_TITLE_TARGET } from '@plot/core/homeStageB.js';
+import { deriveHomeSetup } from '@plot/core/homeStageB.js';
 import { pickKind } from '@plot/core/onboardingPick5.js';
 import { figma } from './figma.js';
 
@@ -26,8 +26,6 @@ const noop = () => {};
 const movie = (i, title) => ({ id: -i, media_type: 'movie', title, poster_path: null, genre_ids: [18], original_language: 'en' });
 const show = (i, title) => ({ id: -i, media_type: 'tv', title, poster_path: null, genre_ids: [18], original_language: 'en' });
 const anime = (i, title) => ({ id: -i, media_type: 'tv', title, poster_path: null, genre_ids: [16], original_language: 'ja' });
-const RAIL = [show(21, 'Quiet Days'), show(22, 'Night Shift'), show(23, 'Rainy Sunday'), anime(24, 'Paper Lanterns'), show(25, 'Late Trains'), movie(26, 'Harbor Lights')];
-const SEARCH = [movie(31, 'Second Wind'), show(32, 'Second Chances')];
 
 const row = (key, extra) => ({ key, tmdbId: -Number(key.split(':-')[1]), posterPath: null, season: null, episode: null, runtime: null, progress: 0.2, source: 'saved', ...extra });
 const NEW_ROWS = [
@@ -81,7 +79,6 @@ function Preview({ mode, titlesCount = 0, servicesCount = 0, alertsOn = false, s
   const [services, setServices] = useState(servicesCount);
   const [alerts, setAlerts] = useState(alertsOn);
   const [dismissed, setDismissed] = useState(false);
-  const [query, setQuery] = useState('');
   const [rows, setRows] = useState(mode === 'returning' ? (withMedia ? MIXED_ROWS : RETURNING_ROWS) : mode === 'new' ? NEW_ROWS : []);
   const [pickIndex, setPickIndex] = useState(0);
   const key = (item) => `${item.media_type}:${item.id}`;
@@ -91,36 +88,26 @@ function Preview({ mode, titlesCount = 0, servicesCount = 0, alertsOn = false, s
     if (next.has(key(item))) { next.delete(key(item)); setCount(c => c - 1); } else { next.add(key(item)); setCount(c => c + 1); }
     setSaved(next);
   };
-  const setup = deriveHomeSetup({ titlesCount: count, servicesCount: services, alertsOn: alerts });
+  const setup = deriveHomeSetup({ titlesCount: count, servicesCount: services, alertsOn: alerts, servicesStep: false });
   const isNew = mode !== 'returning' && !dismissed && !setup.allDone;
-  const q = query.trim().toLowerCase();
   const pick = PICKS[pickIndex % PICKS.length];
   return (
     <div style={{ padding: '0 16px', background: 'var(--bg)' }}>
       <HomeStageBView
         look={look}
         notice={readOnly ? <MemoryRouter><ReadOnlyLine className="read-only-line" text={FREE_PLAN.readOnly.screen} /></MemoryRouter> : null}
-        mode={isNew ? (count > 0 ? 'new' : 'skipped') : 'returning'}
-        head={{ title: H.greeting.evening('Sam') }}
+        head={{ title: 'Home' }}
         kinds={KINDS}
         setup={isNew ? {
           ...setup,
-          servicesCount: services,
-          shelfBelow: true,
           alertsBusy: false,
           alertsFailed: false,
-          onStep: (id) => { if (id === 'services') setServices(2); else if (id === 'alerts') setAlerts(true); },
+          onStep: (id) => { if (id === 'titles') setCount(c => c + 1); else if (id === 'services') setServices(2); else setAlerts(true); },
           onDismiss: () => setDismissed(true),
-          onImport: readOnly ? null : noop,
-          quickAdd: readOnly ? null : {
-            query, onQuery: setQuery, active: q.length >= 2, searching: false, failed: false,
-            items: q.length >= 2 ? SEARCH.filter(t => t.title.toLowerCase().includes(q)) : [],
-            isSaved: (item) => saved.has(key(item)), onAdd: save, busyKey: null, kindOf: pickKind,
-          },
         } : null}
         upNext={{
           rows,
-          sub: isNew ? H.upNext.subNew(count) : H.upNext.subReturning,
+          sub: isNew ? '' : H.upNext.subReturning,
           seeAll: 'Library',
           onSeeAll: isNew ? undefined : noop,
           onOpen: noop,
@@ -128,34 +115,29 @@ function Preview({ mode, titlesCount = 0, servicesCount = 0, alertsOn = false, s
           busyKey: null,
           failed: false,
         }}
-        forYou={isNew ? null : lockedPick ? {
+        forYou={lockedPick ? {
           pick: lockedPick, saved: false, busy: false, hasNext: true, kindOf: () => 'book', kindLabel: 'Book',
           onWant: null, onLocked: lockedPick.onLocked, onNext: noop, onOpen: noop,
         } : {
           pick, saved: saved.has(key(pick.item)), busy: false, hasNext: true, kindOf: pickKind,
           onWant: readOnly ? null : () => save(pick.item), onNext: () => setPickIndex(i => i + 1), onOpen: noop,
         }}
-        releases={isNew ? null : { cards: withMedia ? [RELEASES[0], MEDIA_RELEASE, ...RELEASES.slice(1)] : RELEASES, sub: H.outThisWeek.subServices(['Service A', 'Service B', 'Service C']), seeAll: 'Calendar', onSeeAll: noop, onOpen: noop }}
-        shelves={isNew ? null : (
+        releases={{ cards: withMedia ? [RELEASES[0], MEDIA_RELEASE, ...RELEASES.slice(1)] : RELEASES, sub: H.outThisWeek.subServices(['Service A', 'Service B', 'Service C']), seeAll: 'Calendar', onSeeAll: noop, onOpen: noop }}
+        shelves={(
           <HomeShelvesStageBView
             library={{ count: 9, posters: [], seeAll: 'Library', onOpen: noop, onShare: noop }}
-            shelves={{ topTv: SHELF.map(i => tile(i, 'TV')), cinema: SHELF.map(i => tile(i, 'Movie')), weekly: SHELF.map((i, n) => tile(i, `#${n + 1}`)), streaming: SHELF.map(i => tile(i, 'Movie · Rent or buy')), anticipated: SHELF.map(i => tile(i, 'Movie · Coming soon')) }}
+            shelves={{ topTv: SHELF.map(i => tile(i, 'TV')), cinema: SHELF.map(i => tile(i, 'Movie')), weekly: SHELF.map((i, n) => tile(i, `#${n + 1}`)), streaming: SHELF.map(i => tile(i, 'Movie · Rent or buy')), anticipated: SHELF.map(i => tile(i, 'Jan 16')) }}
             onThisDay={{ title: 'Harbor Lights', sub: '', line: H.page.releasedThisDay(2010), kind: 'Movie', posterPath: null, saved: saved.has('movie:-63'), onOpen: noop, onSave: readOnly ? null : () => save(movie(63, 'Harbor Lights')), onShare: noop }}
             week={{ days: WEEK_DAYS, next: WEEK_DAYS[1].card, nextSaved: false, seeAll: 'Calendar', onOpenCalendar: noop, onAdd: readOnly ? null : noop, onOpen: noop, reminderOn: alerts, reminderBusy: false, status: alerts ? H.page.reminderBody('Slow Trains') : '', onRemind: () => setAlerts(true), onSave: readOnly ? null : noop, onShare: noop }}
             platforms={PLATFORMS}
             cards={{ isSaved: (item) => saved.has(key(item)), onOpen: noop, onToggleSave: readOnly ? null : toggle }}
             onOpenTitle={noop}
+            onPickServices={services === 0 ? () => setServices(2) : undefined}
             slots={slots}
             pinned={pinned}
             onCustomize={noop}
           />
         )}
-        rails={[isNew
-          ? (count > 0
-            ? { id: 'because-saved', title: H.becauseSaved.title('The Long Winter'), sub: H.becauseSaved.sub, items: RAIL }
-            : { id: 'popular', title: H.popular.title, sub: H.popular.sub, items: RAIL })
-          : { id: 'because-loved', title: H.becauseLoved.title('The Long Winter'), sub: H.becauseLoved.sub, items: [], seeAll: H.becauseLoved.seeAll, onSeeAll: noop }]}
-        cards={{ kindOf: pickKind, isSaved: (item) => saved.has(key(item)), onOpen: noop, onToggleSave: readOnly ? null : toggle }}
       />
     </div>
   );
@@ -167,7 +149,7 @@ export default {
   parameters: { ...figma('HomeStageB'), layout: 'fullscreen' },
 };
 
-export const NewUserFiveSaved = { render: () => <Preview mode="new" titlesCount={HOME_SETUP_TITLE_TARGET} /> };
+export const NewUserFiveSaved = { render: () => <Preview mode="new" titlesCount={5} /> };
 export const NewUserSkipped = { render: () => <Preview mode="skipped" /> };
 export const Returning = { render: () => <Preview mode="returning" titlesCount={12} servicesCount={3} alertsOn /> };
 // Movies and TV are read-only on the free plan: nothing on Home saves, and one line says why.
@@ -175,7 +157,7 @@ export const ReturningReadOnly = { render: () => <Preview mode="returning" title
 export const NewUserReadOnly = { render: () => <Preview mode="new" titlesCount={2} readOnly /> };
 
 // Before Home has loaded, with nothing to show, and after a load failed
-// (Figma "States / Home"). Only the greeting is drawn above the state.
+// (Figma "States / Home"). Nothing is drawn above the state.
 function StatePreview({ kind }) {
   const [pressed, setPressed] = useState(0);
   const press = () => setPressed(n => n + 1);
@@ -183,15 +165,12 @@ function StatePreview({ kind }) {
   return (
     <div style={{ padding: '0 16px', background: 'var(--bg)', minHeight: '100vh' }}>
       <HomeStageBView
-        mode="returning"
-        head={{ title: H.greeting.evening('Sam') }}
+        head={{ title: 'Home' }}
         kinds={KINDS}
         setup={null}
         upNext={{ rows: [], sub: '', onOpen: noop, onMark: noop, busyKey: null, failed: false }}
         forYou={null}
         releases={null}
-        rails={[]}
-        cards={{ kindOf: pickKind, isSaved: () => false, onOpen: noop, onToggleSave: noop }}
         state={state}
       />
       <p data-testid="pressed" style={{ position: 'absolute', left: -9999 }}>{`pressed ${pressed}`}</p>
@@ -202,45 +181,43 @@ export const Loading = { render: () => <StatePreview kind="loading" /> };
 export const Empty = { render: () => <StatePreview kind="empty" /> };
 export const LoadError = { render: () => <StatePreview kind="error" /> };
 
-// Saving from the shelf counts toward "Add 5 titles", and the step ticks at five.
-export const SkippedSavesFive = {
+// The setup card asks for one thing at a time, and leaves when the last is done.
+export const SetupOneStepAtATime = {
   tags: ['interaction-test'],
   render: () => <Preview mode="skipped" />,
   play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    const S = H.setup.steps.titles;
-    await expect(canvas.getByText(S.subOpen(0, HOME_SETUP_TITLE_TARGET))).toBeInTheDocument();
-    for (const title of ['Quiet Days', 'Night Shift', 'Rainy Sunday', 'Paper Lanterns', 'Late Trains']) {
-      await userEvent.click(canvas.getByRole('button', { name: H.save(title) }));
-    }
-    await expect(canvas.getByText(S.subDone(HOME_SETUP_TITLE_TARGET, HOME_SETUP_TITLE_TARGET))).toBeInTheDocument();
-    await expect(canvas.getByText(H.setup.progress(1, 3))).toBeInTheDocument();
+    const S = H.setup.steps;
+    const card = () => within(canvasElement.querySelector('.hb-setup'));
+    await expect(card().getByText(H.setup.stepOf(1, 2))).toBeInTheDocument();
+    await userEvent.click(card().getByRole('button', { name: S.titles.action }));
+    await expect(card().getByText(H.setup.stepOf(2, 2))).toBeInTheDocument();
+    await userEvent.click(card().getByRole('button', { name: S.alerts.action }));
+    await expect(canvasElement.querySelector('.hb-setup')).toBeNull();
   },
 };
 
-// Finishing the last two steps turns Home into the returning screen.
-export const SetupFinishes = {
+// A new account sees the whole Home under the card, not a short one.
+export const NewUserSeesFullHome = {
   tags: ['interaction-test'],
-  render: () => <Preview mode="new" titlesCount={HOME_SETUP_TITLE_TARGET} />,
+  render: () => <Preview mode="new" titlesCount={1} />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await userEvent.click(canvas.getByRole('button', { name: new RegExp(H.setup.steps.services.title) }));
-    await expect(canvas.getByText(H.setup.progress(2, 3))).toBeInTheDocument();
-    await userEvent.click(canvas.getByRole('button', { name: new RegExp(H.setup.steps.alerts.title) }));
-    await expect(canvas.queryByText(H.setup.title)).toBeNull();
-    await expect(canvas.getByRole('heading', { name: H.greeting.evening('Sam') })).toBeInTheDocument();
+    await expect(canvasElement.querySelector('.hb-setup')).not.toBeNull();
+    await expect(canvas.getByText(H.page.charts.title)).toBeInTheDocument();
+    await expect(canvas.getByRole('heading', { name: 'Past Summers' })).toBeInTheDocument();
   },
 };
 
-// The search on the card adds a title without leaving Home.
-export const QuickAdd = {
+// Services are asked on the Top 10 chart, not the setup card: the line
+// under it opens the picker, and leaves once services are picked.
+export const ChartAsksForServices = {
   tags: ['interaction-test'],
-  render: () => <Preview mode="skipped" />,
+  render: () => <Preview mode="returning" titlesCount={12} alertsOn />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await userEvent.type(canvas.getByRole('searchbox', { name: H.setup.searchLabel }), 'second');
-    await userEvent.click(canvas.getByRole('button', { name: H.setup.addTitle('Second Wind') }));
-    await expect(canvas.getByText(H.setup.steps.titles.subOpen(1, HOME_SETUP_TITLE_TARGET))).toBeInTheDocument();
+    await expect(canvas.getByText(H.page.charts.customize.body)).toBeInTheDocument();
+    await userEvent.click(canvas.getByRole('button', { name: H.page.charts.customize.action }));
+    await expect(canvas.queryByText(H.page.charts.customize.body)).toBeNull();
   },
 };
 
@@ -314,7 +291,7 @@ export const EmptyThenError = {
   render: () => <StatePreview kind="empty" />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByRole('heading', { level: 1, name: H.greeting.evening('Sam') })).toBeInTheDocument();
+    await expect(canvas.getByRole('heading', { level: 1, name: 'Home' })).toBeInTheDocument();
     await expect(canvas.getByRole('heading', { name: H.states.empty.title })).toBeInTheDocument();
     await userEvent.click(canvas.getByRole('button', { name: H.states.empty.action }));
     await expect(canvas.getByTestId('pressed')).toHaveTextContent('pressed 1');
@@ -349,7 +326,7 @@ export const ReturningCustomized = {
   render: () => <Preview mode="returning" titlesCount={12} servicesCount={3} slots={['platforms', null, 'streaming', 'anticipated']} />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByRole('button', { name: 'Customize' })).toBeInTheDocument();
+    await expect(canvas.getByRole('button', { name: 'Customize Home' })).toBeInTheDocument();
     await expect(canvas.queryByText(H.page.weekly.title)).toBeNull();
     await expect(canvas.getByText(H.page.charts.title)).toBeInTheDocument();
   },

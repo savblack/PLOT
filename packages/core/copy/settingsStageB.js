@@ -96,7 +96,7 @@ export const SETTINGS_STAGE_B = {
     intro: 'Bring in what you logged somewhere else. Each import runs once and copies your history into Plot. Nothing stays connected, and Plot never writes back to the other app.',
     sourcesLabel: 'Apps you can import from',
     idle: { connect: ONBOARDING_FLOW.pick5.express.connect, upload: ONBOARDING_FLOW.pick5.express.upload },
-    importAction: 'Import',
+    importAction: COMMON.import,
     importFrom: (name) => `Import from ${name}`,
     // An import runs on Plot's side, so the page can be closed.
     keepsGoing: 'You can leave, it keeps going.',

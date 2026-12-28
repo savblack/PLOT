@@ -1,5 +1,5 @@
 -- Proof of who can read a review (history.note) now that public profiles are
--- back on (20261228120000, which undid 20261222230000).
+-- back on (20261228130000, which undid 20261222230000).
 --
 --   pnpm run staging:test -- review-access
 --

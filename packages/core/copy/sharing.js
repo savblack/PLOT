@@ -1,7 +1,7 @@
 export const SHARING = {
-  titleText: (title) => `Thought you might like ${title || 'this title'}. Save it to your watchlist on plot.`,
-  listText: (name) => `Something for your next watch: ${name}, a list on plot.`,
-  profileText: (name) => `See what ${name} is watching on plot.`,
+  titleText: (title) => `Thought you might like ${title || 'this title'}. Save it to your watchlist on Plot.`,
+  listText: (name) => `Something for your next watch: ${name}, a list on Plot.`,
+  profileText: (name) => `See what ${name} is watching on Plot.`,
   failedTitle: 'Could not share',
   failed: 'Please try sharing again.',
   copyManually: 'Copy this link to share it:',

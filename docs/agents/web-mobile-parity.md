@@ -333,10 +333,16 @@ question was run on the Mac's model with `node scripts/decide-from-text/try.mjs`
 The simulator's autocorrect rewrote some machine-typed words before submit; that
 came from the test tool's typing speed, not the app.
 
+**Since 28 Dec 2026** the field is a round button that floats over Home and For You
+(`components/stageB/DescribeButton.tsx`): it drags, docks to the nearer side edge,
+remembers its place, and a tap opens the typing sheet. The answers open on their own
+screen (`app/(app)/describe.tsx`). Home no longer opens on full-screen Up next cards.
+The paragraph below is the 18 Dec record.
+
 **On Stage B's Home feed too (2026-12-18).** The same
 reader sits in a glass field above the tab bar on every Home card
 (`components/stageB/DescribeBar.tsx`), and the answers open as a third tab,
-"Matches" (`components/stageB/HomeFeedStageB.tsx`; Figma "Proposal / Home feed ·
+"Matches" (`components/stageB/DescribeMatchesStageB.tsx`; Figma "Proposal / Home feed ·
 Describe it", approved 18 Dec 2026). It uses Decide's own picker and storage, so
 a request made on Home is the one Decide shows and Free still gets one pick a
 day. **Run in the iOS simulator against Staging (2026-12-18)** with the switch on

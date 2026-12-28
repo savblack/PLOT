@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { groupChartRows } from '../../usePlatformCharts.js';
+import { chartsForServices, groupChartRows } from '../../usePlatformCharts.js';
 
 const row = (platform, media_type, rank, tmdb_id, tmdb_title = `t${tmdb_id}`) =>
   ({ platform, media_type, rank, tmdb_id, tmdb_title, poster_path: null });
@@ -43,4 +43,14 @@ test('the same TMDB id on different platforms or media types is not collapsed', 
   assert.equal(out.netflix.tv.length, 1);
   assert.equal(out.netflix.movies.length, 1);
   assert.equal(out.prime.tv.length, 1);
+});
+
+test('charts are the default set until services are picked, then theirs', () => {
+  const all = [{ key: 'netflix' }, { key: 'prime' }, { key: 'max' }, { key: 'apple' }, { key: 'disney' }];
+  assert.equal(chartsForServices(all, []), all);
+  assert.equal(chartsForServices(all, null), all);
+  assert.deepEqual(chartsForServices(all, [{ name: 'Disney Plus' }, { name: 'Netflix' }]).map(p => p.key), ['netflix', 'disney']);
+  assert.deepEqual(chartsForServices(all, [{ name: 'Amazon Prime Video' }, { name: 'HBO Max' }]).map(p => p.key), ['prime', 'max']);
+  // A service with no official chart leaves the default set in place.
+  assert.equal(chartsForServices(all, [{ name: 'Hulu' }]), all);
 });

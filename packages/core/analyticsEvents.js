@@ -124,6 +124,9 @@ export const EVENTS = Object.freeze({
   // Carries { premium: boolean, source: 'web' | 'mobile' }. Fires once per
   // visit, on both apps, from insightsOpenedProps in @plot/core/insights.js.
   INSIGHTS_OPENED: 'insights_opened',
+  // iPhone's profile tab: someone switched between Library, Activity and
+  // Insights. `view` is the one they switched to.
+  PROFILE_VIEW_CHANGED: 'profile_view_changed',
   // Someone closed the Library's Sort and filter panel with at least one
   // filter on (iPhone's one-page Library). Carries { decade, rating, genre,
   // services, sort, kind, matches }: the choices, and how many titles they
@@ -390,6 +393,10 @@ export const EVENTS = Object.freeze({
   //   the New chip. Not sent for the chip a link opened with.
   FOR_YOU_VIEWED: 'for_you_viewed',
   FOR_YOU_FILTER_CHANGED: 'for_you_filter_changed',
+  // Pull down on For You for new picks (iPhone). { filter, passed: how many picks were shown before it }.
+  FOR_YOU_REFRESHED: 'for_you_refreshed',
+  // A For You pick's trailer started playing on its card (iPhone). { media_type }. Once per pick shown.
+  FOR_YOU_TRAILER_PLAYED: 'for_you_trailer_played',
   FOR_YOU_DISMISSED: 'for_you_dismissed',
   FOR_YOU_LESS_ASKED: 'for_you_less_asked',
   FOR_YOU_PREMIUM_CONTROL_OPENED: 'for_you_premium_control_opened',

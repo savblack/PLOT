@@ -14,6 +14,16 @@ export function recentSearchesKey(userId) {
   return `plot_recent_searches:${userId}`;
 }
 
+/**
+ * The sentences typed into "Describe what you want to watch" (iPhone) keep
+ * their own list: they are requests, not titles, and are offered again on the
+ * describe sheet rather than on Search.
+ * @param {string} userId
+ */
+export function describeRequestsKey(userId) {
+  return `plot_describe_requests:${userId}`;
+}
+
 /** @param {string[]} items @param {string} query */
 export function rememberSearch(items, query) {
   const text = query.trim();

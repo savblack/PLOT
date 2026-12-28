@@ -107,7 +107,7 @@ select case when count(*) = 0 then 'PASS' else 'FAIL' end || '  follower does no
   from public.list_items where user_id = :A and tmdb_id = :t1;
 select case when count(*) = 1 then 'PASS' else 'FAIL' end || '  follower sees Watching progress (newly allowed)'
   from public.watching_progress where user_id = :A and tmdb_id = :t2;
--- Feed posts follow profile visibility again (20261228120000 undid
+-- Feed posts follow profile visibility again (20261228130000 undid
 -- 20261222230000); staging-review-access-test.sql proves the review side.
 select case when count(*) >= 1 then 'PASS' else 'FAIL' end || '  follower sees feed posts'
   from public.feed_posts where author_id = :A;

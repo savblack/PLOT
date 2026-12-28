@@ -16,8 +16,8 @@ test('every kind has a word for every internal status', () => {
   }
 });
 
-test('games say Beaten and Shelved, books say Read and Paused', () => {
-  assert.equal(statusLabel('game', 'finished'), 'Beaten');
+test('games say Finished and Shelved, books say Read and Paused', () => {
+  assert.equal(statusLabel('game', 'finished'), 'Finished');
   assert.equal(statusLabel('game', 'paused'), 'Shelved');
   assert.equal(statusLabel('book', 'finished'), 'Read');
   assert.equal(statusLabel('audiobook', 'planned'), 'Want to listen');

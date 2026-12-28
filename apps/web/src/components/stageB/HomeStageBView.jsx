@@ -1,5 +1,6 @@
-// Stage B Home (Figma, Plot design system, "Stage B / Home"): new user with
-// five saved, new user who skipped, and returning. Render only: HomeStageB.jsx
+// Stage B Home (Figma, Plot design system, "Stage B / Home"). Every account
+// gets the same page; a new one has the setup card on top (Savannah, 28 Dec
+// 2026). Render only: HomeStageB.jsx
 // owns the data and the writes, so Storybook can draw every state from
 // fixtures. Shown in place of DiscoverView.
 //
@@ -13,7 +14,6 @@ import { posterUrl, backdropUrl } from '../../utils/images.js';
 import Icon from '../Icon.jsx';
 import { HOME_STAGE_B } from '@plot/core/copy/homeStageB.js';
 import { FOR_YOU } from '@plot/core/copy/forYou.js';
-import { HOME_SETUP_TITLE_TARGET } from '@plot/core/homeStageB.js';
 import StateStageB, { StateStageBSkeleton } from './StateStageB.jsx';
 import { MEDIA } from '@plot/core/copy/media.js';
 import './HomeStageB.css';
@@ -53,121 +53,31 @@ export function ShelfHeader({ id, title, sub, seeAll, onSeeAll }) {
   );
 }
 
-function SetupStep({ step, setup }) {
+// One step at a time, with one button (Savannah, 28 Dec 2026; the same card
+// as the iPhone app's). The next step takes its place when this one is done.
+function SetupNext({ setup }) {
+  const step = setup.steps.find(s => s.current);
+  if (!step) return null;
   const S = H.setup.steps[step.id];
-  const title = step.id === 'titles' ? S.title(HOME_SETUP_TITLE_TARGET) : S.title;
-  let sub;
-  if (step.id === 'titles') sub = (step.done ? S.subDone : setup.shelfBelow ? S.subOpen : S.subOpenSearch)(setup.titlesCount, HOME_SETUP_TITLE_TARGET);
-  else if (step.id === 'services') sub = step.done ? S.subDone(setup.servicesCount) : S.sub;
-  else sub = setup.alertsFailed ? S.error : step.done ? S.subDone : S.sub;
-  const dot = (
-    <span className="hb-step-dot" aria-hidden="true">
-      {step.done ? <Icon name="check" size={16} strokeWidth={2.25} /> : step.number}
-    </span>
-  );
-  const text = (
-    <span className="hb-step-text">
-      <span className="hb-step-title">{title}</span>
-      <span className="hb-step-sub" role={step.id === 'alerts' && setup.alertsFailed ? 'alert' : undefined}>{sub}</span>
-    </span>
-  );
-  const className = `hb-step${step.done ? ' is-done' : ''}${step.current ? ' is-current' : ''}`;
-  // A finished step has nothing to open.
-  if (step.done) {
-    return (
-      <li className={className}>
-        {dot}{text}
-        {step.done && <span className="hb-sr">{H.setup.done}</span>}
-      </li>
-    );
-  }
-  return (
-    <li className="hb-step-item">
-      <button type="button" className={className} onClick={() => setup.onStep(step.id)} disabled={step.id === 'alerts' && setup.alertsBusy}>
-        {dot}{text}
-        {step.current && <Icon name="arrowRight" size={20} className="hb-step-arrow" />}
-      </button>
-    </li>
-  );
-}
-
-function QuickAdd({ quickAdd, kinds }) {
-  const open = quickAdd.active;
-  return (
-    <div className="hb-quick">
-      {/* Add takes the first match; with nothing typed yet it puts the cursor in the field. */}
-      <form className="hb-quick-field" role="search" onSubmit={e => { e.preventDefault(); const first = quickAdd.items.find(item => !quickAdd.isSaved(item)); if (first) quickAdd.onAdd(first); else e.currentTarget.querySelector('input')?.focus(); }}>
-        <Icon name="search" size={20} />
-        <input
-          id="hb-quick-add"
-          type="search"
-          value={quickAdd.query}
-          onChange={e => quickAdd.onQuery(e.target.value)}
-          placeholder={H.setup.searchPlaceholder}
-          aria-label={H.setup.searchLabel}
-          autoComplete="off"
-        />
-        <button type="submit" className="btn btn-primary">
-          <Icon name="plus" size={16} strokeWidth={2.25} />
-          <span>{H.setup.add}</span>
-        </button>
-      </form>
-      {open && (
-        <ul className="hb-quick-results" aria-busy={quickAdd.searching}>
-          {quickAdd.failed && <li className="hb-quick-note" role="alert">{H.setup.searchError}</li>}
-          {!quickAdd.failed && !quickAdd.searching && !quickAdd.items.length && <li className="hb-quick-note">{H.setup.noResults}</li>}
-          {quickAdd.items.slice(0, 6).map(item => {
-            const title = item.title || item.name || '';
-            const saved = quickAdd.isSaved(item);
-            const year = (item.release_date || item.first_air_date || '').slice(0, 4);
-            return (
-              <li key={`${item.media_type}-${item.id}`} className="hb-quick-row">
-                <span className="hb-quick-thumb">{item.poster_path && <img src={posterUrl(item.poster_path, 'w92')} alt="" loading="lazy" />}</span>
-                <span className="hb-quick-text">
-                  <span className="hb-quick-title">{title}</span>
-                  <span className="hb-quick-meta">{[kinds[quickAdd.kindOf(item)], year].filter(Boolean).join(' · ')}</span>
-                </span>
-                <button type="button" className={`btn btn-sm ${saved ? 'btn-secondary' : 'btn-primary'}`} disabled={saved || quickAdd.busyKey === `${item.media_type}-${item.id}`} onClick={() => quickAdd.onAdd(item)} aria-label={saved ? undefined : H.setup.addTitle(title)}>
-                  <Icon name={saved ? 'check' : 'plus'} size={14} strokeWidth={2.25} />
-                  <span>{saved ? H.setup.added : H.setup.add}</span>
-                </button>
-              </li>
-            );
-          })}
-        </ul>
-      )}
-    </div>
-  );
-}
-
-function SetupCard({ setup, kinds }) {
+  const failed = step.id === 'alerts' && setup.alertsFailed;
+  const sub = step.id === 'titles' ? S.subOpenSearch : failed ? S.error : S.sub;
   return (
     <section className="hb-setup" aria-labelledby="hb-setup-title">
       <div className="hb-setup-head">
-        <div className="hb-setup-titles">
-          <h2 id="hb-setup-title" className="hb-shelf-title">{H.setup.title}</h2>
-          <p className="hb-setup-body">{H.setup.body}</p>
-        </div>
-        <div className="hb-setup-progress">
-          <span className="hb-setup-count hb-setup-count--long">{H.setup.progress(setup.doneCount, setup.total)}</span>
-          <span className="hb-setup-count hb-setup-count--short" aria-hidden="true">{H.setup.progressShort(setup.doneCount, setup.total)}</span>
-          <button type="button" className="hb-icon-btn hb-setup-dismiss" onClick={setup.onDismiss} aria-label={H.setup.dismiss}>
-            <Icon name="close" size={16} />
-          </button>
-        </div>
+        <p className="hb-eyebrow hb-eyebrow--accent">{H.setup.stepOf(step.number, setup.total)}</p>
+        <button type="button" className="hb-icon-btn" onClick={setup.onDismiss} aria-label={H.setup.dismiss}>
+          <Icon name="close" size={16} />
+        </button>
       </div>
-      <ol className="hb-steps">
-        {setup.steps.map(step => <SetupStep key={step.id} step={step} setup={setup} />)}
-      </ol>
-      {/* The search and the import line are on the desktop card only; the
-          phone card is the three steps, and its first step opens Search. */}
-      {setup.quickAdd && <QuickAdd quickAdd={setup.quickAdd} kinds={kinds} />}
-      {setup.onImport && (
-        <p className="hb-setup-import">
-          {H.setup.importLead}{' '}
-          <button type="button" className="btn btn-text btn-sm" onClick={setup.onImport}>{H.setup.importLink}</button>
-        </p>
-      )}
+      <div className="hb-setup-titles">
+        <h2 id="hb-setup-title" className="hb-shelf-title">{S.title}</h2>
+        <p className="hb-setup-body" role={failed ? 'alert' : undefined}>{sub}</p>
+      </div>
+      <div className="hb-setup-action">
+        <button type="button" className="btn btn-primary" onClick={() => setup.onStep(step.id)} disabled={step.id === 'alerts' && setup.alertsBusy}>
+          {S.action}
+        </button>
+      </div>
     </section>
   );
 }
@@ -267,26 +177,21 @@ function ForYouCard({ forYou, kinds }) {
 
 /**
  * @param {{
- *   mode: 'skipped' | 'new' | 'returning',
  *   head: { title: string },
  *   kinds: Record<'movie' | 'tv' | 'anime', string>,
  *   setup: object | null,
  *   upNext: { rows: any[], sub: string, onSeeAll?: () => void, onOpen: (row: any) => void, onMark: ((row: any) => void) | null, busyKey: string | null, failed: boolean },
  *   forYou: object | null,
  *   releases: { cards: any[], sub: string, onSeeAll: () => void, onOpen: (card: any) => void } | null,
- *   rails: Array<{ id: string, title: string, sub: string, items: any[], seeAll?: string, onSeeAll?: () => void }>,
- *   cards: { kindOf: (item: any) => 'movie' | 'tv' | 'anime', isSaved: (item: any) => boolean, onOpen: (item: any) => void, onToggleSave: ((item: any) => void) | null },
  *   state?: null | { kind: 'loading' } | { kind: 'empty', onAction: () => void } | { kind: 'error', onRetry: () => void },
  * }} props  `state`: Home before it has loaded, with nothing to show, or after
  *   a load failed (Figma "States / Home").
  */
-export default function HomeStageBView({ mode, head, kinds, setup, upNext, forYou, releases, rails, cards, state = null, notice = null, shelves = null, look = null }) {
+export default function HomeStageBView({ head, kinds, setup, upNext, forYou, releases, state = null, notice = null, shelves = null, look = null }) {
   if (state) {
     return (
       <div className="hb-page hb-page--state">
-        <header className="hb-greeting">
-          <h1 className="hb-headline">{head.title}</h1>
-        </header>
+        <h1 className="hb-sr">{head.title}</h1>
         {state.kind === 'loading' ? (
           <StateStageBSkeleton kind="shelves" label={H.states.loading} />
         ) : state.kind === 'error' ? (
@@ -298,15 +203,14 @@ export default function HomeStageBView({ mode, head, kinds, setup, upNext, forYo
     );
   }
   return (
-    <div className={`hb-page hb-page--${mode}`} data-density={look?.density ?? 'comfy'} data-card-style={look?.cardStyle ?? 'poster'}>
-      <header className="hb-greeting">
-        <h1 className="hb-headline">{head.title}</h1>
-      </header>
+    <div className="hb-page hb-page--returning" data-density={look?.density ?? 'comfy'} data-card-style={look?.cardStyle ?? 'poster'}>
+      {/* No greeting (Savannah, 28 Dec 2026): the page is named for screen readers only. */}
+      <h1 className="hb-sr">{head.title}</h1>
 
       {/* A slot for a note above the page (the free-trial note). */}
       {notice}
 
-      {setup && <SetupCard setup={setup} kinds={kinds} />}
+      {setup && <SetupNext setup={setup} />}
 
       {upNext.rows.length > 0 && (
         <section className="hb-shelf hb-upnext" aria-labelledby="hb-upnext-title">
@@ -331,19 +235,8 @@ export default function HomeStageBView({ mode, head, kinds, setup, upNext, forYo
         </section>
       )}
 
-      {/* Returning accounts: the discovery shelves, calendar and charts (HomeShelvesStageB). */}
+      {/* The discovery shelves, calendar and charts (HomeShelvesStageB). */}
       {shelves}
-
-      {rails.filter(rail => rail.items.length > 0).map(rail => (
-        <section key={rail.id} className="hb-shelf" aria-labelledby={`hb-rail-${rail.id}`}>
-          <ShelfHeader id={`hb-rail-${rail.id}`} title={rail.title} sub={rail.sub} seeAll={rail.seeAll} onSeeAll={rail.onSeeAll} />
-          <ul className="hb-rail">
-            {rail.items.map(item => (
-              <PosterCard key={`${item.media_type}-${item.id}`} item={item} kind={kinds[cards.kindOf(item)]} meta={kinds[cards.kindOf(item)]} saved={cards.isSaved(item)} onOpen={cards.onOpen} onToggleSave={cards.onToggleSave} />
-            ))}
-          </ul>
-        </section>
-      ))}
     </div>
   );
 }

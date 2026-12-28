@@ -56,7 +56,7 @@ function Rail({ children }) {
   return <div className="hs-rail">{children}</div>;
 }
 
-function PosterShelf({ id, title, sub, items, cards, className = '' }) {
+function PosterShelf({ id, title, sub, items, cards, className = '', note = '' }) {
   if (!items.length) return null;
   return (
     <section className={`hb-shelf${className}`} aria-labelledby={id}>
@@ -66,6 +66,7 @@ function PosterShelf({ id, title, sub, items, cards, className = '' }) {
           <PosterCard key={`${item.media_type}-${item.id}`} item={item} kind={kind} meta={meta} saved={cards.isSaved(item)} onOpen={cards.onOpen} onToggleSave={cards.onToggleSave} />
         ))}
       </ul>
+      {note && <p className="hs-shelf-note">{note}</p>}
     </section>
   );
 }
@@ -182,7 +183,7 @@ function CalendarPanel({ week }) {
   );
 }
 
-function ChartPanel({ platforms, onOpen }) {
+function ChartPanel({ platforms, onOpen, onPickServices }) {
   const [pick, setPick] = useState(0);
   const [kind, setKind] = useState('tv');
   if (!platforms.length) return null;
@@ -227,6 +228,13 @@ function ChartPanel({ platforms, onOpen }) {
             );
           })}
         </ol>
+        {/* Until services are picked: says what is showing and offers the picker. */}
+        {onPickServices && (
+          <div className="hs-chart-foot">
+            <p>{P.charts.customize.body}</p>
+            <button type="button" className="btn btn-primary btn-sm" onClick={onPickServices}>{P.charts.customize.action}</button>
+          </div>
+        )}
       </div>
     </section>
   );
@@ -250,21 +258,16 @@ function ChartPanel({ platforms, onOpen }) {
  *   shelf (weekly, streaming, anticipated, platforms) fills each movable place
  *   in order, null for a hidden one (@plot/core/homeLayout.js stageBShelfSlots).
  */
-export default function HomeShelvesStageBView({ library, shelves, onThisDay, week, platforms, cards, onOpenTitle, slots = DEFAULT_SLOTS, pinned = [], news = [], onCustomize }) {
+export default function HomeShelvesStageBView({ library, shelves, onThisDay, week, platforms, cards, onOpenTitle, slots = DEFAULT_SLOTS, pinned = [], news = [], onCustomize, onPickServices = undefined }) {
   const movable = {
     weekly: <PosterShelf key="weekly" id="hs-weekly" title={P.weekly.title} sub={P.weekly.sub} items={shelves.weekly} cards={cards} />,
     streaming: <PosterShelf key="streaming" id="hs-streaming" title={P.streaming.title} sub={P.streaming.sub} items={shelves.streaming} cards={cards} />,
-    anticipated: <PosterShelf key="anticipated" id="hs-anticipated" title={P.anticipated.title} sub={P.anticipated.sub} items={shelves.anticipated} cards={cards} />,
-    platforms: <ChartPanel key="platforms" platforms={platforms} onOpen={onOpenTitle} />,
+    anticipated: <PosterShelf key="anticipated" id="hs-anticipated" title={P.anticipated.title} sub={P.anticipated.sub} items={shelves.anticipated} cards={cards} note={cards.onToggleSave ? P.anticipated.note : ''} />,
+    platforms: <ChartPanel key="platforms" platforms={platforms} onOpen={onOpenTitle} onPickServices={onPickServices} />,
   };
   const at = (i) => (slots[i] ? movable[slots[i]] : null);
   return (
     <>
-      {onCustomize && (
-        <div className="hs-customize">
-          <button type="button" className="btn btn-secondary btn-sm" onClick={onCustomize}>{DISCOVER_VIEW.customize.action}</button>
-        </div>
-      )}
       {pinned.map(shelf => (shelf.items.length ? (
         <PosterShelf key={shelf.key} id={`hs-pin-${shelf.key}`} title={shelf.label} items={shelf.items} cards={cards} className=" hs-pinned" />
       ) : (
@@ -283,6 +286,13 @@ export default function HomeShelvesStageBView({ library, shelves, onThisDay, wee
       <CalendarPanel week={week} />
       {at(2)}
       {at(3)}
+      {/* The whole page's setting, so it sits under the whole page and says so
+          (Savannah, 28 Dec 2026; the same place and name as on iPhone). */}
+      {onCustomize && (
+        <div className="hs-customize">
+          <button type="button" className="btn btn-secondary btn-sm" onClick={onCustomize}>{DISCOVER_VIEW.customize.title}</button>
+        </div>
+      )}
     </>
   );
 }

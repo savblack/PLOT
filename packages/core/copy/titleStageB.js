@@ -43,6 +43,19 @@ export const TITLE_STAGE_B = {
   didntFinish: MEDIA_PANEL.didntFinish,
   markWatched: MEDIA.markWatched,
   statusError: MEDIA_PANEL.couldNotUpdateWatchStatus,
+  // The button that opens every status in one menu, and the menu's title
+  // (iPhone; Savannah, 26 Dec 2026). The menu's rows are the status words above.
+  watchStatus: 'Watch status',
+  changeStatus: (current) => `${current}. Change watch status`,
+  // The short confirmation after a status is picked.
+  statusNotice: {
+    want: 'Moved to Want to watch',
+    watching: 'Moved to Watching',
+    watched: 'Marked watched',
+    dnf: "Marked didn't finish",
+    clear: 'Status cleared',
+  },
+  reviewSaved: 'Review saved',
   yourRating: MEDIA_PANEL.yourRating,
   ratingStars: FOOT.ratingStars,
   writeReview: 'Write a review',

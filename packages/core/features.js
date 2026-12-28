@@ -74,7 +74,7 @@ export const PUBLIC_PROFILES_ENABLED = true;
  *
  * Back on since 28 Dec 2026 (Savannah). The daily job that keeps the Your
  * people feed current (premium-alerts-people) is restarted by migration
- * 20261228120100. See docs/ops/pivot-cut-flags.md.
+ * 20261228130100. See docs/ops/pivot-cut-flags.md.
  */
 export const FOLLOWS_ENABLED = true;
 
@@ -111,7 +111,7 @@ export const CUSTOM_LOOKS_ENABLED = true;
  * Premium account looks at the people it follows, at most once a day and a
  * capped number of people a day, through the TMDB proxy
  * (usePersonAlerts.js, rules in personAlerts.js). The daily server job
- * (premium-alerts-people) runs again for the Your people feed (20261228120100),
+ * (premium-alerts-people) runs again for the Your people feed (20261228130100),
  * but its person_release rows stay hidden: alerts come from the device. Following is still
  * Premium (the database's insert policy asks is_premium()).
  */
@@ -203,6 +203,16 @@ export const MEDIA_CATALOG_ENABLED = true;
  * this one line.
  */
 export const NEWS_ENABLED = false;
+
+/**
+ * DESCRIBE_SEARCH_ENABLED: the iPhone's enhanced search, "Describe what you
+ * want to watch" (the floating button on Home and For You, its typing sheet,
+ * the answers screen and Home's tip about it). Off since 28 Dec 2026
+ * (Savannah: hide it for now, work on it further and bring it back after
+ * launch). Everything is still in the code: set this to true to show it again.
+ * The button also needs a phone whose own language model is available.
+ */
+export const DESCRIBE_SEARCH_ENABLED = false;
 
 /**
  * STAGE_B_IPHONE_ENABLED: the iPhone app's Stage B switch (the redesign from

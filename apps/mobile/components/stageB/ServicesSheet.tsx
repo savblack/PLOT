@@ -83,7 +83,7 @@ export default function ServicesSheet({ visible, userId, region, selected, onSav
       footer={(
         <View style={styles.foot}>
           {saveFailed ? <Text style={styles.error} accessibilityLiveRegion="polite">{S.saveError}</Text> : null}
-          <Button label={S.save} variant="primary" onPress={() => { void save(); }} disabled={!picked.length} busy={saving} />
+          <Button label={S.save} variant="primary" onPress={() => { void save(); }} disabled={!picked.length} busy={saving} style={styles.save} />
         </View>
       )}
     >
@@ -134,5 +134,7 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
   logo: { width: 32, height: 32, borderRadius: 8 },
   serviceName: { flex: 1, fontFamily: fontFamily.sansMedium, fontSize: fontSize.sm, color: colors.textPrimary },
   foot: { gap: spacing.sm },
+  // The sheet's one action sits on the right, where iOS puts it (Savannah, 27 Dec 2026).
+  save: { alignSelf: 'flex-end' },
   error: { fontFamily: fontFamily.sans, fontSize: fontSize.sm, lineHeight: 18, color: colors.danger },
 });

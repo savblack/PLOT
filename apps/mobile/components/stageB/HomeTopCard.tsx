@@ -649,7 +649,7 @@ function RateTitleCard({ entry, rated, busy, failed, onOpen, onRate, onUndo, onN
         </View>
       </View>
       {rated == null ? (
-        <Stars value={0} disabled={busy} label={RATE_PROMPT.question(title)} onPick={onRate} starWidth={48} size={34} />
+        <Stars value={0} disabled={busy} label={RATE_PROMPT.question(title)} onPick={onRate} starWidth={44} size={30} />
       ) : null}
       {failed ? <Text style={styles.error} accessibilityRole="alert">{RATE_PROMPT.cardError}</Text> : null}
       <View style={styles.actions}>
@@ -663,7 +663,7 @@ function RateTitleCard({ entry, rated, busy, failed, onOpen, onRate, onUndo, onN
 
 const makeStyles = (colors: Palette) => StyleSheet.create({
   // The same card as "Get set up" below it: a hairline, the surface, no shadow.
-  card: { gap: spacing.md, paddingVertical: spacing.lg, paddingHorizontal: spacing.lg, borderWidth: 1, borderColor: colors.border, borderRadius: 24, backgroundColor: colors.surface },
+  card: { gap: spacing.sm, padding: spacing.md, borderWidth: 1, borderColor: colors.border, borderRadius: 24, backgroundColor: colors.surface },
   head: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.md },
   headText: { flex: 1, minWidth: 0, gap: 4 },
   title: { fontFamily: fontFamily.displaySemi, fontSize: fontSize.lg, lineHeight: 22, letterSpacing: -0.2, color: colors.textPrimary },

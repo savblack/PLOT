@@ -1,24 +1,41 @@
-// Stage B onboarding, step 1: "Pick 5 to get going". Shared by the web app
+// Stage B onboarding, step 1: "Let's get started" ("Pick 5 to get going"
+// until 26 Dec 2026). Shared by the web app
 // (apps/web/src/pages/OnboardingPick5.jsx) and the mobile app
 // (apps/mobile/components/OnboardingPick5.tsx).
 //
 // Each tile takes one of two answers: "Want to watch" (the watchlist) or
-// "Seen it" (history). Five answers unlock Continue. A queued import unlocks
-// it too: the import's titles arrive in the background, so they cannot be
-// counted on this screen, and the design promises they count.
+// "Watched" (history); a book or a game says its own words and goes to the
+// media library. There is no number to reach (Savannah, 26 Dec 2026: "let
+// people pick as many as they want or skip"): one answer, or a queued import,
+// is enough for Continue.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { reportLoadFailure, FAILED_LOADS } from './actionFailures.js';
 import { loadSeedTrending, searchSeedTitles, seedTrendingFrom } from './onboardingSeed.js';
+import { loadCatalogPicks, searchCatalog } from './mediaLibrary.js';
 
-export const PICK_TARGET = 5;
-
-/** @typedef {'all' | 'movie' | 'tv' | 'anime'} PickTab */
+/** @typedef {'all' | 'movie' | 'tv' | 'anime' | 'book' | 'game'} PickTab */
 /** @typedef {'movie' | 'tv' | 'anime'} PickKind */
+/** @typedef {PickKind | 'book' | 'audiobook' | 'game'} TileKind */
 /** @typedef {'want' | 'seen'} PickStatus */
 /** @typedef {{ item: any, status: PickStatus }} Pick */
 
 /** @type {ReadonlyArray<PickTab>} */
 export const PICK_TABS = ['all', 'movie', 'tv', 'anime'];
+
+/**
+ * The tabs with books and games on the end (Savannah, 26 Dec 2026). The iPhone
+ * app shows these. Web keeps PICK_TABS until its tiles draw a cover address.
+ * No Audiobooks tab: the catalog has no list of audiobooks to offer, only
+ * books, so there would be nothing to put under it.
+ * @type {ReadonlyArray<PickTab>}
+ */
+export const PICK_TABS_ALL_MEDIA = [...PICK_TABS, 'book', 'game'];
+
+/** The kinds that come from the media catalog, not TMDB. */
+const CATALOG_KINDS = ['book', 'audiobook', 'game'];
+/** @param {any} item A catalog result carries `kind`; a TMDB row carries `media_type`. */
+export const isCatalogPick = (item) => CATALOG_KINDS.includes(item?.kind);
+const isCatalogTab = (tab) => tab === 'book' || tab === 'game';
 
 // TMDB has no anime type. Animation (genre 16) made in Japanese is the usual
 // reading, and both fields come with every trending and search result.
@@ -36,8 +53,18 @@ export function pickKind(item) {
   return item?.media_type === 'tv' ? 'tv' : 'movie';
 }
 
-/** Movie and TV ids are separate TMDB sequences, so the type is part of the key. */
-export const pickKey = (item) => `${item?.media_type}-${item?.id}`;
+/**
+ * What a tile on this screen is: a book or a game says so itself, and a movie
+ * or show is read by pickKind.
+ * @param {any} item
+ * @returns {TileKind}
+ */
+export function pickTileKind(item) {
+  return isCatalogPick(item) ? item.kind : pickKind(item);
+}
+
+/** Movie and TV ids are separate TMDB sequences, and a catalog id is its own, so the type is part of the key. */
+export const pickKey = (item) => `${isCatalogPick(item) ? item.kind : item?.media_type}-${item?.id}`;
 
 /**
  * @param {any[]} items
@@ -45,7 +72,7 @@ export const pickKey = (item) => `${item?.media_type}-${item?.id}`;
  */
 export function filterPickTab(items, tab) {
   if (tab === 'all') return items;
-  return items.filter((item) => pickKind(item) === tab);
+  return items.filter((item) => pickTileKind(item) === tab);
 }
 
 /**
@@ -81,26 +108,30 @@ export function removePick(picks, item) {
 }
 
 /**
- * The meter and the Continue button.
+ * The Continue button: anything picked, or an import on its way. With neither
+ * there is nothing to continue with, and Skip is the way on.
  * @param {Pick[]} picks
  * @param {{ importQueued?: boolean }} [options]
- * @returns {{ count: number, remaining: number, ready: boolean }}
+ * @returns {{ count: number, ready: boolean }}
  */
 export function pickProgress(picks, { importQueued = false } = {}) {
-  const count = Math.min(picks.length, PICK_TARGET);
-  const remaining = PICK_TARGET - count;
-  return { count, remaining, ready: remaining === 0 || importQueued };
+  const count = picks.length;
+  return { count, ready: count > 0 || importQueued };
 }
 
 /**
- * The picks, split for the save.
+ * The picks, split for the save. Movies and shows go to the watchlist or
+ * history; a book or a game goes to the media library with the status its
+ * answer means (mediaLibrary.js saveMediaItem).
  * @param {Pick[]} picks
- * @returns {{ want: any[], seen: any[] }}
+ * @returns {{ want: any[], seen: any[], media: Array<{ item: any, status: 'planned' | 'finished' }> }}
  */
 export function splitPicks(picks) {
+  const screen = picks.filter((p) => !isCatalogPick(p.item));
   return {
-    want: picks.filter((p) => p.status === 'want').map((p) => p.item),
-    seen: picks.filter((p) => p.status === 'seen').map((p) => p.item),
+    want: screen.filter((p) => p.status === 'want').map((p) => p.item),
+    seen: screen.filter((p) => p.status === 'seen').map((p) => p.item),
+    media: picks.filter((p) => isCatalogPick(p.item)).map((p) => ({ item: p.item, status: p.status === 'want' ? 'planned' : 'finished' })),
   };
 }
 
@@ -124,12 +155,23 @@ const trendingPages = (batch) =>
  * list as far as the grid is concerned, and what is already showing stays.
  *
  * @param {{ getTrending: (type: string, time: string, pageNumbers?: number[]) => Promise<any>, discoverTV: (params: object) => Promise<any> }} tmdb
+ * Books and Games are the catalog's popular list for that kind
+ * (catalog-search's `picks` mode with nothing to go on): one batch, no more.
+ *
  * @param {PickTab} tab
  * @param {number} [batch]
+ * @param {{ loadCatalog?: typeof loadCatalogPicks }} [deps] for tests
  * @returns {Promise<import('./onboardingSeed.js').SeedLoad>}
  */
-export async function loadPickTitles(tmdb, tab, batch = 0) {
+export async function loadPickTitles(tmdb, tab, batch = 0, { loadCatalog = loadCatalogPicks } = {}) {
   if (tab === 'all' && batch === 0) return loadSeedTrending(tmdb);
+  if (isCatalogTab(tab)) {
+    if (batch > 0) return { ok: true, items: [] };
+    const result = await loadCatalog({ games: [], anime: [], authors: [], screen: [], popular: [tab] });
+    const items = result.picks.map((pick) => pick?.item).filter((item) => item?.id && item.kind === tab);
+    if (!items.length) reportLoadFailure(FAILED_LOADS.ONBOARDING_TRENDING, null);
+    return { ok: items.length > 0, items };
+  }
   try {
     const data = tab === 'anime'
       ? await tmdb.discoverTV({ with_genres: String(ANIMATION_GENRE_ID), with_original_language: 'ja', sort_by: 'popularity.desc', page: batch + 1 })
@@ -184,7 +226,7 @@ export function useOnboardingPickTitles(tmdb, { active = true } = {}) {
   // The last search that came back, and the query it answered. Anything typed
   // since is still searching, so "No titles found." cannot flash while the
   // request for the newer query is on its way.
-  const [search, setSearch] = useState(/** @type {{ q: string, ok: boolean, items: any[] } | null} */ (null));
+  const [search, setSearch] = useState(/** @type {{ q: string, from: string, ok: boolean, items: any[] } | null} */ (null));
   const [searchTry, setSearchTry] = useState(0);
 
   const loaded = byTab[tab];
@@ -198,15 +240,23 @@ export function useOnboardingPickTitles(tmdb, { active = true } = {}) {
   }, [tmdb, tab, active, loaded]);
 
   const q = query.trim();
+  const catalogTab = isCatalogTab(tab) ? /** @type {'book' | 'game'} */ (tab) : null;
   useEffect(() => {
     if (!active || !q) return undefined;
     let alive = true;
     const timer = setTimeout(async () => {
+      // Books and games are searched in the catalog; everything else in TMDB.
+      if (catalogTab) {
+        const found = await searchCatalog(q, { kinds: [catalogTab] });
+        const items = found.results.filter((item) => item?.id && item.kind === catalogTab);
+        if (alive) setSearch({ q, from: catalogTab, ok: items.length > 0 || (!found.failed.length && !found.rateLimited), items });
+        return;
+      }
       const load = await searchSeedTitles(tmdb, q);
-      if (alive) setSearch({ q, ok: load.ok, items: load.items });
+      if (alive) setSearch({ q, from: 'screen', ok: load.ok, items: load.items });
     }, SEARCH_DEBOUNCE_MS);
     return () => { alive = false; clearTimeout(timer); };
-  }, [tmdb, q, active, searchTry]);
+  }, [tmdb, q, active, searchTry, catalogTab]);
 
   // Forget the failed answer first, so the grid shows it is trying again.
   const retrySearch = useCallback(() => { setSearch(null); setSearchTry((n) => n + 1); }, []);
@@ -236,7 +286,7 @@ export function useOnboardingPickTitles(tmdb, { active = true } = {}) {
     });
   }, [tmdb, tab, canLoadMore, nextBatch]);
 
-  const answered = hasQuery && search?.q === q ? search : null;
+  const answered = hasQuery && search?.q === q && search.from === (catalogTab ?? 'screen') ? search : null;
   return {
     tab, setTab, query, setQuery, hasQuery,
     items: hasQuery ? filterPickTab(answered?.items ?? [], tab) : (loaded?.items ?? []),

@@ -24,6 +24,7 @@ import { useOnboardingRefresh } from './OnboardingContext';
 import { previousOnboardingComplete, shouldTrackOnboardingCompleted } from '@plot/core/onboardingGate.js';
 import { requestPremiumTrialPrompt } from '@plot/core/premiumTrialPrompt.js';
 import { STAGE_B_ENABLED } from '../lib/stageB';
+import { saveMediaItem } from '@plot/core/mediaLibrary.js';
 import { removePick as withoutPick, setPick, splitPicks, type Pick, type PickStatus } from '@plot/core/onboardingPick5.js';
 
 // Web detects region against its own /api/region Pages Function; mobile has no
@@ -31,7 +32,11 @@ import { removePick as withoutPick, setPick, splitPicks, type Pick, type PickSta
 const REGION_API = 'https://app.theplot.tv/api/region';
 
 export interface PickedTitle {
-  id: number;
+  /** A TMDB id for a movie or show; the catalog's own id for a book or a game. */
+  id: number | string;
+  /** A book or a game from the media catalog (core onboardingPick5.js isCatalogPick). */
+  kind?: string;
+  coverUrl?: string | null;
   title?: string;
   name?: string;
   poster_path?: string | null;
@@ -160,9 +165,10 @@ export function OnboardingFlowProvider({ children }: { children: ReactNode }) {
       .eq('id', user.id)
       .maybeSingle();
     const trackCompletion = shouldTrackOnboardingCompleted(previousOnboardingComplete(prior));
-    // Pick 5 answers split into the watchlist ("Want to watch") and history
-    // ("Seen it"); the old step 1 only ever adds to the watchlist.
-    const picked: { want: PickedTitle[]; seen: PickedTitle[] } = STAGE_B_ENABLED ? splitPicks(picks) : { want: seeds, seen: [] };
+    // The answers split into the watchlist ("Want to watch"), history
+    // ("Watched") and, for a book or a game, the media library; the old step 1
+    // only ever adds to the watchlist.
+    const picked: { want: PickedTitle[]; seen: PickedTitle[]; media: Array<{ item: PickedTitle; status: 'planned' | 'finished' }> } = STAGE_B_ENABLED ? splitPicks(picks) : { want: seeds, seen: [], media: [] };
     const chosen = skipSeeds ? [] : picked.want;
     const seen = skipSeeds ? [] : picked.seen;
     const providers = skipServices ? [] : services.filter(s => selectedServiceIds.includes(s.id));
@@ -192,6 +198,11 @@ export function OnboardingFlowProvider({ children }: { children: ReactNode }) {
     }
     for (const item of seen) {
       await history.logWatched(item);
+    }
+    // Books and games. A refused or failed one is reported by saveMediaItem
+    // and does not hold the rest up, as a failed watchlist save does not.
+    for (const { item, status } of skipSeeds ? [] : picked.media) {
+      await saveMediaItem(item as never, status, { source: 'onboarding' });
     }
     // Home's Finishing touches card starts now (once per account on this device).
     await startFinishingTouchesFor(user.id);
