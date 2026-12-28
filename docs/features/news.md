@@ -1,0 +1,90 @@
+# News on Home
+
+Headlines about movies and TV on Home, on web and iPhone. Each post is a
+publication's own headline, its name, and a link to its article, shown with
+Plot's own artwork for the title the story is about. Decided with Savannah on
+2026-12-28. This is the record later work builds from.
+
+**It is collecting but not showing.** `NEWS_ENABLED` in
+`packages/core/features.js` is off. The hourly job fills the table so the first
+days of posts can be looked at before anyone sees them. Switching the shelf on
+is that one line.
+
+## Decisions
+
+| # | Decision |
+|---|---|
+| 1 | A post shows the publication's headline unedited, its name, and a link straight to its article. |
+| 2 | Nothing else of the publication's is kept or shown: not the feed's description, not the article, not an image. Only the public RSS feed is read. The article page is never fetched. |
+| 3 | The picture and the line under the headline are Plot's, from TMDB, for the title the story is about. |
+| 4 | A headline with no confident title match is not shown. No post beats a post with the wrong poster. |
+| 5 | A block is not worked around. A feed that redirects (a paid gate for automated readers) is skipped. |
+| 6 | A publication that asks to be removed is removed the same day (below). |
+| 7 | No paid news service. No AI summary of a publication's reporting without that publication's permission or a feed that allows it. |
+| 8 | On iPhone the article opens in the system's in-app browser, so closing it returns to the same place on Home. On web it opens in a new tab, because publications do not allow their pages inside another site. |
+
+## Publications and permission
+
+The list is `NEWS_SOURCES` in `supabase/functions/_shared/newsFeed.js`.
+
+| Publication | In the list | Terms, as read on 2026-12-28 |
+|---|---|---|
+| Deadline, The Hollywood Reporter, IndieWire | Yes | Penske Media terms (updated 2026-08-21). Section 19 allows feed headlines with credit and a direct link. Sections 3, 4 and 9 limit use to personal and non-commercial, and forbid automated aggregation. Plot is commercial, so this is used at Plot's own risk until Penske Media says yes. Ask: licensing@pmc.com. |
+| Variety | No | Same owner. Its site sends automated readers to a paid gate. |
+| IGN | No | Ziff Davis terms (effective September 2026): personal use only, no automated reading, no use with AI. Ask: Brand_Licensing@ziffdavis.com. |
+| Publishers Weekly, Book Riot, Penguin Random House, BBC, NPR, Kirkus | No | Each forbids commercial reuse or automated reading without permission. |
+| Literary Hub, Reactor | No | No terms found. Ask before use. |
+| Anime News Network | No (anime is not built yet) | Allows rewriting in your own words with credit and a link. |
+| TV Insider, /Film | No | Tried on a day of real headlines: mostly lists and celebrity items, or nothing labeled as news. |
+
+Savannah accepted the risk for the three listed publications on 2026-12-28. A
+lawyer's read before the shelf is switched on was recommended and has not
+happened.
+
+## Taking a publication off
+
+Delete its entry from `NEWS_SOURCES` and merge. The next hourly run deletes
+its rows, so its posts leave Home within the hour. To take one post down
+sooner, delete its row from `news_posts` on production (a production write:
+it needs Savannah's yes).
+
+## How a headline finds its title
+
+Rules and their tests: `supabase/functions/_shared/newsFeed.js`,
+`apps/web/tests/unit/newsFeed.test.js`.
+
+- A name in single quotes in the headline is a candidate. Double quotes are speech.
+- A label the feed itself puts on the story is a candidate when the headline says it word for word.
+- A shortened quoted name ('Doomsday') is tried as the feed's fuller label first ("Avengers: Doomsday").
+- The name must equal a TMDB title exactly, and that title must be current or well known. One quoted word the feed does not label only counts for a current title.
+- Politics, music, sport and similar sections, and death notices, are left out.
+- A title Plot treats as adult is never shown.
+
+On the feeds of 2026-12-28 this gave 19 posts from 34 stories, all 19 on the
+right title. The earlier rules put three stories on the wrong title; the
+rules above are what fixed them.
+
+## Where things are
+
+- Job: `supabase/functions/news-refresh` (hourly at :50, `run_news_refresh`).
+  Each run leaves a row in `alert_job_runs` with what it read and wrote.
+- Table: `news_posts` (`20261228120000_news_posts.sql`). Signed-in people can
+  read rows with status `published`. `unmatched` and `skipped` rows are kept so
+  a headline is not looked up again each hour, and to judge the rules.
+- Shared reading code: `packages/core/news.js`, `useNews.js`, `copy/news.js`.
+- Web: `NewsShelf` in `apps/web/src/components/stageB/HomeShelvesStageBView.jsx`.
+- iPhone: `NewsShelf` in `apps/mobile/components/stageB/HomeSections.tsx`.
+- Event: `news_post_opened` (`docs/analytics/README.md`, "News on Home").
+
+## Not built yet
+
+- **A few sentences under each headline.** These need either each
+  publication's permission to show its own description, or a writer. An AI
+  writer needs a paid key, which nothing in production has today, and Savannah
+  has not decided on one.
+- **Books, games and anime.** Each needs its own title matching (Open Library,
+  IGDB, AniList) and its own publications. Anime News Network is the one
+  outlet found so far whose terms allow it.
+- **The shelf in Customize Home.** It has a fixed place under "Movies of the
+  moment" and cannot be hidden or moved.
+- **A Storybook page.** The shelf has no story yet.

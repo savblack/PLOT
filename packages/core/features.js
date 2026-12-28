@@ -171,6 +171,20 @@ export const HIDDEN_NOTIFICATION_TYPES = Object.freeze([
 export const MEDIA_CATALOG_ENABLED = true;
 
 /**
+ * NEWS_ENABLED: the news shelf on Home (web and iPhone): headlines about
+ * movies and TV from the publications in NEWS_SOURCES
+ * (supabase/functions/_shared/newsFeed.js), each with Plot's own artwork for
+ * the title it is about and a link to the publication's article.
+ *
+ * Off: the news-refresh job still collects stories every hour, and no screen
+ * reads them. That is deliberate. Which title a headline is about is worked
+ * out by rule, so the first days of rows (news_posts, and each run's counts in
+ * alert_job_runs) are looked at before anyone sees a post. Switching it on is
+ * this one line.
+ */
+export const NEWS_ENABLED = false;
+
+/**
  * STAGE_B_IPHONE_ENABLED: the iPhone app's Stage B switch (the redesign from
  * Figma, Plot design system, "Stage B /" frames: movies and TV only). On since
  * 18 Dec 2026. The web app has no switch: Stage B replaced its old screens on

@@ -1,7 +1,7 @@
 // The part of Stage B Home under "Out this week" for returning accounts
 // (Figma "Proposal / Web Home"): Library, Top TV, On this day, Movies of the
-// moment, Top 20, Now on streaming, This week on your calendar, Most
-// anticipated and Top 10 by platform. Render only: HomeShelvesStageB.jsx owns
+// moment, In the news, Top 20, Now on streaming, This week on your calendar,
+// Most anticipated and Top 10 by platform. Render only: HomeShelvesStageB.jsx owns
 // the data. Panel buttons are round icon buttons on the right of the panel,
 // like the For You screens, so the panel's own width carries the content.
 //
@@ -11,7 +11,8 @@ import { useState } from 'react';
 import { HOME_STAGE_B } from '@plot/core/copy/homeStageB.js';
 import { DISCOVER_VIEW } from '@plot/core/copy/discoverView.js';
 import { HOME_STAGE_B_SHELVES } from '@plot/core/homeLayout.js';
-import { posterUrl, logoUrl } from '../../utils/images.js';
+import { NEWS } from '@plot/core/copy/news.js';
+import { posterUrl, logoUrl, backdropUrl } from '../../utils/images.js';
 import Icon from '../Icon.jsx';
 import { Cover, PosterCard, ShelfHeader } from './HomeStageBView.jsx';
 import { MEDIA } from '@plot/core/copy/media.js';
@@ -116,6 +117,36 @@ function OnThisDayPanel({ day }) {
   );
 }
 
+// In the news: the publication's own headline and a link straight to its
+// article, which opens in a new tab so Home stays where it was. The artwork
+// is Plot's, for the title the story is about, and opens that title here.
+function NewsShelf({ posts }) {
+  if (!posts.length) return null;
+  return (
+    <section className="hb-shelf" aria-labelledby="hs-news">
+      <ShelfHeader id="hs-news" title={NEWS.title} sub={NEWS.sub} />
+      <ul className="hb-rail">
+        {posts.map(post => (
+          <li key={post.key} className="hs-news-post">
+            <button type="button" className="hs-news-art" onClick={post.onOpenTitle} aria-label={HOME_STAGE_B.feed.open(post.title)}>
+              {post.backdropPath
+                ? <img src={backdropUrl(post.backdropPath)} alt="" loading="lazy" />
+                : <Cover path={post.posterPath} title={post.title} size="w342" />}
+            </button>
+            <p className="hb-eyebrow">{post.source}</p>
+            <h3 className="hs-news-headline">{post.headline}</h3>
+            <p className="hs-news-meta">{post.meta}</p>
+            {/* No noreferrer: the publication may see that the reader came from Plot. */}
+            <a className="hs-news-link" href={post.url} target="_blank" rel="noopener" onClick={post.onRead} aria-label={NEWS.opens(post.headline, post.source)}>
+              {NEWS.readAt(post.source)}
+            </a>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 function CalendarPanel({ week }) {
   return (
     <section className="hb-shelf" aria-labelledby="hs-week">
@@ -213,11 +244,13 @@ function ChartPanel({ platforms, onOpen }) {
  *   slots?: (string | null)[],
  *   onCustomize?: () => void,
  *   pinned?: { key: string, label: string, empty: string, items: any[] }[],
+ *   news?: { key: string, source: string, headline: string, meta: string, url: string, title: string,
+ *     backdropPath: string | null, posterPath: string | null, onRead: () => void, onOpenTitle: () => void }[],
  * }} props  Each shelf item is `{ item, kind, meta }`. `slots` says which movable
  *   shelf (weekly, streaming, anticipated, platforms) fills each movable place
  *   in order, null for a hidden one (@plot/core/homeLayout.js stageBShelfSlots).
  */
-export default function HomeShelvesStageBView({ library, shelves, onThisDay, week, platforms, cards, onOpenTitle, slots = DEFAULT_SLOTS, pinned = [], onCustomize }) {
+export default function HomeShelvesStageBView({ library, shelves, onThisDay, week, platforms, cards, onOpenTitle, slots = DEFAULT_SLOTS, pinned = [], news = [], onCustomize }) {
   const movable = {
     weekly: <PosterShelf key="weekly" id="hs-weekly" title={P.weekly.title} sub={P.weekly.sub} items={shelves.weekly} cards={cards} />,
     streaming: <PosterShelf key="streaming" id="hs-streaming" title={P.streaming.title} sub={P.streaming.sub} items={shelves.streaming} cards={cards} />,
@@ -244,6 +277,7 @@ export default function HomeShelvesStageBView({ library, shelves, onThisDay, wee
       <PosterShelf id="hs-top-tv" title={P.topTv.title} sub={P.topTv.sub} items={shelves.topTv} cards={cards} />
       {onThisDay && <OnThisDayPanel day={onThisDay} />}
       <PosterShelf id="hs-cinema" title={P.cinema.title} sub={P.cinema.sub} items={shelves.cinema} cards={cards} />
+      <NewsShelf posts={news} />
       {at(0)}
       {at(1)}
       <CalendarPanel week={week} />
