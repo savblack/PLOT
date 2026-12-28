@@ -32,7 +32,7 @@ export const APP_HINTS = {
     import: {
       title: 'Bring your history with you',
       body: 'Import what you have watched from Letterboxd, Trakt and more.',
-      action: 'Import',
+      action: COMMON.import,
     },
     rate: {
       title: 'Rate something you finished',

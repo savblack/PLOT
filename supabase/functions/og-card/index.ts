@@ -326,7 +326,7 @@ function listCard(list: Awaited<ReturnType<typeof loadList>>) {
   if (!list) {
     return h('div', { style: { width: '100%', height: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', background: BG, color: '#fafafa', fontFamily: 'Gabarito', fontWeight: 700 } },
       h('div', { style: { display: 'flex' } }, wordmark(120, '#fafafa')),
-      h('div', { style: { display: 'flex', fontSize: 36, color: MUTED, marginTop: 10 } }, 'A list on plot'));
+      h('div', { style: { display: 'flex', fontSize: 36, color: MUTED, marginTop: 10 } }, 'A list on Plot'));
   }
   const n = (list.name || 'A list').length;
   const nameSize = n <= 18 ? 96 : n <= 30 ? 76 : 60;
@@ -344,7 +344,7 @@ function listCard(list: Awaited<ReturnType<typeof loadList>>) {
 
 // ── Title card: backdrop + gradient scrim + display title + DM Sans meta ──
 function titleCard(t: Title | null) {
-  const title = t && t.title ? t.title : 'plot';
+  const title = t && t.title ? t.title : 'Plot';
   const metaBits = t ? [t.year, t.type === 'tv' ? 'Series' : 'Movie'].filter(Boolean).join('   ·   ') : 'Your film & TV companion';
   const n = title.length;
   const titleSize = n <= 15 ? 106 : n <= 24 ? 86 : n <= 36 ? 70 : 58;
@@ -357,7 +357,7 @@ function titleCard(t: Title | null) {
         ? h('img', { src: t.poster, width: 300, height: 450, style: { borderRadius: 14, objectFit: 'cover', border: POSTER_EDGE } })
         : h('div', { style: { width: 300, height: 450, borderRadius: 14, background: '#1c1c21', border: `2px solid ${ACCENT}`, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 150, color: ACCENT } }, '★'),
       h('div', { style: { display: 'flex', flexDirection: 'column', justifyContent: 'center', marginLeft: 60, maxWidth: 610 } },
-        h('div', { style: { display: 'flex', fontFamily: 'DM Sans', fontWeight: 500, fontSize: 30, color: ACCENT, letterSpacing: 6, textTransform: 'uppercase', marginBottom: 24, textShadow: '0 2px 14px rgba(0,0,0,0.95)' } }, 'Found on plot'),
+        h('div', { style: { display: 'flex', fontFamily: 'DM Sans', fontWeight: 500, fontSize: 30, color: ACCENT, letterSpacing: 6, textTransform: 'uppercase', marginBottom: 24, textShadow: '0 2px 14px rgba(0,0,0,0.95)' } }, 'Found on Plot'),
         h('div', { style: { display: 'flex', fontSize: titleSize, lineHeight: 0.95, color: '#ffffff', letterSpacing: -1, maxWidth: 610, textShadow: '0 3px 22px rgba(0,0,0,0.95)' } }, title),
         h('div', { style: { display: 'flex', alignItems: 'center', marginTop: 30, fontFamily: 'DM Sans', fontWeight: 400, fontSize: 40, color: '#ececf0', textShadow: '0 2px 14px rgba(0,0,0,0.95)' } },
           h('span', null, metaBits),
@@ -381,7 +381,7 @@ function postCard(post: Awaited<ReturnType<typeof loadPost>>) {
   const name = String(author.display_name || author.username || 'Someone').replace(/\b([a-z])/g, (m: string) => m.toUpperCase());
   const verb = post.source_type === 'favourite' ? 'favorited'
     : post.source_type === 'top_list' ? 'added to their Top 5' : 'watched';
-  const title = post.title || 'plot';
+  const title = post.title || 'Plot';
   const n = title.length;
   const titleSize = n <= 15 ? 92 : n <= 24 ? 76 : n <= 36 ? 62 : 52;
   const note = post.note ? (post.note.length > 150 ? post.note.slice(0, 147) + '…' : post.note) : null;
@@ -457,7 +457,7 @@ function profileCard(profile: Awaited<ReturnType<typeof loadProfile>>) {
               : h('div', { style: { display: 'flex', fontSize: 110, color: '#fafafa', lineHeight: 1 } }, s.n),
             h('div', { style: labelStyle }, s.l),
           )))
-      : h('div', { style: { position: 'relative', display: 'flex', fontFamily: 'DM Sans', fontWeight: 400, fontSize: 46, color: MUTED, marginTop: 48 } }, 'Just joined plot!'),
+      : h('div', { style: { position: 'relative', display: 'flex', fontFamily: 'DM Sans', fontWeight: 400, fontSize: 46, color: MUTED, marginTop: 48 } }, 'Just joined Plot!'),
   );
 }
 

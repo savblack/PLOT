@@ -36,6 +36,8 @@ export const CALENDAR_STAGE_B = {
   weekdays: INSIGHTS_VIEW.weekdayShort,
   weekdayNames: ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'],
   goTo: (day) => `Go to ${day}`,
+  // Back to this month, shown while another month is on screen (iPhone).
+  backToToday: MEDIA.today,
 
   loading: 'Loading your calendar',
   empty: CALENDAR_VIEW.empty,

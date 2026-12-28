@@ -26,7 +26,8 @@ import { isPremiumProfile } from '@plot/core/premium.js';
 import { DEFAULT_REGION } from '@plot/core/regions.js';
 import { DISCOVER_VIEW } from '@plot/core/copy/discoverView.js';
 import { useDiscover } from '@plot/core/useDiscover.js';
-import { usePlatformCharts } from '@plot/core/usePlatformCharts.js';
+import { chartsForServices, usePlatformCharts } from '@plot/core/usePlatformCharts.js';
+import { shortDayMonth } from '@plot/core/date.js';
 import { useNews } from '@plot/core/useNews.js';
 import { newsMetaLine, newsOpenedProps } from '@plot/core/news.js';
 import { outThisWeek, weekdayShort } from '@plot/core/homeStageB.js';
@@ -66,8 +67,10 @@ function weekDays(todayStr: string, eventDates: Set<string>) {
 }
 
 export default function HomeShelvesStageB({
-  hideKids, todayStr, events, upNextRows, forYou, outThisWeekShelf, reminders,
+  hideKids, todayStr, events, upNextRows, forYou, outThisWeekShelf, reminders, onPickServices,
 }: {
+  /** Opens the services picker, from the Top 10 chart's banner. */
+  onPickServices: () => void;
   hideKids: boolean;
   todayStr: string;
   events: any[];
@@ -103,7 +106,9 @@ export default function HomeShelvesStageB({
     today: todayStr,
   });
   const [dayOpen, setDayOpen] = useState<{ key: string; label: string } | null>(null);
-  const platforms = usePlatformCharts() as ChartPlatform[];
+  // The default platforms until services are picked, then theirs.
+  const services: { name?: string }[] = profile?.streaming_providers ?? [];
+  const platforms = chartsForServices(usePlatformCharts() as ChartPlatform[], services);
   const open = (id: number, mediaType: 'movie' | 'tv') => openPanel(id, mediaType, { enter: 'right' });
   // In the news (off until NEWS_ENABLED: useNews returns nothing). The article
   // opens in the system's in-app browser, over Home, so closing it returns to
@@ -133,10 +138,17 @@ export default function HomeShelvesStageB({
     eventProps: { tmdb_id: id, media_type: mediaType, source: 'home' },
   });
 
-  const tiles = (items: Item[] | undefined, caption: (item: Item) => string, label: (item: Item, i: number) => string): ShelfTile[] =>
+  // `label` is the poster's top-left corner, and only a rank goes there now: the
+  // Movie or TV tag said what the caption under the poster already says (Savannah, 26 Dec 2026).
+  const tiles = (items: Item[] | undefined, caption: (item: Item) => string, label?: (item: Item, i: number) => string): ShelfTile[] =>
     (items ?? []).slice(0, 12).map((item, i) => {
       const title = item.title || item.name || '';
-      return { key: `${item.media_type}-${item.id}`, title, posterPath: item.poster_path, label: label(item, i), caption: caption(item), onOpen: () => open(item.id, item.media_type), artworkOf: { id: item.id, mediaType: item.media_type } };
+      return {
+        key: `${item.media_type}-${item.id}`, title, posterPath: item.poster_path, label: label?.(item, i), caption: caption(item), onOpen: () => open(item.id, item.media_type), artworkOf: { id: item.id, mediaType: item.media_type },
+        // A bookmark on every poster (Savannah, 28 Dec 2026). Not on a read-only account.
+        saved: watchlist.isInList(item.id),
+        onToggleSave: screenReadOnly ? undefined : () => { void watchlist.toggle({ id: item.id, media_type: item.media_type, title, poster_path: item.poster_path }, { source: 'home_shelf' }); },
+      };
     });
   const kindWord = (item: Item) => (item.media_type === 'tv' ? P.captions.tv : P.captions.movie);
 
@@ -162,9 +174,11 @@ export default function HomeShelvesStageB({
   const slots = stageBShelfSlots(homeLayout.layout);
   const movable: Record<string, ReactNode> = {
     weekly: <PosterShelf key="weekly" title={P.weekly.title} sub={P.weekly.sub} tiles={tiles(data.weekly, kindWord, (_item, i) => `#${i + 1}`)} />,
-    streaming: <PosterShelf key="streaming" title={P.streaming.title} sub={P.streaming.sub} tiles={tiles(data.streamingMovies, () => P.captions.rentOrBuy, () => P.captions.movie)} />,
-    anticipated: <PosterShelf key="anticipated" title={P.anticipated.title} sub={P.anticipated.sub} tiles={tiles(data.anticipatedMovies, () => P.captions.comingSoon, () => P.captions.movie)} />,
-    platforms: <PlatformChartCard key="platforms" platforms={platforms} onOpen={open} />,
+    streaming: <PosterShelf key="streaming" title={P.streaming.title} sub={P.streaming.sub} tiles={tiles(data.streamingMovies, () => P.captions.rentOrBuy)} />,
+    anticipated: <PosterShelf key="anticipated" title={P.anticipated.title} sub={P.anticipated.sub} note={P.anticipated.note} tiles={tiles(data.anticipatedMovies, item => shortDayMonth(item.release_date ?? '') || P.captions.movie)} />,
+    platforms: <PlatformChartCard key="platforms" platforms={platforms} onOpen={open} onCustomize={services.length === 0 ? onPickServices : undefined}
+      isSaved={row => watchlist.isInList(row.id)}
+      onToggleSave={screenReadOnly ? undefined : row => { void watchlist.toggle({ id: row.id, media_type: row.media_type, title: row.title, poster_path: row.poster_path }, { source: 'home_shelf' }); }} />,
   };
   const at = (i: number) => (slots[i] ? movable[slots[i] as string] ?? null : null);
   const shelfLabels: Record<string, string> = { weekly: P.weekly.title, streaming: P.streaming.title, anticipated: P.anticipated.title, platforms: P.charts.title };
@@ -178,7 +192,7 @@ export default function HomeShelvesStageB({
       {outThisWeekShelf}
 
       {pinnedShelves.map(shelf => (shelf.titles.length ? (
-        <PosterShelf key={shelf.key} title={shelf.label} tiles={tiles(shelf.titles as Item[], kindWord, kindWord)} />
+        <PosterShelf key={shelf.key} title={shelf.label} tiles={tiles(shelf.titles as Item[], kindWord)} />
       ) : (
         <View key={shelf.key} style={styles.pinnedEmpty}>
           <Text style={[styles.pinnedTitle, { color: colors.textPrimary }]} accessibilityRole="header" numberOfLines={2}>{shelf.label}</Text>
@@ -202,8 +216,10 @@ export default function HomeShelvesStageB({
         />
       ) : null}
 
-      <PosterShelf title={P.topTv.title} sub={P.topTv.sub} tiles={tiles(data.bingedShows, () => P.captions.tv, () => P.captions.tv)} />
+      <PosterShelf title={P.topTv.title} sub={P.topTv.sub} tiles={tiles(data.bingedShows, () => P.captions.tv)} />
 
+      <PosterShelf title={P.cinema.title} sub={P.cinema.sub} tiles={tiles(data.cinemaMovies, () => P.captions.movie)} />
+      {/* On this day sits just above the Top 20, and has no Details button: a tap on the card opens the title (Savannah, 26 Dec 2026). */}
       {onThisDay && dayTitle ? (
         <ImageCard
           badge={P.badges.onThisDay}
@@ -221,14 +237,12 @@ export default function HomeShelvesStageB({
             ...(screenReadOnly ? [] : [
               { icon: 'bookmark', label: P.save, spoken: HOME_STAGE_B.save(dayTitle), onPress: () => save(onThisDay, dayTitle, onThisDay.poster_path, 'home_on_this_day'), filled: watchlist.isInList(onThisDay.id) },
             ] satisfies CardAction[]),
-            { icon: 'more', label: P.details, spoken: P.details, onPress: () => open(onThisDay.id, 'movie') },
             { icon: 'upload', label: P.share, spoken: P.share, onPress: () => { void share(onThisDay.id, 'movie', dayTitle); } },
           ]}
         />
       ) : null}
 
       <NewsShelf posts={news} />
-      <PosterShelf title={P.cinema.title} sub={P.cinema.sub} tiles={tiles(data.cinemaMovies, () => P.captions.movie, () => P.captions.movie)} />
       {at(0)}
       {at(1)}
 

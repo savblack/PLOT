@@ -10,6 +10,8 @@ import { onUpgradeSheetGateHit, onUpgradeSheetGateViewed } from '@plot/core/upgr
 import { premiumTrialPromptTriggerForImport, requestPremiumTrialPrompt } from '@plot/core/premiumTrialPrompt.js';
 import { secureSessionStorage } from './secureStorage';
 import { initAnalytics, track, EVENTS } from './analytics';
+import { FOR_YOU } from '@plot/core/copy/forYou.js';
+import { confirmDone, tapDone } from './feedback';
 
 initAnalytics();
 onUpgradeSheetGateHit((feature) => track(EVENTS.PREMIUM_GATE_HIT, { feature }));
@@ -58,6 +60,12 @@ configure({
   onWatchlistSave: ({ tmdb_id, media_type, source }) => {
     track(EVENTS.WATCHLIST_SAVED, { tmdb_id, media_type, source, already_saved: false });
     if (source === 'onboarding') return;
+    // Every new save says so, from the one place they all pass through. For You
+    // has its own "Saved · Undo" line on the card, and a status move names the
+    // move instead (TitleStageB.tsx).
+    if (source !== 'for_you' && source !== 'title_status') confirmDone(FOR_YOU.savedToast);
+    // For You shows its own line, so it gets the tap alone.
+    else if (source === 'for_you') tapDone();
     notifyPendingWatchQueued({ tmdb_id, media_type, source });
   },
   onWatchlistRemove: ({ tmdb_id, media_type, source }) =>
@@ -77,6 +85,8 @@ configure({
       { list_id, tmdb_id, media_type }),
   onCustomListVisibility: ({ list_id, visibility, is_public }) =>
     track(EVENTS.LIST_VISIBILITY_CHANGED, { list_id, visibility, is_public }),
+  onFavourite: ({ tmdb_id, media_type, favourited }) =>
+    track(favourited ? EVENTS.FAVOURITE_ADDED : EVENTS.FAVOURITE_REMOVED, { tmdb_id, media_type }),
   onFollowRequestDecision: ({ target_user_id, approved }) =>
     track(approved ? EVENTS.FOLLOW_REQUEST_APPROVED : EVENTS.FOLLOW_REQUEST_DECLINED, { target_user_id }),
   onBlock: ({ blocked }) =>

@@ -14,9 +14,10 @@
  * says what is on. A row's arrow opens that shelf whole, as a grid or as rows,
  * and a list opens here too, because the phone has no page per list.
  *
- * Insights has a row in the mockup. It is behind its own switch in
- * @plot/core/features.js (INSIGHTS_ENABLED) and appears here when that is on.
- * The Insights card names the watching type the Insights page last worked out (insightsTypeKey).
+ * Favorites and Insights have a row each in the mockup. Both are behind their
+ * own switches in @plot/core/features.js (FAVOURITES_ENABLED,
+ * INSIGHTS_ENABLED) and appear here when those are on. The Insights card names
+ * the watching type the Insights page last worked out (insightsTypeKey).
  *
  * "Only on my services" looks each title up live, a batch at a time
  * (@plot/core/useLibraryAvailability.js): where a title streams is not kept
@@ -38,7 +39,7 @@ import { HISTORY_STAGE_B } from '@plot/core/copy/historyStageB.js';
 import { SMART_LIST_STAGE_B } from '@plot/core/copy/smartListStageB.js';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
-  libraryFilterCount, libraryFiltersAppliedProps, libraryGenres, libraryItem, libraryKinds, libraryListCard, libraryPage, libraryPrefsKey,
+  libraryFavorites, libraryFilterCount, libraryFiltersAppliedProps, libraryGenres, libraryItem, libraryKinds, libraryListCard, libraryPage, libraryPrefsKey,
   libraryServiceCandidates, libraryShelvesWithMedia, sameLibraryFilters,
   parseLibraryPrefs, LIBRARY_DECADES, LIBRARY_RATINGS, LIBRARY_SORTS, LIBRARY_VIEWS, NO_LIBRARY_FILTERS,
   type LibraryDecade, type LibraryEntry, type LibraryFilters, type LibraryItem, type LibraryKind, type LibraryMediaItem, type LibraryRating, type LibrarySort,
@@ -52,7 +53,7 @@ import { useGenres } from '@plot/core/useGenres.js';
 import { pickerProviderIds } from '@plot/core/tonightPicker.js';
 import { DEFAULT_REGION } from '@plot/core/regions.js';
 import { insightsTypeKey } from '@plot/core/insights.js';
-import { INSIGHTS_ENABLED, MEDIA_CATALOG_ENABLED } from '@plot/core/features.js';
+import { FAVOURITES_ENABLED, INSIGHTS_ENABLED, MEDIA_CATALOG_ENABLED } from '@plot/core/features.js';
 import { buildTitleShareUrl } from '@plot/core/sharing.js';
 import { SHARING } from '@plot/core/copy/sharing.js';
 import { titleCount } from '@plot/core/listCollections.js';
@@ -73,6 +74,7 @@ import { TAB_BAR_CLEARANCE } from '../../lib/tabBar';
 import { PREMIUM_SETTINGS_PATH } from '../../lib/premium';
 import { readStorage, writeStorage } from '../../lib/storage';
 import { shareLink } from '../../lib/share';
+import { favoriteWords } from '../../lib/spelling';
 import { posterUrl, Palette, fontFamily, fontSize, palettes, radii, spacing } from '../../lib/tokens';
 import { track, EVENTS } from '../../lib/analytics';
 import { chooseAction } from '../../lib/actionSheet';
@@ -128,14 +130,19 @@ type ListCardData = { id: string; name: string; count: number; covers: string[] 
 type Showing = 'page' | Shelf | 'lists';
 type ContinueItem = { tmdbId: number; title: string; posterPath: string | null; season: number; episode: number; progress: number };
 
-export default function LibraryStageB() {
+/**
+ * `embedded`: shown inside the profile tab (YouStageB), which draws your
+ * picture, your name and the Library / Activity / Insights switch above it.
+ * `onSubView` tells that shell when a shelf or a list is open, so it steps aside.
+ */
+export default function LibraryStageB({ embedded = false, onSubView }: { embedded?: boolean; onSubView?: (open: boolean) => void } = {}) {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const { width } = useWindowDimensions();
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const { open: openPanel } = useMediaPanel();
-  const { userId, user, watchlist, watching, history, customLists, profile, screenReadOnly, planAccess, refreshProfile } = useAppData();
+  const { userId, user, watchlist, watching, history, favorites, customLists, profile, screenReadOnly, planAccess, refreshProfile } = useAppData();
   // The kinds their free plan has made read-only get a quiet tag on their chip.
   const readOnlyKinds = KINDS.filter(id => id !== 'all' && !canTrack(planAccess, id));
   const [kind, setKind] = useState<LibraryKind>('all');
@@ -250,6 +257,11 @@ export default function LibraryStageB() {
   const { items: continueItems } = useContinueWatching(watching.items ?? NO_ROWS, fetchContinueWatchingTv) as { items: ContinueItem[] };
   const pickUp = !narrowed && (kind === 'all' || kind === 'tv') ? continueItems[0] ?? null : null;
 
+  const favoriteItems: LibraryItem[] = useMemo(() => {
+    if (!FAVOURITES_ENABLED) return NO_ROWS;
+    return libraryFavorites(favorites?.favorites, { kind, query, filters, sort: prefs.sort }) as LibraryItem[];
+  }, [favorites?.favorites, kind, query, filters, prefs.sort]);
+
   // The watching type the Insights page last worked out, for the Insights card.
   // Read each time the tab comes back into view: the Library stays mounted under the Insights page.
   const [typeName, setTypeName] = useState<string | null>(null);
@@ -322,6 +334,7 @@ export default function LibraryStageB() {
   const nothingSaved = !narrowed && kind === 'all' && page.total === 0 && lists.length === 0;
   const back = () => { if (openList) setOpenListId(null); else setView('page'); };
   const onPage = view === 'page' && !openList;
+  useEffect(() => { onSubView?.(!onPage); }, [onPage, onSubView]);
 
   // How far "only on my services" has got, while there is more to look up.
   const servicesLine = settling ? (
@@ -333,12 +346,43 @@ export default function LibraryStageB() {
     </View>
   ) : null;
 
+  const tools = (
+    <View style={styles.tools}>
+      <TouchableOpacity
+        style={styles.tool}
+        onPress={openSheet}
+        accessibilityRole="button"
+        accessibilityLabel={filterCount > 0 ? PG.filtersOn(filterCount) : PG.sortAndFilter}
+      >
+        <Icon name="sort" size={20} color={colors.textPrimary} />
+        {filterCount > 0 ? (
+          <View style={styles.toolBadge} pointerEvents="none">
+            <Text style={styles.toolBadgeText}>{filterCount}</Text>
+          </View>
+        ) : null}
+      </TouchableOpacity>
+      {screenReadOnly ? null : (
+        <TouchableOpacity style={styles.tool} onPress={requestCreate} accessibilityRole="button" accessibilityLabel={L.newList}>
+          <Icon name="plus" size={20} color={colors.textPrimary} />
+        </TouchableOpacity>
+      )}
+      <TouchableOpacity
+        style={styles.tool}
+        onPress={toggleSearch}
+        accessibilityRole="button"
+        accessibilityLabel={PG.search}
+        accessibilityState={{ expanded: searching }}
+      >
+        <Icon name={searching ? 'close' : 'search'} size={20} color={colors.textPrimary} />
+      </TouchableOpacity>
+    </View>
+  );
   const chips = (
     <ScrollView
       horizontal
       showsHorizontalScrollIndicator={false}
-      style={styles.bleed}
-      contentContainerStyle={styles.chips}
+      style={embedded ? styles.bleedStart : styles.bleed}
+      contentContainerStyle={embedded ? styles.chipsEmbedded : styles.chips}
       accessibilityRole="radiogroup"
       accessibilityLabel={L.kindsLabel}
     >
@@ -368,56 +412,34 @@ export default function LibraryStageB() {
     <>
       <ScrollView
         style={styles.screen}
-        contentContainerStyle={[styles.page, { paddingTop: insets.top + spacing.sm, paddingBottom: insets.bottom + TAB_BAR_CLEARANCE + spacing.xl }]}
+        contentContainerStyle={[styles.page, { paddingTop: (embedded && onPage ? 0 : insets.top) + spacing.sm, paddingBottom: insets.bottom + TAB_BAR_CLEARANCE + spacing.xl }]}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
       >
         {onPage ? (
           <View style={styles.top}>
+            {/* Inside the profile tab your picture is already above this, so the
+                tools sit at the end of the chips row, not on a row alone (Savannah, 27 Dec 2026). */}
+            {embedded ? null : (
             <View style={styles.head}>
-              <TouchableOpacity
-                style={styles.avatar}
-                activeOpacity={0.8}
-                onPress={() => router.push('/(app)/profile' as Href)}
-                hitSlop={HIT}
-                accessibilityRole="button"
-                accessibilityLabel={PG.openProfile}
-              >
-                {profile?.avatar_url
-                  ? <Image source={{ uri: profile.avatar_url }} style={styles.avatarImage} />
-                  : <Text style={styles.avatarInitial}>{initial}</Text>}
-              </TouchableOpacity>
-              <View style={styles.tools}>
+              {(
                 <TouchableOpacity
-                  style={styles.tool}
-                  onPress={openSheet}
+                  style={styles.avatar}
+                  activeOpacity={0.8}
+                  onPress={() => router.push('/(app)/profile' as Href)}
+                  hitSlop={HIT}
                   accessibilityRole="button"
-                  accessibilityLabel={filterCount > 0 ? PG.filtersOn(filterCount) : PG.sortAndFilter}
+                  accessibilityLabel={PG.openProfile}
                 >
-                  <Icon name="sort" size={20} color={colors.textPrimary} />
-                  {filterCount > 0 ? (
-                    <View style={styles.toolBadge} pointerEvents="none">
-                      <Text style={styles.toolBadgeText}>{filterCount}</Text>
-                    </View>
-                  ) : null}
+                  {profile?.avatar_url
+                    ? <Image source={{ uri: profile.avatar_url }} style={styles.avatarImage} />
+                    : <Text style={styles.avatarInitial}>{initial}</Text>}
                 </TouchableOpacity>
-                {screenReadOnly ? null : (
-                  <TouchableOpacity style={styles.tool} onPress={requestCreate} accessibilityRole="button" accessibilityLabel={L.newList}>
-                    <Icon name="plus" size={20} color={colors.textPrimary} />
-                  </TouchableOpacity>
-                )}
-                <TouchableOpacity
-                  style={styles.tool}
-                  onPress={toggleSearch}
-                  accessibilityRole="button"
-                  accessibilityLabel={PG.search}
-                  accessibilityState={{ expanded: searching }}
-                >
-                  <Icon name={searching ? 'close' : 'search'} size={20} color={colors.textPrimary} />
-                </TouchableOpacity>
-              </View>
+              )}
+              {tools}
             </View>
-            <Text style={styles.heading} numberOfLines={1} accessibilityRole="header">{PG.heading}</Text>
+            )}
+            {embedded ? null : <Text style={styles.heading} numberOfLines={1} accessibilityRole="header">{PG.heading}</Text>}
             {searching ? (
               <SearchField
                 value={query}
@@ -430,7 +452,12 @@ export default function LibraryStageB() {
                 returnKeyType="search"
               />
             ) : null}
-            {chips}
+            {embedded ? (
+              <View style={styles.chipsRow}>
+                <View style={styles.chipsFill}>{chips}</View>
+                {tools}
+              </View>
+            ) : chips}
             {narrowed ? (
               <View style={styles.filtersLine} accessibilityLiveRegion="polite">
                 <Text style={styles.filtersText} numberOfLines={1}>{PG.filtersLine(page.total, filterNames)}</Text>
@@ -520,7 +547,8 @@ export default function LibraryStageB() {
                 />
               ))}
 
-              {INSIGHTS_ENABLED && shelves.watched.length > 0 && !narrowed ? (
+              {/* Inside the profile tab Insights is its own view, one tap away. */}
+              {INSIGHTS_ENABLED && !embedded && shelves.watched.length > 0 && !narrowed ? (
                 <View style={styles.section}>
                   <SectionHead title={PG.insights.title} sub={PG.insights.sub} onOpen={() => router.push('/(app)/insights' as Href)} openLabel={PG.insights.open} styles={styles} colors={colors} />
                   <TouchableOpacity style={styles.insights} activeOpacity={0.9} onPress={() => router.push('/(app)/insights' as Href)} accessibilityRole="button" accessibilityLabel={PG.insights.open}>
@@ -542,6 +570,13 @@ export default function LibraryStageB() {
                     </View>
                   </TouchableOpacity>
                 </View>
+              ) : null}
+
+              {FAVOURITES_ENABLED ? (
+                <PosterShelf
+                  title={favoriteWords(profile?.region).plural as string}
+                  tiles={tiles(favoriteItems)}
+                />
               ) : null}
 
               {lists.length > 0 && !narrowed ? (
@@ -578,8 +613,10 @@ export default function LibraryStageB() {
                       hitSlop={{ top: 7, bottom: 7 }}
                       accessibilityRole="radio"
                       accessibilityState={{ selected: on }}
+                      accessibilityLabel={VIEW_LABELS[id]}
                     >
-                      <Text style={[styles.viewText, on && styles.viewTextOn]} numberOfLines={1}>{VIEW_LABELS[id]}</Text>
+                      {/* Icons, not the words Grid and List (Savannah, 27 Dec 2026); the words are still spoken. */}
+                      <Icon name={id} size={18} color={on ? colors.textPrimary : colors.textMuted} />
                     </TouchableOpacity>
                   );
                 })}
@@ -754,7 +791,7 @@ function GridCard({ item, width, onOpen, onUnsave, styles, colors }: {
         </TouchableOpacity>
         {onUnsave ? (
           <TouchableOpacity style={[styles.save, styles.saveOnArt]} onPress={onUnsave} hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }} accessibilityRole="button" accessibilityLabel={L.unsave(item.title)}>
-            <Icon name="bookmark" size={16} color={colors.imageTextPrimary} filled />
+            <Icon name="bookmark" size={16} color={colors.onAccentFill} filled />
           </TouchableOpacity>
         ) : null}
       </View>
@@ -869,6 +906,10 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
   top: { gap: 14 },
   // A sideways row runs to the screen's edges; its first item lines up with the page.
   bleed: { flexGrow: 0, marginHorizontal: -spacing.lg },
+  bleedStart: { flexGrow: 0, marginLeft: -spacing.lg },
+  chipsRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, marginRight: -spacing.sm },
+  chipsFill: { flex: 1, minWidth: 0 },
+  chipsEmbedded: { flexDirection: 'row', gap: spacing.sm, paddingLeft: spacing.lg, paddingRight: spacing.sm },
 
   // ── Your picture, then Sort and filter, New list and Search ──
   head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm, minHeight: 44 },
@@ -883,7 +924,7 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
   filtersText: { flex: 1, minWidth: 0, fontFamily: fontFamily.sansMedium, fontSize: fontSize.sm, lineHeight: 18, color: colors.textSecondary },
   back: { marginLeft: -4, padding: 4 },
   heading: { fontFamily: fontFamily.display, fontSize: 32, lineHeight: 36, letterSpacing: -0.64, color: colors.textPrimary },
-  tools: { flexDirection: 'row', gap: spacing.xs },
+  tools: { flexDirection: 'row' },
   tool: { width: 44, height: 44, borderRadius: radii.pill, alignItems: 'center', justifyContent: 'center' },
 
   // ── Kind chips ──
@@ -900,7 +941,7 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
   moreText: { fontFamily: fontFamily.sansMedium, fontSize: fontSize.sm, color: colors.textSecondary },
   count: { flexShrink: 1, fontFamily: fontFamily.sansBold, fontSize: fontSize.md, lineHeight: 22, color: colors.textSecondary },
   views: { flexDirection: 'row', gap: spacing.xs, padding: spacing.xs, borderRadius: radii.pill, backgroundColor: colors.surface },
-  viewOption: { paddingVertical: 6, paddingHorizontal: 14, borderRadius: radii.pill },
+  viewOption: { width: 36, height: 30, alignItems: 'center', justifyContent: 'center', borderRadius: radii.pill },
   viewOptionOn: { backgroundColor: colors.surfaceRaised },
   viewText: { fontFamily: fontFamily.sansMedium, fontSize: fontSize.sm, lineHeight: 18, color: colors.textSecondary },
   viewTextOn: { color: colors.textPrimary },
@@ -910,7 +951,8 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
   cover: { aspectRatio: 2 / 3, borderRadius: radii.md, overflow: 'hidden', backgroundColor: colors.surfaceSunken },
   coverTitle: { position: 'absolute', left: spacing.md, right: spacing.md, bottom: spacing.md, fontFamily: fontFamily.displaySemi, fontSize: 16, lineHeight: 22, color: colors.textPrimary },
   save: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
-  saveOnArt: { position: 'absolute', top: spacing.sm, right: spacing.sm, backgroundColor: ON_ART },
+  // Everything on this shelf is saved, so it is the pink circle with the solid glyph (Savannah, 28 Dec 2026).
+  saveOnArt: { position: 'absolute', top: spacing.sm, right: spacing.sm, backgroundColor: colors.accentFill },
   saveInRow: { backgroundColor: colors.surfaceRaised },
   cardTitle: { marginTop: spacing.sm, fontFamily: fontFamily.sansBold, fontSize: fontSize.md, lineHeight: 22, color: colors.textPrimary },
   cardMeta: { fontFamily: fontFamily.sansMedium, fontSize: fontSize.sm, lineHeight: 18, color: colors.textSecondary },

@@ -3,6 +3,8 @@
 // differ by region (favourite) are passed in from spelling.js by the caller,
 // never hardcoded here.
 
+import { COMMON } from './common.js';
+
 export const FINISHING_TOUCHES = {
   title: 'Finishing touches',
   count: (done, total) => `${done} of ${total}`,
@@ -38,7 +40,7 @@ export const FINISHING_TOUCHES = {
     import: {
       title: 'Bring your history over',
       sub: 'From Letterboxd, Trakt, Netflix or Plex.',
-      cta: 'Import',
+      cta: COMMON.import,
       doneSub: 'History imported',
     },
     people: {

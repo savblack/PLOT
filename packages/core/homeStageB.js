@@ -11,7 +11,7 @@
 // tick from real data (titles saved, services chosen, alerts on), never from
 // a tap on the card.
 
-import { pickKind, PICK_TARGET } from './onboardingPick5.js';
+import { pickKind } from './onboardingPick5.js';
 import { continueShelf, libraryCard, releaseDay } from './mediaShelves.js';
 import { statusLabel } from './mediaCatalog.js';
 import { CATALOG_SEARCH } from './copy/searchPalette.js';
@@ -22,8 +22,8 @@ import { hidesTrackControls, typeGroupFor } from './freeType.js';
 /** Order on the card. */
 export const HOME_SETUP_STEP_IDS = /** @type {const} */ (['titles', 'services', 'alerts']);
 
-/** Titles the first step asks for. The same five Pick 5 asks for. */
-export const HOME_SETUP_TITLE_TARGET = PICK_TARGET;
+// The first step has no number (Savannah, 27 Dec 2026): one title, book or
+// game ticks it, the same rule onboarding's Continue follows. It asked for five before.
 
 /** Rows in Up next. */
 export const HOME_UP_NEXT_LIMIT = 3;
@@ -75,23 +75,26 @@ export function serialiseHomeSetup(state) {
  */
 
 /**
- * @param {{ titlesCount?: number, servicesCount?: number, alertsOn?: boolean }} signals
- *   titlesCount: titles saved, being watched or logged. servicesCount:
- *   streaming services on the profile. alertsOn: alerts reach this person.
+ * @param {{ titlesCount?: number, servicesCount?: number, alertsOn?: boolean, servicesStep?: boolean }} signals
+ *   titlesCount: titles saved, being watched or logged, books and games included. servicesCount:
+ *   streaming services on the profile. alertsOn: alerts reach this person. servicesStep: false
+ *   where picking services is asked somewhere else (iPhone asks on the Top 10 chart;
+ *   Savannah, 27 Dec 2026), so the card has two steps.
  * @returns {{ steps: HomeSetupStep[], doneCount: number, total: number, allDone: boolean, titlesCount: number }}
  */
-export function deriveHomeSetup({ titlesCount = 0, servicesCount = 0, alertsOn = false } = {}) {
+export function deriveHomeSetup({ titlesCount = 0, servicesCount = 0, alertsOn = false, servicesStep = true } = {}) {
   const count = Math.max(0, Math.floor(Number(titlesCount) || 0));
   /** @type {Record<HomeSetupStepId, boolean>} */
   const done = {
-    titles: count >= HOME_SETUP_TITLE_TARGET,
+    titles: count > 0,
     services: Number(servicesCount) > 0,
     alerts: alertsOn === true,
   };
-  const firstOpen = HOME_SETUP_STEP_IDS.find(id => !done[id]);
-  const steps = HOME_SETUP_STEP_IDS.map((id, i) => ({ id, number: i + 1, done: done[id], current: id === firstOpen }));
+  const ids = servicesStep ? HOME_SETUP_STEP_IDS : HOME_SETUP_STEP_IDS.filter(id => id !== 'services');
+  const firstOpen = ids.find(id => !done[id]);
+  const steps = ids.map((id, i) => ({ id, number: i + 1, done: done[id], current: id === firstOpen }));
   const doneCount = steps.filter(s => s.done).length;
-  return { steps, doneCount, total: steps.length, allDone: doneCount === steps.length, titlesCount: Math.min(count, HOME_SETUP_TITLE_TARGET) };
+  return { steps, doneCount, total: steps.length, allDone: doneCount === steps.length, titlesCount: count };
 }
 
 /**
@@ -99,7 +102,7 @@ export function deriveHomeSetup({ titlesCount = 0, servicesCount = 0, alertsOn =
  * new, and with nothing added yet they are on the 'skipped' face.
  *
  * `readOnly`: movies and TV are read-only on their free plan (freeType.js
- * screenReadOnly). The card and the 'Tap + to save' shelf are all about
+ * screenReadOnly). The card and the save-from-the-shelf rail are all about
  * adding titles, which the database would refuse, so they get the returning
  * Home instead.
  * @param {{ setup: { allDone: boolean }, state: HomeSetupState, titlesCount?: number, readOnly?: boolean }} input
@@ -124,17 +127,6 @@ export function countOwnTitles(...lists) {
     }
   }
   return seen.size;
-}
-
-/**
- * @param {Date} [now]
- * @returns {'morning' | 'afternoon' | 'evening'}
- */
-export function greetingPart(now = new Date()) {
-  const hour = now.getHours();
-  if (hour >= 5 && hour < 12) return 'morning';
-  if (hour >= 12 && hour < 17) return 'afternoon';
-  return 'evening';
 }
 
 /** "2h 46m", "58m". Empty when there is no runtime. @param {number | null | undefined} minutes */

@@ -22,6 +22,8 @@ import { IconCheck } from './icons';
 import { Avatar } from './Avatar';
 import { supabase } from '../lib/supabase';
 import { useTheme } from '../contexts/ThemeContext';
+import { useAppData } from '../contexts/AppDataContext';
+import { favoriteWords } from '../lib/spelling';
 import { Palette, fontFamily, fontSize, spacing, radii } from '../lib/tokens';
 import { PUBLIC_PROFILE_PAGE } from '@plot/core/copy/publicProfilePage.js';
 import { PROFILE_PRIVACY } from '@plot/core/copy/profilePrivacy.js';
@@ -43,6 +45,11 @@ export default function EditProfileModal({
 }) {
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
+  // Region lives on the viewer's own profile row; the public-profile shape
+  // this sheet is handed doesn't carry it, which spelled this "Favorites"
+  // while My Lists said "Favourites" two taps away.
+  const { profile: viewerProfile } = useAppData();
+  const fw = favoriteWords(viewerProfile?.region);
 
   const [displayName, setDisplayName] = useState(current.display_name || '');
   const [bio, setBio]                 = useState(current.bio || '');
@@ -204,7 +211,7 @@ export default function EditProfileModal({
                         <IconCheck size={12} color="#fff" strokeWidth={3} />
                       )}
                     </View>
-                    <Text style={styles.sectionLabel}>{label}</Text>
+                    <Text style={styles.sectionLabel}>{key === 'favourites' ? fw.plural : label}</Text>
                   </TouchableOpacity>
                 );
               })}

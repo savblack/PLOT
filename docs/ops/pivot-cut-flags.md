@@ -60,12 +60,16 @@ untouched.
 | `INSIGHTS_ENABLED` (**back on since 21 Dec 2026**) | Insights page and its menu item | The stats beside History, and the titles behind each stat (free for every account since 18 Dec 2026) |
 | `BROWSE_ENABLED` | Browse page (titles sharing a keyword); keyword chips on a title become plain labels | Genre chips, which open Home filtered to that genre |
 | `TALENT_PAGES_ENABLED` (**back on since 13 Dec 2026**) | Person pages and the person panel; people in search; cast and crew names become plain text | The names and photos themselves |
-| `PUBLIC_PROFILES_ENABLED` | Profile pages and their History and Lists sections; "View your profile"; the profile link and share rows in Settings; accounts in search; the profile link in share-card captions (it points at Plot instead) | Name, username, photo and email in Settings. The two privacy controls (public or private profile, who sees the watchlist). A list shared by link |
-| `FOLLOWS_ENABLED` | Your people page, its Home shelf and suggestions, follow requests, follow rows in Notifications, the "find friends" first-run step | Nothing |
-| `TOP_FIVE_ENABLED` | Top 5 section and tab in My Lists, "Add to Top 5" on a title, Top 5 rows in search, the Top 5 share cards | Nothing |
+| `PUBLIC_PROFILES_ENABLED` (**back on since 28 Dec 2026**, Savannah) | Profile pages and their History and Lists sections; "View your profile"; the profile link and share rows in Settings; accounts in search; the profile link in share-card captions (it points at Plot instead) | Name, username, photo and email in Settings. The two privacy controls (public or private profile, who sees the watchlist). A list shared by link |
+| `FOLLOWS_ENABLED` (**back on since 28 Dec 2026**, Savannah) | Your people page, its Home shelf and suggestions, follow requests, follow rows in Notifications, the "find friends" first-run step | Nothing |
+| `TOP_FIVE_ENABLED` (still off: switched on and dropped again on 28 Dec 2026, Savannah, while the concept is rethought) | Top 5 section and tab in My Lists, "Add to Top 5" on a title, Top 5 rows in search, the Top 5 share cards | Nothing |
 | `CUSTOM_LOOKS_ENABLED` (**back on since 21 Dec 2026**) | Themes gallery and theme chips, app icon picker, pinned shelves on Home, custom artwork | Light, Dark and System. The free Customize Home (shelf order, hidden shelves, density, card style) |
 | `PERSON_ALERTS_ENABLED` (**back on since 23 Dec 2026, worked out on the device**) | Following an actor or director (Follow on a person's page and panel; cast and crew in the iPhone title panel) and the alerts about their new work in Notifications | The free episode and streaming alerts |
 | `SEASON_READY_ALERTS_ENABLED` (split from `PERSON_ALERTS_ENABLED` on 23 Dec 2026) | Whole-season-ready alerts: the alert button on a show, its list in Settings, `season_ready` rows in Notifications | Nothing |
+
+Public profiles and follows went back on together on 28 Dec 2026. What
+that did not bring back by itself is listed under "Back on 28 Dec 2026: what is
+still outstanding" below. Read it before relying on either.
 
 `NEW_RELEASES_PAGE_ENABLED` was removed on 24 Dec 2026: New Releases became the
 New chip on For You (`buildForYouNewCards` in `packages/core/forYou.js`), and
@@ -103,9 +107,9 @@ to be turned off. What was done, and how each piece comes back:
 
 | Server work | State | Follows the switch by itself? | To bring it back |
 |---|---|---|---|
-| `functions/u/[username].js` (server-rendered public profile) | Off. Every handle gets the plain app shell with `noindex` (meta tag and `X-Robots-Tag`), `no-store`, and Supabase is not asked. Not a 404, so an old shared link still opens Plot, which sends it Home | Yes, it imports `PUBLIC_PROFILES_ENABLED` | Flip the switch |
-| `functions/sitemap-profiles.xml.js` | Off. Served as an empty sitemap, Supabase is not asked. `robots.txt` and `sitemap.xml` still point at it | Yes, same import | Flip the switch |
-| pg_cron `premium-alerts-people` (person alerts, and the Your people feed) | **Stays paused.** Person alerts came back on 23 Dec 2026 without it: they are worked out on the device (see "Person alerts on the device" below). Its old `person_release` rows stay hidden | No. The database cannot read `features.js` | Not planned while production is on the free plan. It called TMDB for every followed person every day. The un-pause would be: `select cron.alter_job(job_id := jobid, active := true) from cron.job where jobname = 'premium-alerts-people';` |
+| `functions/u/[username].js` (server-rendered public profile) | **On since 28 Dec 2026.** A public profile renders its snapshot and can be indexed again. With the switch off, every handle gets the plain app shell with `noindex` (meta tag and `X-Robots-Tag`), `no-store`, and Supabase is not asked. Not a 404, so an old shared link still opens Plot, which sends it Home | Yes, it imports `PUBLIC_PROFILES_ENABLED` | Done |
+| `functions/sitemap-profiles.xml.js` | **On since 28 Dec 2026.** Lists public profiles again. With the switch off it is an empty sitemap and Supabase is not asked. `robots.txt` and `sitemap.xml` point at it either way | Yes, same import | Done |
+| pg_cron `premium-alerts-people` (the Your people feed; it also writes hidden `person_release` rows) | **Running again once `20261228130100_resume_people_feed_job.sql` has merged** (Savannah, 28 Dec 2026). Paused from 4 Dec 2026 until then. Person alerts do not depend on it: they are worked out on the device (see "Person alerts on the device" below), and its `person_release` rows stay hidden | No. The database cannot read `features.js` | To pause it again: `select cron.alter_job(job_id := jobid, active := false) from cron.job where jobname = 'premium-alerts-people';` in a migration. It calls TMDB for every followed person every day. |
 | pg_cron `premium-alerts-seasons` (season-ready alerts) | Paused, same migration | No | A migration, in the same change as `SEASON_READY_ALERTS_ENABLED`: the same line, for `premium-alerts-seasons` |
 | pg_cron `alert-email-delivery` (the "also email me" option; its app switch was deleted on 21 Dec 2026) | Removed on 22 Dec 2026 by `20261222100200_remove_alert_email_job.sql`, with its two edge functions. It was never switched on: each daily run planned and sent nothing | No | Not planned. The code is in git history before that migration |
 
@@ -121,12 +125,13 @@ Left running on purpose:
   recurring supporter keeps paying. Turning it off would lose real payments
   and the badge that stays visible.
 - `people-feed-refresh` is not a scheduled job. The apps call it after a
-  follow only while `FOLLOWS_ENABLED` is on (it fills the Your people feed, which
-  is hidden), so nothing calls it today even though Follow is back.
+  follow only while `FOLLOWS_ENABLED` is on (it fills the Your people feed). The
+  switch is back on since 28 Dec 2026, so a Premium account's follow calls it
+  again.
 - Follow, follow-request and Top 5 tables, RPCs and their notification
-  triggers. They run only when someone uses the hidden feature, which no
-  screen offers now. The rows they would write are not listed
-  (`HIDDEN_NOTIFICATION_TYPES`).
+  triggers. They run only when someone uses the feature. Since 28 Dec 2026
+  the screens offer it again and the follow rows are listed in Notifications
+  (`HIDDEN_NOTIFICATION_TYPES` no longer names them).
 - The free alerts: `new-episode-notifications`, `movie-release-notifications`,
   `streaming-arrival-alerts`, `send-push`, `push-receipts`. Also
   `smart-list-digest` and `refresh-premium-badges`. (`episode-drop-alerts` was
@@ -144,6 +149,43 @@ Copy that still names a hidden feature and is being rewritten separately:
 `packages/core/copy/plansPage.js` (the Premium feature lists on web's Plans
 page and in iPhone Settings, Billing), `packages/core/upgradeSheet.js`, and the
 marketing site.
+
+### Back on 28 Dec 2026: what is still outstanding
+
+Savannah asked for public profiles, follows and Top 5 back on 28 Dec 2026, then
+dropped Top 5 again the same day to rethink it. The profile and follows switches
+are `true`; `TOP_FIVE_ENABLED` is `false`. The switches only bring back what the apps draw. These
+did not come back with them, and each needs its own decision:
+
+1. **Another person's History on their profile: fixed by
+   `20261228130000_reopen_profile_history_reads.sql`** (Savannah said yes on
+   28 Dec 2026). `20261222230000_close_cross_user_review_reads.sql` had made
+   `history` and `feed_posts` readable by their owner only, so a visitor saw a
+   watched count of 0, no recent titles and no average rating. The new
+   migration puts the two select policies back as they were. It reopens, on
+   purpose, what the old one closed: a public profile's review text and ratings
+   are readable through the API (a private profile's by accepted followers
+   only, nobody's across a block). `scripts/staging-review-access-test.sql`
+   proves all of that from four viewpoints. It takes effect when the branch
+   merges.
+2. **The Your people feed: the daily job is restarted by
+   `20261228130100_resume_people_feed_job.sql`** (Savannah said yes on 28 Dec
+   2026). Your people reads `people_feed`. `people-feed-refresh` fills it for
+   one person when a Premium account follows them, and only the daily job
+   `premium-alerts-people` refreshes it afterwards. Running again, the job
+   calls TMDB for every followed person every day and writes `person_release`
+   rows again (kept hidden, never pushed). `premium-alerts-seasons` stays
+   paused. It takes effect when the branch merges.
+3. **Community guidelines.** `apps/website/community.html` and
+   `apps/web/src/pages/CommunityPage.jsx` say reports go by email only and have
+   no Blocking section. See the next section.
+4. **App Review notes.** `docs/launch/app-review-notes.md` still tells Apple
+   that every profile is private, which is true of the build Apple has and not
+   of the next one.
+5. **Top 5 stays hidden, and has no editor on Stage B.** The Top 5 podium was
+   part of the old My Lists screens. Web's `TopFiveSection` (`ListSections.jsx`)
+   and iPhone's `TopTenSection.tsx` are not drawn by any Stage B screen, so
+   whatever replaces Top 5 needs a new editor before its switch goes on.
 
 ### Wording that changed while follows are hidden
 
@@ -203,8 +245,9 @@ Following people and their alerts came back without the server job. What runs:
 - Following is still Premium: the `person_alerts` insert policy asks
   `is_premium()`. A Free viewer who taps Follow gets the upgrade sheet
   (reason `alerts`).
-- The People group in Settings stays hidden: its Manage row opens Your people
-  (`FOLLOWS_ENABLED`) and its shows list is season-ready alerts.
+- The People group in Settings was hidden until 28 Dec 2026: its Manage row
+  opens Your people (`FOLLOWS_ENABLED`, back on that day). Its shows list is
+  season-ready alerts and stays hidden.
 - Since 24 Dec 2026 directors count everywhere: a person's page lists the films
   they directed and the series they created (`dedupedScreenCredits` in
   `packages/core/talentCredits.js`), and the Director row on a film's page opens
@@ -221,7 +264,8 @@ Following people and their alerts came back without the server job. What runs:
 
 ### Tests
 
-- `packages/core/tests/unit/pivotCutFlags.test.js`: every switch still cut is off, the
+- `packages/core/tests/unit/pivotCutFlags.test.js`: every switch still cut is off,
+  the ones brought back are on (public profiles and follows since 28 Dec 2026), the
   menu is exactly Home, Calendar, Library, Decide, Search, Settings (Library
   is My Lists and History in one place since 4 Dec 2026; see
   `packages/core/tests/unit/library.test.js`).
@@ -233,4 +277,8 @@ Following people and their alerts came back without the server job. What runs:
 - The rule with a switch on is still tested where it lives, by passing the
   "on" argument (`canUseFamily`, `effectiveFamily`, `visibleHomePins`,
   `buildShareCards`, `shareCaption`, `deriveFinishingTouches`,
-  `derivePremiumFirstWeek`, `parsePanelParam`, `parseSearchScope`).
+  `derivePremiumFirstWeek`, `parsePanelParam`, `parseSearchScope`). Since
+  28 Dec 2026 the same tests pass "off" for public profiles and follows
+  (`handleProfilePage`, `handleProfileSitemap`, `homeSectionAvailable`,
+  `shareCaption`, `buildShareCards`, `deriveFinishingTouches`,
+  `derivePremiumFirstWeek`, `parseSearchScope`).

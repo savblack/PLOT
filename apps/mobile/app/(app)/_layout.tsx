@@ -1,35 +1,23 @@
 import { Tabs } from 'expo-router';
-import { StyleSheet } from 'react-native';
+import { Image, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { BlurView } from 'expo-blur';
 import { useTheme } from '../../contexts/ThemeContext';
-import { spacing, palettes, stageBGlass } from '../../lib/tokens';
+import { fontFamily, palettes } from '../../lib/tokens';
+import { useAppData } from '../../contexts/AppDataContext';
+import { LIBRARY_STAGE_B } from '@plot/core/copy/libraryStageB.js';
+import GlassSurface from '../../components/GlassSurface';
+import { TrailerHostProvider } from '../../components/stageB/TrailerHost';
+import { DescribeButtonProvider } from '../../components/stageB/DescribeButton';
+import { FOR_YOU_TRAILERS_ENABLED } from '../../lib/launchFeatures';
 import { STAGE_B_NAV_ITEMS } from '@plot/core/navigation.js';
 import Icon from '../../components/Icon';
-import { TAB_BAR_HEIGHT, tabBarBottom } from '../../lib/tabBar';
+import { TAB_BAR_HEIGHT, TAB_BAR_INSET, tabBarBottom } from '../../lib/tabBar';
 import AppIconEntitlement from '../../components/AppIconEntitlement';
 
-// The tab bar's glass. The ultra-thin material
-// lets the page show through, a faint tint keeps the icons readable on busy
-// posters, and a bright top edge reads as light catching glass.
+// The tab bar's glass: the app's one glass surface (components/GlassSurface.tsx),
+// Apple's Liquid Glass on iOS 26 and the system blur before it.
 function StageBTabBarBackground() {
-  const { colors, resolved } = useTheme();
-  const dark = resolved === 'dark';
-  return (
-    <BlurView
-      intensity={55}
-      tint={dark ? 'systemUltraThinMaterialDark' : 'systemUltraThinMaterialLight'}
-      style={[StyleSheet.absoluteFill, {
-        borderRadius: TAB_BAR_HEIGHT / 2,
-        overflow: 'hidden',
-        // Enough body that the grey icons still read over dark artwork (the feeds run
-        // full screen under the bar).
-        backgroundColor: stageBGlass(colors, dark),
-        borderWidth: 1,
-        borderColor: dark ? 'rgba(255,255,255,0.14)' : 'rgba(255,255,255,0.75)',
-      }]}
-    />
-  );
+  return <GlassSurface radius={TAB_BAR_HEIGHT / 2} style={StyleSheet.absoluteFill} interactive />;
 }
 
 // Stage B (issue #1874): the five destinations of web's StageBNav.jsx, from
@@ -47,13 +35,41 @@ const STAGE_B_HIDDEN = [
   'history', 'search', 'profile', 'new-releases', 'u/[username]', 'insights', 'settings',
   'requests', 'notifications', 'tonight', 'watchlist-visibility', 'themes', 'home-layout',
   'app-icon', 'smart-list/[id]', 'smart-lists', 'media/[id]', 'profile-section',
-  'person/[personId]', 'browse', 'your-people', 'people-you-follow',
+  'person/[personId]', 'browse', 'your-people', 'people-you-follow', 'describe',
 ];
 
 // Four tabs on the phone (Savannah, 18 Dec 2026). Search is at the top of every
 // screen, and your profile opens from your picture on the Library page
 // (Figma "Proposal / Library + Profile · Option 1"), so neither has a tab.
-const STAGE_B_PHONE_ITEMS = STAGE_B_NAV_ITEMS.filter(item => item.id !== 'search');
+// The phone's own order (Savannah, 27 Dec 2026): Home, For You, Calendar, then
+// you last (your picture; it opens the profile tab, which holds the Library).
+// Web keeps the order in STAGE_B_NAV_ITEMS.
+const STAGE_B_PHONE_ORDER = ['home', 'for-you', 'calendar', 'my-lists'];
+const STAGE_B_PHONE_ITEMS = STAGE_B_PHONE_ORDER.flatMap(id => STAGE_B_NAV_ITEMS.filter(item => item.id === id));
+
+// The last tab is you: your picture, or your initial on the brand fill, with
+// a ring while you are on it (Savannah, 27 Dec 2026). It opens the profile
+// tab, where the Library lives.
+function TabAvatar({ focused }: { focused: boolean }) {
+  const { colors } = useTheme();
+  const { profile, user } = useAppData();
+  const initial = (profile?.first_name || profile?.username || user?.email || '?').charAt(0).toUpperCase();
+  return (
+    <View style={[tabStyles.ring, { borderColor: focused ? colors.accentText : 'transparent' }]}>
+      <View style={[tabStyles.avatar, { backgroundColor: colors.accentFill }]}>
+        {profile?.avatar_url
+          ? <Image source={{ uri: profile.avatar_url }} style={tabStyles.avatar} />
+          : <Text style={[tabStyles.initial, { color: colors.onAccentFill }]} maxFontSizeMultiplier={1}>{initial}</Text>}
+      </View>
+    </View>
+  );
+}
+
+const tabStyles = StyleSheet.create({
+  ring: { width: 34, height: 34, borderRadius: 17, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
+  avatar: { width: 26, height: 26, borderRadius: 13, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
+  initial: { fontFamily: fontFamily.sansBold, fontSize: 13, lineHeight: 16 },
+});
 
 function StageBTabsLayout() {
   const insets = useSafeAreaInsets();
@@ -61,6 +77,8 @@ function StageBTabsLayout() {
   return (
     <>
       <AppIconEntitlement />
+      <TrailerHostProvider enabled={FOR_YOU_TRAILERS_ENABLED}>
+      <DescribeButtonProvider>
       <Tabs
         // Back returns to the screen you came from. The default ("firstRoute")
         // sent every Back in this group to Home: Insights opened from your
@@ -75,7 +93,7 @@ function StageBTabsLayout() {
           // A floating glass pill, narrower now that there are no words.
           tabBarStyle: {
             position: 'absolute',
-            marginHorizontal: spacing.xxl,
+            marginHorizontal: TAB_BAR_INSET,
             bottom: tabBarBottom(insets.bottom),
             height: TAB_BAR_HEIGHT,
             // The navigator adds the home-indicator inset as padding inside the bar;
@@ -105,14 +123,20 @@ function StageBTabsLayout() {
             key={item.id}
             name={STAGE_B_ROUTES[item.id]}
             options={{
-              title: item.label,
-              tabBarAccessibilityLabel: item.label,
-              tabBarIcon: ({ color }) => <Icon name={item.icon} size={26} color={String(color)} />,
+              // For You loads with the app, so tapping it never shows a loading page (Savannah, 27 Dec 2026).
+              lazy: item.id !== 'for-you',
+              title: item.id === 'my-lists' ? LIBRARY_STAGE_B.page.you.tab : item.label,
+              tabBarAccessibilityLabel: item.id === 'my-lists' ? LIBRARY_STAGE_B.page.you.tab : item.label,
+              tabBarIcon: ({ color, focused }) => (item.id === 'my-lists'
+                ? <TabAvatar focused={focused} />
+                : <Icon name={item.icon} size={26} color={String(color)} />),
             }}
           />
         ))}
         {STAGE_B_HIDDEN.map(name => <Tabs.Screen key={name} name={name} options={{ href: null }} />)}
       </Tabs>
+      </DescribeButtonProvider>
+      </TrailerHostProvider>
     </>
   );
 }

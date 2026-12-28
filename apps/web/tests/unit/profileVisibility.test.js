@@ -102,8 +102,8 @@ test('the list sitemap lists only public lists', async () => {
   });
 });
 
-// Public profiles are hidden (PUBLIC_PROFILES_ENABLED), so the snapshot rules
-// are tested with the switch passed as on. Off is pivotCutServerJobs.test.js.
+// The snapshot rules are tested with the switch (PUBLIC_PROFILES_ENABLED)
+// passed as on, whatever it is set to. Off is pivotCutServerJobs.test.js.
 const profilePage = (context) => handleProfilePage(context, { profilesEnabled: true });
 
 const card = { id: 'test-owner', username: 'sam', display_name: 'Sam', is_public: true, profile_sections: ['recent'] };

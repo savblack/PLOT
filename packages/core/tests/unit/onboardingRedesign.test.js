@@ -13,7 +13,7 @@ const DAY = 24 * 60 * 60 * 1000;
 const NOW = Date.UTC(2026, 9, 3, 12);
 
 test('a step is done only when its data says so', () => {
-  // The full card, with the two follow steps that are hidden for now.
+  // The full card, with both follow steps passed as on.
   const on = { showFriends: true, showPeople: true };
   const fresh = deriveFinishingTouches({ savedCount: 3, followingCount: 0, importDone: false, peopleCount: 0, ...on });
   assert.deepEqual(fresh.steps.map(s => [s.id, s.done]), [
@@ -27,9 +27,15 @@ test('a step is done only when its data says so', () => {
 });
 
 test('with follows and person alerts hidden, the card has no follow steps and can still finish', () => {
-  const card = deriveFinishingTouches({ savedCount: 1, followingCount: 0, importDone: true, peopleCount: 0, progressDone: true });
+  const card = deriveFinishingTouches({ savedCount: 1, followingCount: 0, importDone: true, peopleCount: 0, progressDone: true, showFriends: false, showPeople: false });
   assert.deepEqual(card.steps.map(s => s.id), ['watchlist', 'progress', 'import']);
   assert.equal(card.allDone, true);
+});
+
+test('with follows back on (28 Dec 2026) the card has both follow steps by default', () => {
+  const card = deriveFinishingTouches({ savedCount: 1, followingCount: 0, importDone: true, peopleCount: 0, progressDone: true });
+  assert.deepEqual(card.steps.map(s => s.id), ['watchlist', 'progress', 'friends', 'import', 'people']);
+  assert.equal(card.allDone, false);
 });
 
 test('the progress step stays open after onboarding saves, and ticks once something is logged', () => {

@@ -312,6 +312,21 @@ export function refineLibrary(items, { kind = 'all', query = '', filters = NO_LI
 }
 
 /**
+ * The Favorites shelf of the Library: an account's favourites after the chip,
+ * the search box, the filters and the sort. "Only on my services" leaves them
+ * as they are, because favourites are not looked up for availability.
+ *
+ * @param {unknown[] | null | undefined} rows  rows of user_favourites
+ * @param {{ kind?: LibraryKind, query?: string, filters?: LibraryFilters, sort?: any }} [opts]
+ * @returns {LibraryItem[]}
+ */
+export function libraryFavorites(rows, opts = {}) {
+  const all = (rows ?? []).flatMap(row => { const item = libraryItem(row); return item ? [item] : []; });
+  const filters = opts.filters ? { ...opts.filters, services: false } : undefined;
+  return libraryPage({ want: all, watching: [], watched: [] }, { ...opts, filters }).want;
+}
+
+/**
  * The three shelves of the one-page Library, refined and sorted. A rating
  * belongs to something finished, so while a rating filter is on only Watched
  * has titles: nothing saved or in progress has been rated yet. "Only on my

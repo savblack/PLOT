@@ -90,7 +90,7 @@ test('libraryCard gives every kind the same poster facts, and says what it is in
   const book = libraryCard(row('a', 'book', 'in_progress', { progress_value: 45, progress_unit: 'percent' }, { cover_url: 'https://covers.example/a.jpg' }));
   assert.deepEqual(book, { id: 'a', kind: 'book', title: 'Title a', coverUrl: 'https://covers.example/a.jpg', meta: 'Book · Reading', percent: 45 });
   assert.equal(libraryCard(row('b', 'audiobook', 'planned')).meta, 'Audiobook · Want to listen');
-  assert.equal(libraryCard(row('c', 'game', 'finished')).meta, 'Game · Beaten');
+  assert.equal(libraryCard(row('c', 'game', 'finished')).meta, 'Game · Finished');
 });
 
 test('libraryCard shows a bar only while the item is under way and the amount is known', () => {

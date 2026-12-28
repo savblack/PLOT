@@ -48,6 +48,9 @@ export const SHARE_CARDS = {
   shareCardAria: (what) => `Share ${what} as a card`,
   // On the cards themselves
   site: 'theplot.tv',
+  // The name at the card's foot, as a word with a capital (Savannah, 26 Dec
+  // 2026). The large faint mark behind the card is still the drawn logo.
+  brand: 'Plot',
   // The watching type card says what the Insights page says above the type.
   typeTitle: (basis, year) => (basis === 'year' ? INSIGHTS_VIEW.typeHeadingYear(year) : INSIGHTS_VIEW.typeHeading),
   highlightsTitle: (year, isCurrentYear) => (isCurrentYear ? `Your ${year} so far` : `Your ${year}`),

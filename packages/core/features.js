@@ -1,10 +1,17 @@
 /**
  * Product-level switches shared by web and mobile.
+ *
+ * FAVOURITES_ENABLED: Favorites (the heart): the heart on a title, the
+ * Favorites shelf in Library and on a profile, and the public Favorites page.
+ * Hidden earlier in 2026 for overlapping with the watchlist and deleted on
+ * 21 Dec 2026 (#2066). Back on since 28 Dec 2026 (Savannah), with public
+ * profiles: it is what a profile opens with while Top 5 is rethought.
  */
+export const FAVOURITES_ENABLED = true;
 
 /* ── Pivot cuts (Savannah, 2 Dec 2026) ──────────────────────────────────────
  * Plot keeps its core loop (save, track, discover) and hides the low-use
- * features below. Each switch is off by default and hides its feature on web
+ * features below. Each switch that is off hides its feature on web
  * and on iPhone: every way in is removed, and its page or screen sends you
  * Home, so an old link or bookmark never lands on a dead end. Nothing is
  * deleted: the code, the tables, the saved choices, data export and
@@ -42,8 +49,8 @@ export const BROWSE_ENABLED = false;
 export const TALENT_PAGES_ENABLED = true;
 
 /**
- * PUBLIC_PROFILES_ENABLED: public profiles (/u/:username and its history and
- * lists sections; mobile (app)/u/[username], profile and
+ * PUBLIC_PROFILES_ENABLED: public profiles (/u/:username and its history,
+ * favorites and lists sections; mobile (app)/u/[username], profile and
  * profile-section), "View your profile", the profile link and share rows in
  * Settings, and accounts in search. A single list shared by link
  * (app.theplot.tv/list/<id>) is a separate page and keeps working. Name,
@@ -53,20 +60,32 @@ export const TALENT_PAGES_ENABLED = true;
  * one private must stay reachable. The server-rendered profile page
  * (functions/u/[username].js) and the profile sitemap read this switch too:
  * off, the page is the plain noindex app shell and the sitemap is empty.
+ *
+ * Back on since 28 Dec 2026 (Savannah), with FOLLOWS_ENABLED: the social
+ * side of Plot returns. Reporting and blocking
+ * (useReport.js, useBlocks.js) come back with the profile page.
  */
-export const PUBLIC_PROFILES_ENABLED = false;
+export const PUBLIC_PROFILES_ENABLED = true;
 
 /**
  * FOLLOWS_ENABLED: Your people (/your-people) and its Home shelf and
  * suggestions, follow requests, follow buttons for accounts, and the follow
  * rows in Notifications.
+ *
+ * Back on since 28 Dec 2026 (Savannah). The daily job that keeps the Your
+ * people feed current (premium-alerts-people) is restarted by migration
+ * 20261228130100. See docs/ops/pivot-cut-flags.md.
  */
-export const FOLLOWS_ENABLED = false;
+export const FOLLOWS_ENABLED = true;
 
 /**
  * TOP_FIVE_ENABLED: Top 5 movies and shows: the My Lists section (the `top10`
  * tab on mobile), "Add to Top 5" on a title, the search rows and the Top 5
  * share card.
+ *
+ * Still off. It was switched back on with profiles and follows on 28 Dec 2026
+ * and dropped again the same day (Savannah): the whole concept is being
+ * rethought, and it has no editor on the Stage B screens.
  */
 export const TOP_FIVE_ENABLED = false;
 
@@ -92,8 +111,8 @@ export const CUSTOM_LOOKS_ENABLED = true;
  * Premium account looks at the people it follows, at most once a day and a
  * capped number of people a day, through the TMDB proxy
  * (usePersonAlerts.js, rules in personAlerts.js). The daily server job
- * (premium-alerts-people) stays paused, and its old person_release rows stay
- * hidden: they are worded for the day they were written. Following is still
+ * (premium-alerts-people) runs again for the Your people feed (20261228130100),
+ * but its person_release rows stay hidden: alerts come from the device. Following is still
  * Premium (the database's insert policy asks is_premium()).
  */
 export const PERSON_ALERTS_ENABLED = true;
@@ -144,8 +163,9 @@ export function upgradeReasonAllowed(reason) {
 export const HIDDEN_NOTIFICATION_TYPES = Object.freeze([
   ...(FOLLOWS_ENABLED ? [] : ['follow_request', 'new_follower', 'follow_accepted']),
   // Person alerts are made on the device now (type person_work, never in the
-  // table). The paused server job's person_release rows say "today" about a
-  // day long gone, so they stay hidden whatever the switch says.
+  // table). The server job's person_release rows would repeat them (and its
+  // older ones say "today" about a day long gone), so they stay hidden
+  // whatever the switch says.
   'person_release',
   ...(SEASON_READY_ALERTS_ENABLED ? [] : ['season_ready']),
 ]);
@@ -183,6 +203,16 @@ export const MEDIA_CATALOG_ENABLED = true;
  * this one line.
  */
 export const NEWS_ENABLED = false;
+
+/**
+ * DESCRIBE_SEARCH_ENABLED: the iPhone's enhanced search, "Describe what you
+ * want to watch" (the floating button on Home and For You, its typing sheet,
+ * the answers screen and Home's tip about it). Off since 28 Dec 2026
+ * (Savannah: hide it for now, work on it further and bring it back after
+ * launch). Everything is still in the code: set this to true to show it again.
+ * The button also needs a phone whose own language model is available.
+ */
+export const DESCRIBE_SEARCH_ENABLED = false;
 
 /**
  * STAGE_B_IPHONE_ENABLED: the iPhone app's Stage B switch (the redesign from

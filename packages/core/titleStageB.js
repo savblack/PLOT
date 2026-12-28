@@ -154,6 +154,32 @@ export function titleStatus({ inList = false, isWatching = false, watched = fals
   return inList ? 'want' : 'none';
 }
 
+/** @typedef {'want' | 'watching' | 'watched' | 'dnf' | 'clear'} TitleStatusChoice */
+
+/**
+ * What the "Watch status" menu offers, in order, from where the viewer stands.
+ * Every status is one tap away from every other, so a status picked by
+ * mistake can be changed (Savannah, 26 Dec 2026: a movie had "I've watched"
+ * and nothing else). A movie has no watching state. The status the title
+ * already has is left out, and "Want to watch" is left out while its own
+ * button is on the page (nothing chosen, or saved). `clear` is last and only
+ * for a status that can be cleared. Read-only on the free plan: nothing that
+ * adds, only Clear.
+ * @param {{ status: TitleStatus, isMovie?: boolean, readOnly?: boolean }} input
+ * @returns {TitleStatusChoice[]}
+ */
+export function titleStatusChoices({ status, isMovie = false, readOnly = false }) {
+  const set = status === 'watching' || status === 'watched' || status === 'dnf';
+  if (readOnly) return set ? ['clear'] : [];
+  /** @type {TitleStatusChoice[]} */
+  const all = ['want', 'watching', 'watched', 'dnf'];
+  const choices = all.filter(choice => choice !== status
+    && !(choice === 'watching' && isMovie)
+    && !(choice === 'want' && !set));
+  if (set) choices.push('clear');
+  return choices;
+}
+
 const STREAMING_OFFERS = new Set(['Subscription', 'Free', 'Free with ads']);
 const RENT_BUY_OFFERS = new Set(['Rent', 'Buy']);
 
@@ -223,10 +249,24 @@ export function titleInTheaters(details, mediaType, hasOffers, now = Date.now())
  * @returns {string | null}
  */
 export function titleTrailerKey(details) {
+  return titleTrailerKeys(details)[0] ?? null;
+}
+
+/**
+ * Every YouTube video worth trying as the trailer, best first: trailers, then
+ * teasers, then anything else. A caller that finds one will not play (YouTube
+ * refuses some videos outside its own site) moves on to the next.
+ * @param {any} details
+ * @param {number} [limit]
+ * @returns {string[]}
+ */
+export function titleTrailerKeys(details, limit = 3) {
   const videos = (Array.isArray(details?.videos?.results) ? details.videos.results : [])
     .filter(video => video?.site === 'YouTube' && /^[\w-]{11}$/.test(String(video.key || '')));
-  const pick = videos.find(video => video.type === 'Trailer') || videos.find(video => video.type === 'Teaser') || videos[0];
-  return pick ? String(pick.key) : null;
+  const rank = (video) => (video.type === 'Trailer' ? 0 : video.type === 'Teaser' ? 1 : 2);
+  const keys = videos.map((video, i) => ({ key: String(video.key), rank: rank(video), i }))
+    .sort((a, b) => a.rank - b.rank || a.i - b.i).map(v => v.key);
+  return [...new Set(keys)].slice(0, limit);
 }
 
 /**

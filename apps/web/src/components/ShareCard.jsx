@@ -38,7 +38,7 @@ function Ghost() {
 function Foot({ right }) {
   return (
     <div className="sc-foot">
-      <span className="sc-wm"><PlotLogo inherit /></span>
+      <span className="sc-wm">{T.brand}</span>
       <span className="sc-url">{right || T.site}</span>
     </div>
   );

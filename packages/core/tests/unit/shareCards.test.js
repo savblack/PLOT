@@ -118,9 +118,15 @@ test('captions end with the profile link and read as a post', () => {
 test('with public profiles hidden, a caption links to Plot, never to a profile page', () => {
   const hl = highlightsCard({ entries: days(12), genreName: () => 'Horror', year: 2026, now: NOW });
   hl.genre = 'Horror';
-  const caption = shareCaption(hl, { username: 'savannah' }, SHARE_CARDS.captions);
+  const caption = shareCaption(hl, { username: 'savannah' }, SHARE_CARDS.captions, false);
   assert.equal(caption.includes('/u/'), false);
   assert.match(caption, /https:\/\/app\.theplot\.tv$/);
+});
+
+test('public profiles are back on (28 Dec 2026): by default a caption links to the profile page', () => {
+  const hl = highlightsCard({ entries: days(12), genreName: () => 'Horror', year: 2026, now: NOW });
+  hl.genre = 'Horror';
+  assert.match(shareCaption(hl, { username: 'savannah' }, SHARE_CARDS.captions), /https:\/\/app\.theplot\.tv\/u\/savannah\?/);
 });
 
 test('formats and filenames', () => {
@@ -243,7 +249,9 @@ test('type card: the watching type from Insights, locked under five titles', () 
   assert.ok(card.name.length > 0);
   assert.ok(Array.isArray(card.reasons));
   assert.equal(card.year, 2026);
-  assert.equal(shareCaption(card, {}, SHARE_CARDS.captions), `I’m ${card.name} on Plot. https://app.theplot.tv`);
+  assert.equal(shareCaption(card, {}, SHARE_CARDS.captions, false), `I’m ${card.name} on Plot. https://app.theplot.tv`);
+  // With public profiles on, an account with no username yet gets no link at all.
+  assert.equal(shareCaption(card, {}, SHARE_CARDS.captions, true), `I’m ${card.name} on Plot.`);
   assert.equal(SHARE_CARDS.typeTitle('lately', 2026), 'How you watch right now');
   assert.equal(SHARE_CARDS.typeTitle('year', 2026), 'How you watched in 2026');
 });

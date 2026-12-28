@@ -202,7 +202,8 @@ failure here shows nowhere until that check is back.
 | `cron-history-purge` | Deletes old job history. | Daily 03:53 | Nothing |
 | `pg-net-calls-purge` | Deletes old records of calls to server functions. | Daily 03:58 | Nothing |
 | `pg-stat-statements-reset` | Resets the database's query statistics. | Sunday 00:05 | Nothing |
-| `premium-alerts-people`, `premium-alerts-seasons` | Alerts for followed people and finished seasons. | **Paused** since 4 Dec 2026: the features are hidden, and they are kept off to protect the free database. | Nothing |
+| `premium-alerts-people` | Keeps the Your people feed current. | Running again from 28 Dec 2026 (`20261228130100`), once that migration has merged. Paused 4 Dec to then. | The same as any other daily job |
+| `premium-alerts-seasons` | Alerts for finished seasons. | **Paused** since 4 Dec 2026: the feature is hidden, and it is kept off to protect the free database. | Nothing |
 
 Removed: `alert-email-delivery` (22 Dec 2026, #2085), `episode-drop-alerts` and
 `episode-air-times` (18 Dec 2026), `marketing-linear-mirror` (17 Oct 2026).
