@@ -53,7 +53,11 @@ for (const connected of [false, true]) test(`Free imports offer Plex source sele
       }
       return route.fulfill({ json: body.serverId ? { profiles: [{ accountID: '7', name: 'My profile' }] } : { servers: [{ clientIdentifier: 'server-test', name: 'My server' }] } });
     }
-    if (url.includes('/rest/v1/lists')) return route.fulfill({ json: { id: 'test-list', user_id: userId, name: '__watchlist__' } });
+    if (url.includes('/rest/v1/lists')) {
+      // A read answers with rows (the app looks the watchlist up under either of its names); a create answers with the one row.
+      const list = { id: 'test-list', user_id: userId, name: 'My List' };
+      return route.fulfill({ json: route.request().method() === 'GET' ? [list] : list });
+    }
     return route.fulfill({ json: [] });
   });
 

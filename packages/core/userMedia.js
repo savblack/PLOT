@@ -230,8 +230,31 @@ export async function deleteListItem({ listId, tmdbId, userId, mediaType }) {
    Reads before inserting rather than upserting: an upsert has to supply
    is_public, so losing the race would quietly reset a list the user had made
    public. lists carries a unique (user_id, name), so a genuine race surfaces
-   as 23505 and is recovered by re-reading the winner. */
+   as 23505 and is recovered by re-reading the winner.
+
+   The row's name is moving from 'My List' to 'Watchlist', the name people see,
+   in three steps. This is step 1: every read accepts both names and prefers
+   the new one, and nothing else changes. A new list is still created as
+   'My List', because a browser tab still running older code knows only that
+   name: it would not see a 'Watchlist' row and would create a second, empty
+   list beside it. Step 2 renames the rows (and the database functions that
+   read the name) once those tabs are gone; step 3 drops 'My List' here. */
+export const WATCHLIST_NAMES = ['Watchlist', 'My List'];
 const DEFAULT_LIST_NAME = 'My List';
+
+/**
+ * The watchlist among rows of `lists`: the new name wins if someone has both.
+ * @template {{ name?: string | null }} T
+ * @param {T[] | null | undefined} rows
+ * @returns {T | null}
+ */
+export function pickWatchlist(rows) {
+  for (const name of WATCHLIST_NAMES) {
+    const row = (rows || []).find(item => item?.name === name);
+    if (row) return row;
+  }
+  return null;
+}
 
 export async function getOrCreateMyListId({ userId, logger = console }) {
   if (!userId) return null;
@@ -239,11 +262,10 @@ export async function getOrCreateMyListId({ userId, logger = console }) {
   const readList = async () => {
     const { data, error } = await supabase
       .from('lists')
-      .select('id')
+      .select('id, name')
       .eq('user_id', userId)
-      .eq('name', DEFAULT_LIST_NAME)
-      .maybeSingle();
-    return { listId: data?.id ?? null, error };
+      .in('name', WATCHLIST_NAMES);
+    return { listId: pickWatchlist(data)?.id ?? null, error };
   };
 
   const existing = await readList();
@@ -390,9 +412,9 @@ export async function clearSavedAndWatching({ userId, saved = false, watching = 
   let myListId = null;
   if (saved) {
     const { data, error } = await supabase.from('lists')
-      .select('id').eq('user_id', userId).eq('name', 'My List').maybeSingle();
+      .select('id, name').eq('user_id', userId).in('name', WATCHLIST_NAMES);
     if (error) return fail(error);
-    myListId = data?.id ?? null;
+    myListId = pickWatchlist(data)?.id ?? null;
   }
 
   const results = await Promise.all([

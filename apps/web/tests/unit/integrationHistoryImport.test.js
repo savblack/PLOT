@@ -203,7 +203,10 @@ test('every account sync saves watchlist titles to the list the apps show, and n
   const shared = read('../../../../supabase/functions/_shared/myList.ts');
   // The apps read the list named "My List" (DEFAULT_LIST_NAME in core).
   assert.match(read('../../../../packages/core/userMedia.js'), /DEFAULT_LIST_NAME = 'My List'/);
-  assert.match(shared, /\.eq\('name', 'My List'\)/);
+  // Reads accept the new name too, while the row is renamed in steps; the two lists must agree.
+  assert.match(read('../../../../packages/core/userMedia.js'), /WATCHLIST_NAMES = \['Watchlist', 'My List'\];/);
+  assert.match(shared, /WATCHLIST_NAMES = \['Watchlist', 'My List'\]/);
+  assert.match(shared, /\.in\('name', WATCHLIST_NAMES\)/);
   assert.match(shared, /name: 'My List', is_public: false/);
   // Add only: a title the person saved by hand keeps its row as it is.
   assert.match(shared, /onConflict: 'list_id,tmdb_id', ignoreDuplicates: true/);

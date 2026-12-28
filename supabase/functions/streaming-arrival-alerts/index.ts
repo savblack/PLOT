@@ -78,7 +78,8 @@ const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!;
 
 const JOB = 'streaming-arrival-alerts';
 // The default watchlist's name (getOrCreateMyListId, and the Watch Together migrations).
-const WATCHLIST_NAME = 'My List';
+// Both names while the row is renamed: see WATCHLIST_NAMES in packages/core/userMedia.js.
+const WATCHLIST_NAMES = ['Watchlist', 'My List'];
 const PAGE_SIZE = 1000;
 const INSERT_CHUNK = 500;
 // PostgREST puts .in() lists in the URL, so keep each one short.
@@ -118,7 +119,7 @@ async function readWatchlist(db: Db): Promise<Saved[]> {
     const { data, error } = await db.from('list_items')
       .select('user_id, tmdb_id, title, poster_path, created_at, lists!inner(name)')
       .eq('media_type', 'movie')
-      .eq('lists.name', WATCHLIST_NAME)
+      .in('lists.name', WATCHLIST_NAMES)
       .order('id')
       .range(from, from + PAGE_SIZE - 1);
     if (error) throw new Error(`list_items read failed: ${error.message}`);
