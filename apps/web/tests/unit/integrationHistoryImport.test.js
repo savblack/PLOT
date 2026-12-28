@@ -147,7 +147,9 @@ test('Simkl brings watches in on both apps and sends nothing back', () => {
   assert.match(read('../../../../supabase/functions/import-worker/index.ts'), /job\.source === 'simkl' \? \{ full: true \} : \{\}/);
   // Plan-to-watch titles go to the list the apps show, never the unread import list.
   // Only the full import the person asked for puts a removed title back.
-  assert.match(edge, /watchlist = await addToMyList\(admin, integration\.user_id, parseSimklWatchlist\(movies, shows, anime\), \{ source: 'simkl', again: full \}\)/);
+  assert.match(edge, /watchlist = await addToMyList\(admin, integration\.user_id, \[\.\.\.parseSimklWatchlist\(movies, shows, anime\), \.\.\.planned\.titles\], \{ source: 'simkl', again: full \}\)/);
+  // A planned season with no id is placed by asking Simkl for its series, never by a title search.
+  assert.match(edge, /const planned = await plannedSeries\(parseSimklUnmatchedPlanned\(movies, shows, anime\)\.slice\(0, PLANNED_CAP\), simklSeries\(token\)\)/);
   assert.match(edge, /\/sync\/all-items\?date_from=/);
   // A connection from before anime was read gets the whole anime bucket once,
   // on an ordinary sync, even when Simkl says nothing changed. If the watchlist
@@ -158,13 +160,14 @@ test('Simkl brings watches in on both apps and sends nothing back', () => {
   assert.match(edge, /\} else if \(\(full \|\| animeCatchUp\) && integration\.simkl_last_activity\) \{/);
   // Only the full import carries the titles it could not place, and the
   // import-worker keeps them for "Finish matching" without writing history.
-  assert.match(edge, /\.\.\.\(full \? \{\s*unmatched: unmatched\.slice\(0, UNMATCHED_CAP\),\s*unmatchedPlanned: parseSimklUnmatchedPlanned\(movies, shows, anime\)\.slice\(0, PLANNED_CAP\),\s*\} : \{ unplacedCount \}\)/);
+  assert.match(edge, /\.\.\.\(full \? \{\s*unmatched: unmatched\.slice\(0, UNMATCHED_CAP\),\s*unmatchedPlanned: plannedRest,\s*\} : \{ unplacedCount \}\)/);
   // An ordinary sync says how many are really missing; a failure there is reported, not thrown.
-  assert.match(edge, /if \(!full\) \{\s*try \{\s*unplacedCount = await countStillUnplaced\(admin, integration\.user_id, unmatched\)\s*\} catch \(error\) \{\s*reportError\('simkl-sync', '\[simkl-sync\] unplaced count failed', error\)/);
+  assert.match(edge, /if \(!full\) \{\s*try \{\s*unplacedCount = await countStillUnplaced\(admin, integration\.user_id, unmatched, \{ parent: simklSeries\(token\) \}\)\s*\} catch \(error\) \{\s*reportError\('simkl-sync', '\[simkl-sync\] unplaced count failed', error\)/);
   const worker = read('../../../../supabase/functions/import-worker/index.ts');
   assert.match(worker, /review = await keepUnmatchedForReview\(admin, job, body\.unmatched, body\.unmatchedPlanned\)/);
   // Planned titles: only an exact outside-id match goes on the watchlist, through the add-only path.
-  assert.match(worker, /if \(exact\.length\) await addToMyList\(admin, job\.user_id, exact, \{ source: 'simkl', again: true \}\)/);
+  assert.match(worker, /const \{ titles, placed \} = await exactTitles\(plannedEntries\);/);
+  assert.match(worker, /if \(titles\.length\) await addToMyList\(admin, job\.user_id, titles, \{ source: 'simkl', again: true \}\)/);
   assert.match(worker, /catch \(error\) \{\s*reportError\('import-worker', '\[import-worker\] simkl review list failed', error\)/);
   assert.match(worker, /review_count: review\.count/);
   // Simkl sends no poster. Every sync, changed or not, fills in history rows

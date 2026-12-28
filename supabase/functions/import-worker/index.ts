@@ -48,7 +48,8 @@ import { hasServiceKeyBearer } from '../_shared/serviceBearer.ts';
 // @ts-ignore: generated JavaScript bundle (scripts/build-import-engine.mjs)
 import * as engineModule from '../_shared/importEngine.generated.js';
 import { reportError } from '../_shared/posthogLog.ts';
-import { simklReviewEntries, simklExactMatches } from '../_shared/simklReview.ts';
+import { simklReviewEntries } from '../_shared/simklReview.ts';
+import { exactTitles } from '../_shared/simklUnplaced.ts';
 import { addToMyList } from '../_shared/myList.ts';
 import { type BookAnswer, lookupIsbnMatches, searchBookItems } from '../_shared/catalogBooks.ts';
 
@@ -490,22 +491,17 @@ const REVIEW_BUDGET_MS = 40_000;
  * watchlist only when an outside id names exactly one TMDB title, which is as
  * sure as the ids Simkl sends itself; the rest are counted as left out.
  *
- * Matching stops at REVIEW_BUDGET_MS. What was not reached is left out.
+ * Matching watched titles stops at REVIEW_BUDGET_MS. What was not reached is
+ * left out.
  */
 async function keepUnmatchedForReview(admin: Db, job: Job, unmatched: unknown, planned: unknown): Promise<{ count: number; leftOut: number }> {
   const stopAt = Date.now() + REVIEW_BUDGET_MS;
-  // deno-lint-ignore no-explicit-any
-  const match = async (entries: any[]): Promise<any[]> => {
-    // deno-lint-ignore no-explicit-any
-    const out: any[] = [];
-    for (let offset = 0; offset < entries.length && Date.now() < stopAt; offset += SLICE) {
-      out.push(...await engine.resolveImportEntries(entries.slice(offset, offset + SLICE), tmdbDeps));
-    }
-    return out;
-  };
-
   const entries = simklReviewEntries(unmatched, 300);
-  const resolved = await match(entries);
+  // deno-lint-ignore no-explicit-any
+  const resolved: any[] = [];
+  for (let offset = 0; offset < entries.length && Date.now() < stopAt; offset += SLICE) {
+    resolved.push(...await engine.resolveImportEntries(entries.slice(offset, offset + SLICE), tmdbDeps));
+  }
   let leftOut = entries.length - resolved.length;
   let count = 0;
   if (resolved.length) {
@@ -526,19 +522,18 @@ async function keepUnmatchedForReview(admin: Db, job: Job, unmatched: unknown, p
     leftOut += open.length - kept.length;
   }
 
+  // Not the matcher: with watch events on it sends every series to review to
+  // have its episodes named, which a planned title has none of.
   const plannedEntries = simklReviewEntries(planned, 100);
   if (plannedEntries.length) {
-    const matched = await match(plannedEntries);
-    const exact = simklExactMatches(matched);
+    const { titles, placed } = await exactTitles(plannedEntries);
+    leftOut += plannedEntries.length - placed;
     try {
       // The full import the person asked for: a title they removed comes back, as it does for the rest of the watchlist.
-      if (exact.length) await addToMyList(admin, job.user_id, exact, { source: 'simkl', again: true });
+      if (titles.length) await addToMyList(admin, job.user_id, titles, { source: 'simkl', again: true });
     } catch (error) {
       reportError('import-worker', '[import-worker] simkl planned titles failed', error);
     }
-    // Two planned seasons can name one series: count the entries placed, not the titles.
-    // deno-lint-ignore no-explicit-any
-    leftOut += plannedEntries.length - matched.filter((r: any) => simklExactMatches([r]).length).length;
   }
   return { count, leftOut };
 }

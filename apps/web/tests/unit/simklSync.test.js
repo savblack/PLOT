@@ -251,10 +251,15 @@ test('planned titles Simkl sends no usable TMDB id for are listed apart from wat
     { status: 'completed', movie: { title: 'Watched, no id', ids: {} } },
     { status: 'dropped', movie: { title: 'Dropped, no id', ids: {} } },
   ] };
-  const anime = { anime: [{ status: 'plantowatch', anime_type: 'tv', show: { title: 'Planned Season', ids: { tvdb: 77 } } }] };
+  const anime = { anime: [
+    { status: 'plantowatch', anime_type: 'tv', show: { title: 'Planned Season', ids: { tvdb: 77, simkl: 9001 } } },
+    // Only a season of a series carries Simkl's id: an OVA's page names the series too, and the series is not what was planned.
+    { status: 'plantowatch', anime_type: 'ova', show: { title: 'Planned OVA', ids: { simkl: 9002 } } },
+  ] };
   assert.deepEqual(parseSimklUnmatchedPlanned(movies, {}, anime), [
     { title: 'Planned Film', hint: 'movie', year: '2021', date: null, externalIds: { imdb: 'tt7654321' } },
-    { title: 'Planned Season', hint: 'tv', year: null, date: null, externalIds: { tvdb: '77' } },
+    { title: 'Planned Season', hint: 'tv', year: null, date: null, externalIds: { tvdb: '77' }, simkl: 9001 },
+    { title: 'Planned OVA', hint: 'tv', year: null, date: null, externalIds: {} },
   ]);
   // The watched list is unchanged by them.
   assert.deepEqual(parseSimklUnmatched(movies, {}, anime).map(item => item.title), ['Watched, no id']);

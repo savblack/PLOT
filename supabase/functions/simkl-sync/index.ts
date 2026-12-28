@@ -10,7 +10,7 @@ import {
 import { addToMyList } from '../_shared/myList.ts'
 import { tmdbTitleFacts } from '../_shared/tmdbTitleFacts.ts'
 import { fillMissingHistoryFacts } from '../_shared/historyFacts.ts'
-import { countStillUnplaced } from '../_shared/simklUnplaced.ts'
+import { countStillUnplaced, plannedSeries, type FindParent } from '../_shared/simklUnplaced.ts'
 import { insertMissingHistory, type ImportedHistoryRow } from '../_shared/importHistory.ts'
 import { serviceKey } from '../_shared/serviceKey.ts'
 import { workerActingUser } from '../_shared/workerActingUser.ts'
@@ -119,6 +119,21 @@ async function simklRequest(path: string, token: string, init: RequestInit = {})
   if (res.status === 401) throw new SimklAuthError('Simkl authorization was revoked. Reconnect your account.')
   if (!res.ok) throw new Error(`Simkl API error ${res.status} at ${path}`)
   return res.status === 204 ? {} : res.json()
+}
+
+// The list gives a later season of an anime series no outside id at all.
+// Simkl's own page for the season names the TMDB series it belongs to.
+function simklSeries(token: string): FindParent {
+  return async (simklId) => {
+    try {
+      const detail = await simklRequest(`/anime/${simklId}`, token) as { ids?: { tmdb?: unknown } } | null
+      const id = Number(detail?.ids?.tmdb || 0)
+      return Number.isSafeInteger(id) && id > 0 ? id : undefined
+    } catch (error) {
+      if (error instanceof SimklAuthError) throw error
+      return null
+    }
+  }
 }
 
 async function accessToken(admin: Db, integration: Integration) {
@@ -335,8 +350,13 @@ async function pullFromSimkl(admin: Db, integration: Integration, token: string,
   // listed. The watchlist is the lesser half: if it fails, the history this
   // sync brought in still counts and the sync still succeeds.
   let watchlist = { added: 0, complete: false }
+  // Planned titles Simkl sent no TMDB id for. A season of an anime series goes
+  // on the watchlist as its series; the import-worker tries the rest.
+  let plannedRest: ReturnType<typeof parseSimklUnmatchedPlanned> = []
   try {
-    watchlist = await addToMyList(admin, integration.user_id, parseSimklWatchlist(movies, shows, anime), { source: 'simkl', again: full })
+    const planned = await plannedSeries(parseSimklUnmatchedPlanned(movies, shows, anime).slice(0, PLANNED_CAP), simklSeries(token))
+    plannedRest = planned.rest
+    watchlist = await addToMyList(admin, integration.user_id, [...parseSimklWatchlist(movies, shows, anime), ...planned.titles], { source: 'simkl', again: full })
   } catch (error) {
     reportError('simkl-sync', '[simkl-sync] watchlist step failed', error)
   }
@@ -363,7 +383,7 @@ async function pullFromSimkl(admin: Db, integration: Integration, token: string,
   let unplacedCount = 0
   if (!full) {
     try {
-      unplacedCount = await countStillUnplaced(admin, integration.user_id, unmatched)
+      unplacedCount = await countStillUnplaced(admin, integration.user_id, unmatched, { parent: simklSeries(token) })
     } catch (error) {
       reportError('simkl-sync', '[simkl-sync] unplaced count failed', error)
     }
@@ -378,7 +398,7 @@ async function pullFromSimkl(admin: Db, integration: Integration, token: string,
     // an ordinary sync reads changes and has nowhere to show a list.
     ...(full ? {
       unmatched: unmatched.slice(0, UNMATCHED_CAP),
-      unmatchedPlanned: parseSimklUnmatchedPlanned(movies, shows, anime).slice(0, PLANNED_CAP),
+      unmatchedPlanned: plannedRest,
     } : { unplacedCount }),
     ...counts,
   }

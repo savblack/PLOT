@@ -139,7 +139,9 @@ export function parseSimklNeverWatched(movieResponse, showResponse, animeRespons
  * A watched Simkl title Plot could not place, in the shape the import matcher
  * reads (packages/core/importPipeline.js resolveImportEntries): a title, a
  * film-or-series hint, and whatever outside ids Simkl sent.
- * @typedef {{ title: string, hint: 'movie' | 'tv', year: string | null, date: string | null, externalIds: { imdb?: string, tvdb?: string } }} SimklUnmatched
+ * @typedef {{ title: string, hint: 'movie' | 'tv', year: string | null, date: string | null, externalIds: { imdb?: string, tvdb?: string }, simkl?: number }} SimklUnmatched
+ * `simkl` is Simkl's own id, set only for a season of an anime series (type tv or ona): Simkl's page for it names the
+ * TMDB series it belongs to, which the list does not (checked 28 Dec 2026: a later season comes with no outside id at all).
  */
 
 // Watched titles the sync leaves out: Simkl sent no TMDB id for them, or (for
@@ -175,12 +177,13 @@ function unplacedSimklTitles(movieResponse, showResponse, animeResponse, wanted)
       entry, source: entry?.show,
       hint: String(entry?.anime_type || '').toLowerCase() === 'movie' ? 'movie' : 'tv',
       placed: !!simklAnimeMediaType(entry),
+      season: simklAnimeMediaType(entry) === 'tv',
     })),
   ];
   const seen = new Set();
   /** @type {SimklUnmatched[]} */
   const out = [];
-  for (const { entry, source, hint, placed } of rows) {
+  for (const { entry, source, hint, placed, season } of rows) {
     if (!wanted(entry)) continue;
     const title = typeof source?.title === 'string' ? source.title.trim().slice(0, 200) : '';
     if (!title) continue;
@@ -196,6 +199,7 @@ function unplacedSimklTitles(movieResponse, showResponse, animeResponse, wanted)
       title, hint: /** @type {'movie' | 'tv'} */ (hint), year,
       date: cleanDate(entry.last_watched_at || entry.watched_at),
       externalIds: { ...(imdb ? { imdb } : {}), ...(tvdb ? { tvdb } : {}) },
+      ...(season && Number.isSafeInteger(Number(ids.simkl)) && Number(ids.simkl) > 0 ? { simkl: Number(ids.simkl) } : {}),
     });
   }
   return out;
