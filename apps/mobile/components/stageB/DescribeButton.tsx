@@ -12,6 +12,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { Animated, PanResponder, StyleSheet, useWindowDimensions } from 'react-native';
 import { usePathname, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { DESCRIBE_SEARCH_ENABLED } from '@plot/core/features.js';
 import { TONIGHT_PICKER } from '@plot/core/copy/tonightPicker.js';
 import { getLanguageModelStatus } from '../../modules/plot-language-model';
 import { readStorage, writeStorage } from '../../lib/storage';
@@ -46,6 +47,8 @@ export function DescribeButtonProvider({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const [ready, setReady] = useState(false);
   useEffect(() => {
+    // Switched off until after launch (core features.js).
+    if (!DESCRIBE_SEARCH_ENABLED) return undefined;
     let alive = true;
     getLanguageModelStatus().then(status => { if (alive) setReady(status === 'available'); }).catch(() => {});
     return () => { alive = false; };

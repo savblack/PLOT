@@ -171,6 +171,16 @@ export const HIDDEN_NOTIFICATION_TYPES = Object.freeze([
 export const MEDIA_CATALOG_ENABLED = true;
 
 /**
+ * DESCRIBE_SEARCH_ENABLED: the iPhone's enhanced search, "Describe what you
+ * want to watch" (the floating button on Home and For You, its typing sheet,
+ * the answers screen and Home's tip about it). Off since 28 Dec 2026
+ * (Savannah: hide it for now, work on it further and bring it back after
+ * launch). Everything is still in the code: set this to true to show it again.
+ * The button also needs a phone whose own language model is available.
+ */
+export const DESCRIBE_SEARCH_ENABLED = false;
+
+/**
  * STAGE_B_IPHONE_ENABLED: the iPhone app's Stage B switch (the redesign from
  * Figma, Plot design system, "Stage B /" frames: movies and TV only). On since
  * 18 Dec 2026. The web app has no switch: Stage B replaced its old screens on

@@ -309,3 +309,14 @@ Savannah's answers: bookmark on shelf posters "yes all titles should have this";
 Checks: mobile `tsc` clean; `pnpm run check` exit 0 (126 warnings, baseline); `copy:check` pass; `test:unit` 836 + 2378 + 159 pass. Seen on the simulator: bookmarks on posters and chart rows, the filled state, remove with the Undo toast, dates in order. NOT seen: a save staying on Home after the `watchQueued.js` change (someone else began using the simulator, so I stopped driving it).
 
 Test account `trial6-1227@plot-staging.test` now also has "Pride and Prejudice" saved by my test. Remove it from the app when the simulator is free.
+
+## Enhanced search hidden until after launch (28 Dec, about 22:00)
+
+Savannah: "can we actually hide the enhanced search for now we can work on this further and bring it back after launch, add it my linear".
+
+- `packages/core/features.js`: `DESCRIBE_SEARCH_ENABLED = false`.
+- `apps/mobile/components/stageB/DescribeButton.tsx`: with the switch off the provider never asks the phone's model, so there is no floating button and `useDescribeOpen()` returns null (Home's tip about it is not shown).
+- `apps/mobile/app/(app)/describe.tsx`: redirects to Home while off.
+- Nothing deleted. Linear SUH-683 holds what to decide before it returns.
+
+Checks: mobile `tsc` clean; `pnpm run check` exit 0 (126 warnings, baseline); `test:unit` 836 + 2378 + 159 pass. Not seen on the simulator: I copied the files across but did not drive it, because someone else was using it at 21:47.
