@@ -149,7 +149,7 @@ export const ONBOARDING_FLOW = {
     readsNot: {
       trakt: 'Nothing is written back to Trakt',
       plex: 'Nothing is written back to Plex',
-      simkl: 'Nothing changes on Simkl until you choose Sync now in Settings',
+      simkl: 'Nothing is written back to Simkl',
       tmdb: 'TMDB keeps no watch history, so there are no watch dates. Plot reads your account once, then signs out.',
     },
     continueTo: (name) => `Continue to ${name}`,

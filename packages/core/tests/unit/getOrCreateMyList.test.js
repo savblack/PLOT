@@ -5,7 +5,7 @@ import { configure } from '../../config.js';
 import { getOrCreateMyListId } from '../../userMedia.js';
 import { createInMemorySupabase } from '../support/inMemorySupabase.js';
 
-/* getOrCreateMyListId reads "My List", creates it if absent, and recovers when
+/* getOrCreateMyListId reads the watchlist, creates it if absent, and recovers when
  * a concurrent flow (onboarding, the mobile lazy-create) wins the insert race.
  * `lists` carries a unique (user_id, name), so that race surfaces as 23505
  * rather than a duplicate list.
@@ -29,7 +29,7 @@ function withClient(opts) {
 
 test('getOrCreateMyListId returns the existing list without creating a second', async () => {
   const client = withClient({
-    tables: { lists: [{ id: 'list-1', user_id: 'u1', name: 'My List' }] },
+    tables: { lists: [{ id: 'list-1', user_id: 'u1', name: 'Watchlist' }] },
     unique: { lists: ['user_id', 'name'] },
   });
 
@@ -45,13 +45,13 @@ test('getOrCreateMyListId creates the list when the user has none', async () => 
   assert.ok(id);
   assert.deepEqual(
     client.__db.tables.lists.map(r => [r.user_id, r.name, r.is_public]),
-    [['u1', 'My List', false]],
+    [['u1', 'Watchlist', false]],
   );
 });
 
 test("getOrCreateMyListId does not return another user's list", async () => {
   withClient({
-    tables: { lists: [{ id: 'list-other', user_id: 'u2', name: 'My List' }] },
+    tables: { lists: [{ id: 'list-other', user_id: 'u2', name: 'Watchlist' }] },
     unique: { lists: ['user_id', 'name'] },
   });
 
@@ -68,7 +68,7 @@ test('getOrCreateMyListId recovers the winner when a concurrent flow wins the in
   // collides on the unique (user_id, name) and Postgres returns 23505. That
   // overlap is the only reason the recovery branch exists.
   client.beforeNext('lists', 'insert', (db) => {
-    db.tables.lists.push({ id: 'list-winner', user_id: 'u1', name: 'My List' });
+    db.tables.lists.push({ id: 'list-winner', user_id: 'u1', name: 'Watchlist' });
   });
 
   const id = await getOrCreateMyListId({ userId: 'u1', logger: QUIET });

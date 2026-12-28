@@ -5,7 +5,7 @@ import { callAuthenticatedFunction } from '@plot/core/functions.js';
 import { getConfig } from '@plot/core/config.js';
 import { friendlyPremiumError } from '@plot/core/premium.js';
 import { simklSyncCounts, simklSyncFailed } from '@plot/core/simklSync.js';
-import { emit, HISTORY_CHANGED_EVENT, MEDIA_INTEGRATION_CHANGED_EVENT, on } from '@plot/core/events.js';
+import { emit, HISTORY_CHANGED_EVENT, LISTS_CHANGED_EVENT, MEDIA_INTEGRATION_CHANGED_EVENT, on } from '@plot/core/events.js';
 import { readStorage, removeStorage, writeStorage } from '../lib/storage';
 import { track, EVENTS } from '../lib/analytics';
 import type { MediaIntegration } from './useTraktSync';
@@ -62,9 +62,10 @@ export function useSimklSync(userId: string | null | undefined) {
     setSyncing(true); setError(null);
     try {
       const result = await callSimkl('sync');
-      const { imported } = simklSyncCounts(result);
+      const { imported, watchlist } = simklSyncCounts(result);
       if (imported) emit(HISTORY_CHANGED_EVENT);
-      track(EVENTS.SIMKL_SYNCED, { imported, trigger: 'manual' });
+      if (watchlist) emit(LISTS_CHANGED_EVENT);
+      track(EVENTS.SIMKL_SYNCED, { imported, watchlist, trigger: 'manual' });
       await loadIntegration();
       return result;
     } catch (e) { setError(friendlyPremiumError(simklSyncFailed(e))); return null; }

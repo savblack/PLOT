@@ -210,7 +210,7 @@ export function OnboardingFlowProvider({ children }: { children: ReactNode }) {
     // it. A source picked but never started still opens the import on Home.
     setPendingImportSource(importJob ? null : importSource);
     if (trackCompletion) {
-      // After the picks are on My List, so the email sees the current watchlist.
+      // After the picks are on the watchlist, so the email sees the current watchlist.
       await notifyOnboardingCompleted();
       track(EVENTS.ONBOARDING_COMPLETED, {
         region,

@@ -44,3 +44,31 @@ export function traktWatchlistRecord(input: unknown, account: string, kind: 'mov
   return { kind: 'watchlist', source: 'trakt', source_key: JSON.stringify(['trakt',account,'watchlist',kind,ids!.trakt]),
     summary: { tmdb_id: ids!.tmdb, media_type: kind === 'movie' ? 'movie' : 'tv', title: media!.title, poster_path: null } };
 }
+
+type WatchlistRecord = NonNullable<ReturnType<typeof traktWatchlistRecord>>;
+type WatchlistFacts = { known: boolean; poster_path: string | null; release_date: string | null; genre_ids: number[] };
+
+/**
+ * Give each watchlist record what the saved row needs from TMDB: poster,
+ * release date and genres (finish_tracking_page reads all three from the
+ * summary). `facts` is what tmdbTitleFacts returned, keyed `${media_type}:${tmdb_id}`.
+ *
+ *   TMDB answered        -> the three fields are filled in
+ *   TMDB has no such id  -> the record is dropped, so the page counts it as
+ *                           skipped. A row TMDB cannot show is a dead tile.
+ *   TMDB was not reached -> the record goes through as Trakt sent it. A job
+ *                           page runs once, so there is no later run to leave
+ *                           it for (addToMyList, on a sync, can and does).
+ */
+export function watchlistRecordsWithFacts<R extends { kind: string }>(records: R[], facts: Map<string, WatchlistFacts>): R[] {
+  const out: R[] = [];
+  for (const record of records) {
+    if (record.kind !== 'watchlist') { out.push(record); continue; }
+    const item = record as unknown as WatchlistRecord;
+    const fact = facts.get(`${item.summary.media_type}:${item.summary.tmdb_id}`);
+    if (!fact) { out.push(record); continue; }
+    if (!fact.known) continue;
+    out.push({ ...item, summary: { ...item.summary, poster_path: fact.poster_path, release_date: fact.release_date, genre_ids: fact.genre_ids } } as unknown as R);
+  }
+  return out;
+}

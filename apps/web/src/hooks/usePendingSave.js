@@ -38,7 +38,7 @@ export function usePendingSave({ user, watchlist, openPanel, openSavePrompt, onR
   const { loading, addToList, isInList } = watchlist;
 
   useEffect(() => {
-    // Wait until auth + the watchlist (its "My List") have finished bootstrapping,
+    // Wait until auth + the watchlist have finished bootstrapping,
     // otherwise addToList has no list to write to.
     if (!user?.id || loading || processing.current) return;
 

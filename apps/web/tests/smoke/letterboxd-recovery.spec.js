@@ -22,7 +22,7 @@ async function setup(page, onboardingComplete = true) {
     const url = route.request().url();
     if (url.includes('/auth/v1/user')) return route.fulfill({ json: { id: userId, role: 'authenticated' } });
     if (url.includes('/rest/v1/profiles')) return route.fulfill({ json: { id: userId, onboarding_complete: onboardingComplete, username: 'import-recovery-test', region: 'US' } });
-    if (url.includes('/rest/v1/lists')) return route.fulfill({ json: { id: 'import-test-list', user_id: userId, name: '__watchlist__' } });
+    if (url.includes('/rest/v1/lists')) return route.fulfill({ json: { id: 'import-test-list', user_id: userId, name: 'Watchlist' } });
     return route.fulfill({ json: [] });
   });
 }

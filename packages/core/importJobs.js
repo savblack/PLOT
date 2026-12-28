@@ -10,7 +10,7 @@ import { sha256 } from '@noble/hashes/sha2.js';
 import { bytesToHex, utf8ToBytes } from '@noble/hashes/utils.js';
 import { supabase } from './supabase.js';
 import { callAuthenticatedFunction } from './functions.js';
-import { emit, HISTORY_CHANGED_EVENT } from './events.js';
+import { emit, HISTORY_CHANGED_EVENT, LISTS_CHANGED_EVENT } from './events.js';
 export { splitImportForBackground } from './importBackground.js';
 import { IMPORT_JOBS } from './copy/importJobs.js';
 import { MEDIA_CATALOG_ENABLED } from './features.js';
@@ -505,6 +505,14 @@ export function useImportJobs(userId, { history = false } = {}) {
     setLoading(false);
     const anyActive = next.some(importJobActive);
     if (hadActive.current && !anyActive && next.some(job => importJobFinished(job) && job.imported > 0)) emit(HISTORY_CHANGED_EVENT);
+    // A finished Simkl import can have added plan-to-watch titles to the
+    // watchlist, and removed titles an older import wrongly saved as watched,
+    // while adding nothing to history. The job carries no count for either,
+    // so both are read again whenever one finishes.
+    if (hadActive.current && !anyActive && next.some(job => importJobFinished(job) && job.source === 'simkl')) {
+      emit(LISTS_CHANGED_EVENT);
+      if (!next.some(job => importJobFinished(job) && job.imported > 0)) emit(HISTORY_CHANGED_EVENT);
+    }
     hadActive.current = anyActive;
   }, [userId, history]);
 

@@ -186,6 +186,7 @@ export default function PlansPage() {
                   <span className="plan-per">{PLANS_PAGE.premium.period}</span>
                 </div>
                 <p className="plan-billed">{annual ? PLANS_PAGE.premium.annualBilled : PLANS_PAGE.premium.monthlyBilled}</p>
+                <p className="plan-currency">{PLANS_PAGE.premium.localCurrency}</p>
               </div>
               <div className="plan-offer-side">
                 <p className="plan-trial">{cardTrial ? PLANS_PAGE.premium.trialNote : PLANS_PAGE.premium.startNote}</p>

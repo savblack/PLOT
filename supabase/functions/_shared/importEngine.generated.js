@@ -171,9 +171,12 @@ var IMPORT_VIEW = {
   connectionImportHint: "Connect once to copy your watch history into Plot. This does not turn on automatic or two-way sync.",
   // Plot follows Simkl: a sync brings Simkl's watches in and sends nothing back
   // (26 Dec 2026). Automatic sync is Premium; Sync now is free.
-  simklSyncHint: "Connect Simkl to bring what you\u2019ve watched there into Plot, then catch up whenever you choose Sync now. Automatic sync is part of Premium.",
-  simklConnectedReady: "Simkl is connected. Use Sync now whenever you want to bring in new watches.",
-  simklSyncedSummary: (imported, existing) => `${imported} title${imported !== 1 ? "s" : ""} added to Plot${existing ? `, ${existing} already in your history` : ""}.`,
+  simklSyncHint: "Connect Simkl to bring what you\u2019ve watched and plan to watch there into Plot, then catch up whenever you choose Sync now. Automatic sync is part of Premium.",
+  simklConnectedReady: "Simkl is connected. Use Sync now whenever you want to bring in new watches and anything new you plan to watch.",
+  // The watchlist sentence appears only when Simkl's plan-to-watch titles were added.
+  // The last sentence appears only when Simkl has watched titles Plot could not
+  // place. Sync now has no list to show them in; the full import does.
+  simklSyncedSummary: (imported, existing, watchlist = 0, unplaced = 0) => `${imported} title${imported !== 1 ? "s" : ""} added to Plot${existing ? `, ${existing} already in your history` : ""}.${watchlist ? ` ${watchlist} title${watchlist !== 1 ? "s" : ""} added to your watchlist.` : ""}${unplaced ? ` ${unplaced} title${unplaced !== 1 ? "s" : ""} couldn\u2019t be matched. Choose \u201CImport history and watchlist\u201D in Settings to match ${unplaced !== 1 ? "them" : "it"}.` : ""}`,
   // Trakt's Sync now brings in new watches and the watchlist. Changes only go
   // back to Trakt when sending is turned on for the account, so that part of
   // the summary appears only when something was sent.
@@ -2821,7 +2824,16 @@ async function writeImportedList({ userId, resolved, onProgress, retry = createI
         source_rating: row.rating ?? null,
         source_rated_at: row.ratedAt || null,
         source_metadata: row.sourceMetadata || null,
-        summary: { tmdb_id: row.tmdbId, media_type: row.mediaType, title: row.tmdbTitle, poster_path: row.posterPath || null }
+        // release_date and genre_ids ride along so a watchlist row is saved like
+        // one saved in the app (import_saved_list reads them when present).
+        summary: {
+          tmdb_id: row.tmdbId,
+          media_type: row.mediaType,
+          title: row.tmdbTitle,
+          poster_path: row.posterPath || null,
+          release_date: /^\d{4}-\d{2}-\d{2}$/.test(row.releaseDate || "") ? row.releaseDate : null,
+          genre_ids: Array.isArray(row.genreIds) ? row.genreIds.filter((id) => Number.isInteger(id) && id > 0) : []
+        }
       }));
     } catch {
       records = null;
@@ -2935,6 +2947,7 @@ function chooseImportMatch(entry, candidateKey) {
     tmdbTitle: match.title || match.name,
     posterPath: match.poster_path ?? null,
     genreIds: genreIdsFromItem(match),
+    releaseDate: match.release_date || match.first_air_date || null,
     duplicateDecision: null
   };
   if (entry.episodeTitle && entry.episodeResolvedFor !== match.id) chosen.episodeNumber = void 0;

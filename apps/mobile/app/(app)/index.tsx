@@ -669,7 +669,7 @@ function DiscoverScreen() {
   }, [retryKey]);
 
   // ── Watchlist toggle ─────────────────────────────────────────────
-  // core's toggle owns the lazy My List creation, the enriched row, the Trakt
+  // core's toggle owns the lazy watchlist creation, the enriched row, the Trakt
   // outbox and the analytics seam. See the note on `watchlist` above.
   const handleSave = useCallback(
     (item: MediaItem) => watchlist.toggle({ ...item, id: item.id ?? item.tmdb_id }),

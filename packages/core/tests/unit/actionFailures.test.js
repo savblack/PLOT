@@ -178,7 +178,7 @@ test('followUser fires user_followed on success and action_failed on failure, ne
 test('clearSavedAndWatching reports a failed clear instead of passing it off as success', async () => {
   const { clearSavedAndWatching } = await import('../../userMedia.js');
   const client = createInMemorySupabase({ tables: {
-    lists: [{ id: 'l1', user_id: 'u1', name: 'My List' }],
+    lists: [{ id: 'l1', user_id: 'u1', name: 'Watchlist' }],
     list_items: [{ id: 'i1', list_id: 'l1', tmdb_id: 1 }],
     watching_progress: [{ id: 'w1', user_id: 'u1', tmdb_id: 2 }],
   } });

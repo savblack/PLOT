@@ -225,13 +225,17 @@ export async function deleteListItem({ listId, tmdbId, userId, mediaType }) {
 /* The default watchlist every account gets. useWatchlist's bootstrap resolves
    it as part of loading items; this is the standalone path for callers that
    need the id without the hook — currently the home screen's lazy create, for
-   accounts onboarded before My List was guaranteed at signup.
+   accounts onboarded before the watchlist was guaranteed at signup.
 
    Reads before inserting rather than upserting: an upsert has to supply
    is_public, so losing the race would quietly reset a list the user had made
    public. lists carries a unique (user_id, name), so a genuine race surfaces
-   as 23505 and is recovered by re-reading the winner. */
-const DEFAULT_LIST_NAME = 'My List';
+   as 23505 and is recovered by re-reading the winner.
+
+   The row is named 'Watchlist', the name people see. It was 'My List' until
+   migration 20261228100000 renamed the rows; since then the database saves a
+   row written under the old name as 'Watchlist', so no other name exists. */
+export const WATCHLIST_NAME = 'Watchlist';
 
 export async function getOrCreateMyListId({ userId, logger = console }) {
   if (!userId) return null;
@@ -241,21 +245,21 @@ export async function getOrCreateMyListId({ userId, logger = console }) {
       .from('lists')
       .select('id')
       .eq('user_id', userId)
-      .eq('name', DEFAULT_LIST_NAME)
+      .eq('name', WATCHLIST_NAME)
       .maybeSingle();
     return { listId: data?.id ?? null, error };
   };
 
   const existing = await readList();
   if (existing.error) {
-    logger.warn('[userMedia] read My List failed:', existing.error);
+    logger.warn('[userMedia] read watchlist failed:', existing.error);
     return null;
   }
   if (existing.listId) return existing.listId;
 
   const { data, error } = await supabase
     .from('lists')
-    .insert({ user_id: userId, name: DEFAULT_LIST_NAME, is_public: false })
+    .insert({ user_id: userId, name: WATCHLIST_NAME, is_public: false })
     .select('id')
     .single();
 
@@ -264,13 +268,13 @@ export async function getOrCreateMyListId({ userId, logger = console }) {
   if (error?.code === '23505') {
     const retry = await readList();
     if (retry.error) {
-      logger.warn('[userMedia] retry read My List failed:', retry.error);
+      logger.warn('[userMedia] retry read watchlist failed:', retry.error);
       return null;
     }
     return retry.listId;
   }
 
-  logger.warn('[userMedia] create My List failed:', error);
+  logger.warn('[userMedia] create watchlist failed:', error);
   return null;
 }
 
@@ -390,7 +394,7 @@ export async function clearSavedAndWatching({ userId, saved = false, watching = 
   let myListId = null;
   if (saved) {
     const { data, error } = await supabase.from('lists')
-      .select('id').eq('user_id', userId).eq('name', 'My List').maybeSingle();
+      .select('id').eq('user_id', userId).eq('name', WATCHLIST_NAME).maybeSingle();
     if (error) return fail(error);
     myListId = data?.id ?? null;
   }

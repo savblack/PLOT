@@ -3,7 +3,7 @@ import { supabase } from '@plot/core/supabase.js';
 import { callAuthenticatedFunction } from '@plot/core/functions.js';
 import { friendlyPremiumError } from '@plot/core/premium.js';
 import { getConfig } from '@plot/core/config.js';
-import { emit, HISTORY_CHANGED_EVENT } from '@plot/core/events.js';
+import { emit, HISTORY_CHANGED_EVENT, LISTS_CHANGED_EVENT } from '@plot/core/events.js';
 import { track, EVENTS } from '../lib/analytics.js';
 import { createSimklState, getSimklCallbackUrl, redirectToExternal } from '../utils/redirects.js';
 import { simklSyncCounts, simklSyncFailed } from '@plot/core/simklSync.js';
@@ -47,9 +47,10 @@ export function useSimklSync(userId) {
     setSyncing(true); setError(null);
     try {
       const result = await callSimkl('sync');
-      const { imported } = simklSyncCounts(result);
+      const { imported, watchlist } = simklSyncCounts(result);
       if (imported) emit(HISTORY_CHANGED_EVENT);
-      track(EVENTS.SIMKL_SYNCED, { imported, trigger: 'manual' });
+      if (watchlist) emit(LISTS_CHANGED_EVENT);
+      track(EVENTS.SIMKL_SYNCED, { imported, watchlist, trigger: 'manual' });
       await loadIntegration();
       return result;
     } catch (e) {

@@ -35,7 +35,7 @@ async function setup(page, failure, providerFailure = false) {
       }
       return route.fulfill({ json: profile });
     }
-    if (url.includes('/rest/v1/lists')) return route.fulfill({ json: { id: 'recovery-list', user_id: userId, name: '__watchlist__' } });
+    if (url.includes('/rest/v1/lists')) return route.fulfill({ json: { id: 'recovery-list', user_id: userId, name: 'Watchlist' } });
     return route.fulfill({ json: [] });
   });
   return { profile, getWrites: () => writes };

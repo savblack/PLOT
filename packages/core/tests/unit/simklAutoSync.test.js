@@ -49,7 +49,7 @@ test('Simkl wording: Plot follows Simkl and sends nothing back', () => {
 // ── runSimklAutoSync, against a stand-in database client and fetch ──────────
 import { configure } from '../../config.js';
 import { runSimklAutoSync, resetSimklAutoSync } from '../../simklSync.js';
-import { on, HISTORY_CHANGED_EVENT } from '../../events.js';
+import { on, HISTORY_CHANGED_EVENT, LISTS_CHANGED_EVENT } from '../../events.js';
 import { EVENTS } from '../../analyticsEvents.js';
 
 /** A client that answers the one connection read and the session read. */
@@ -64,16 +64,19 @@ async function runWith({ integration, answer, status = 200, userId = 'viewer' })
   const tracked = [];
   const failures = [];
   let historyChanged = 0;
+  let listsChanged = 0;
   const realFetch = globalThis.fetch;
   globalThis.fetch = async (url, init) => {
     calls.push(JSON.parse(init.body));
     return new Response(JSON.stringify(answer), { status });
   };
   configure({ supabaseUrl: 'https://stand-in.invalid', supabaseClient: standIn(integration), onActionFailed: (props) => failures.push(props) });
-  const off = on(HISTORY_CHANGED_EVENT, () => { historyChanged += 1; });
+  const offHistory = on(HISTORY_CHANGED_EVENT, () => { historyChanged += 1; });
+  const offLists = on(LISTS_CHANGED_EVENT, () => { listsChanged += 1; });
+  const off = () => { offHistory(); offLists(); };
   try {
     const result = await runSimklAutoSync({ userId, track: (event, props) => tracked.push([event, props]), now });
-    return { result, calls, tracked, failures, historyChanged };
+    return { result, calls, tracked, failures, historyChanged, listsChanged };
   } finally {
     off();
     globalThis.fetch = realFetch;
@@ -87,7 +90,7 @@ test('a due sync asks for auto-sync, refreshes history and is counted once as au
   const run = await runWith({ integration: { status: 'active', last_sync_at: ago(60 * 60 * 1000) }, answer: { ok: true, importedCount: 2, alreadyCount: 0 } });
   assert.deepEqual(run.calls, [{ action: 'auto-sync' }]);
   assert.equal(run.historyChanged, 1);
-  assert.deepEqual(run.tracked, [[EVENTS.SIMKL_SYNCED, { imported: 2, trigger: 'automatic' }]]);
+  assert.deepEqual(run.tracked, [[EVENTS.SIMKL_SYNCED, { imported: 2, watchlist: 0, trigger: 'automatic' }]]);
   assert.deepEqual(run.failures, []);
 });
 
@@ -123,4 +126,11 @@ test('a refusal is not a failure; anything else is reported without a notice', a
   assert.equal(broken.result, null);
   assert.equal(broken.failures.length, 1);
   assert.equal(broken.failures[0].source, 'simkl');
+});
+
+test('plan-to-watch titles the sync added make the watchlist read itself again', async () => {
+  const run = await runWith({ integration: { status: 'active', last_sync_at: null }, answer: { ok: true, importedCount: 0, watchlistCount: 4 } });
+  assert.equal(run.historyChanged, 0);
+  assert.equal(run.listsChanged, 1);
+  assert.deepEqual(run.tracked, [[EVENTS.SIMKL_SYNCED, { imported: 0, watchlist: 4, trigger: 'automatic' }]]);
 });

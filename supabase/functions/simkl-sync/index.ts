@@ -2,7 +2,15 @@ import { serve } from 'https://deno.land/std@0.168.0/http/server.ts'
 import { createClient, type SupabaseClient } from 'npm:@supabase/supabase-js@2'
 import { SCREEN_READ_ONLY_CODE, SCREEN_READ_ONLY_MESSAGE, screenReadOnly } from '../_shared/freeTypeGuard.ts'
 import type { Database } from '../_shared/database.types.ts'
-import { parseSimklHistory, simklAutoSyncDue, SIMKL_AUTO_SYNC_MIN_MS } from '../_shared/simklSync.js'
+import {
+  parseSimklHistory, parseSimklNeverWatched, parseSimklWatchlist, simklAutoSyncDue, simklHistoryRowWasMisimported, SIMKL_STATUS_FIX_AT,
+  SIMKL_AUTO_SYNC_MIN_MS,
+  simklAnimeCatchUpDue, parseSimklUnmatched, parseSimklUnmatchedPlanned,
+} from '../_shared/simklSync.js'
+import { addToMyList } from '../_shared/myList.ts'
+import { tmdbTitleFacts } from '../_shared/tmdbTitleFacts.ts'
+import { fillMissingHistoryFacts } from '../_shared/historyFacts.ts'
+import { countStillUnplaced, plannedSeries, type FindParent } from '../_shared/simklUnplaced.ts'
 import { insertMissingHistory, type ImportedHistoryRow } from '../_shared/importHistory.ts'
 import { serviceKey } from '../_shared/serviceKey.ts'
 import { workerActingUser } from '../_shared/workerActingUser.ts'
@@ -113,6 +121,21 @@ async function simklRequest(path: string, token: string, init: RequestInit = {})
   return res.status === 204 ? {} : res.json()
 }
 
+// The list gives a later season of an anime series no outside id at all.
+// Simkl's own page for the season names the TMDB series it belongs to.
+function simklSeries(token: string): FindParent {
+  return async (simklId) => {
+    try {
+      const detail = await simklRequest(`/anime/${simklId}`, token) as { ids?: { tmdb?: unknown } } | null
+      const id = Number(detail?.ids?.tmdb || 0)
+      return Number.isSafeInteger(id) && id > 0 ? id : undefined
+    } catch (error) {
+      if (error instanceof SimklAuthError) throw error
+      return null
+    }
+  }
+}
+
 async function accessToken(admin: Db, integration: Integration) {
   const expiresAt = integration.simkl_token_expires_at
     ? new Date(integration.simkl_token_expires_at).getTime() : 0
@@ -172,34 +195,211 @@ function historyRows(userId: string, items: ReturnType<typeof parseSimklHistory>
   }))
 }
 
-async function pullFromSimkl(admin: Db, integration: Integration, token: string) {
+const WATCHLIST_CHUNK = 200
+/** As many unmatched titles as one import hands the import-worker (it matches what it has time for). */
+const UNMATCHED_CAP = 300
+const PLANNED_CAP = 100
+
+// Simkl names anime in romanised Japanese. For the anime titles this sync is
+// about to add to history, ask TMDB for its title and use that. A title TMDB
+// was not reached for in time keeps Simkl's name, which is still the right
+// title. Titles already in history are not looked up: their row is not touched.
+const ANIME_TITLES_MS = 8_000
+async function withTmdbAnimeTitles(admin: Db, userId: string, items: ReturnType<typeof parseSimklHistory>) {
+  const anime = items.filter(item => item.anime)
+  if (anime.length === 0) return items
+  const have = new Set<string>()
+  const ids = [...new Set(anime.map(item => item.tmdb_id))]
+  for (let i = 0; i < ids.length; i += WATCHLIST_CHUNK) {
+    const { data, error } = await admin.from('history').select('tmdb_id, media_type')
+      .eq('user_id', userId).in('tmdb_id', ids.slice(i, i + WATCHLIST_CHUNK))
+    if (error) throw error
+    for (const row of data || []) have.add(`${row.media_type}:${row.tmdb_id}`)
+  }
+  const fresh = anime.filter(item => !have.has(`${item.media_type}:${item.tmdb_id}`))
+  if (fresh.length === 0) return items
+  const facts = await tmdbTitleFacts(fresh, Date.now() + ANIME_TITLES_MS)
+  return items.map(item => {
+    const title = item.anime ? facts.get(`${item.media_type}:${item.tmdb_id}`)?.title : null
+    return title ? { ...item, title } : item
+  })
+}
+
+// Undo what the import did before 26 Dec 2026: it saved Simkl titles the
+// person had only planned to watch, or dropped unwatched, as watched. Runs on a
+// full read only, where Simkl's whole list is in hand. A row goes only when
+// Simkl says the title was never watched AND the row has every mark of that
+// old import (simklHistoryRowWasMisimported). Planned titles then reach the
+// watchlist in the step after.
+async function removeMisimportedHistory(
+  admin: Db,
+  integration: Integration,
+  neverWatched: ReturnType<typeof parseSimklNeverWatched>,
+  watched: ReturnType<typeof parseSimklHistory>,
+) {
+  const userId = integration.user_id
+  // Simkl can list one title twice. If either entry says watched, keep the row.
+  const seenWatched = new Set(watched.map(item => `${item.media_type}:${item.tmdb_id}`))
+  const wanted = new Set(neverWatched.map(item => `${item.media_type}:${item.tmdb_id}`).filter(key => !seenWatched.has(key)))
+  if (wanted.size === 0) return 0
+  const ids = [...new Set(neverWatched.map(item => item.tmdb_id))]
+  const remove: Array<{ id: number, tmdb_id: number, media_type: string, created_at: string | null }> = []
+  for (let i = 0; i < ids.length; i += WATCHLIST_CHUNK) {
+    const { data, error } = await admin.from('history')
+      .select('id, tmdb_id, media_type, created_at, watched_at, rating, note, mood, dnf')
+      .eq('user_id', userId).in('tmdb_id', ids.slice(i, i + WATCHLIST_CHUNK))
+    if (error) throw error
+    for (const row of data || []) {
+      if (wanted.has(`${row.media_type}:${row.tmdb_id}`) && simklHistoryRowWasMisimported(row, integration.created_at)) {
+        remove.push({ id: row.id, tmdb_id: row.tmdb_id, media_type: row.media_type, created_at: row.created_at })
+      }
+    }
+  }
+  let removed = 0
+  for (let i = 0; i < remove.length; i += WATCHLIST_CHUNK) {
+    const chunk = remove.slice(i, i + WATCHLIST_CHUNK)
+    // The only record of what went: enough to put a row back by hand.
+    console.log('[simkl-sync] history repair removing', JSON.stringify({
+      integration: integration.id,
+      rows: chunk.map(row => [row.media_type, row.tmdb_id, row.created_at]),
+    }))
+    // The rating and date filters repeat the test above, so a row the person
+    // rated in the moment since the read is left alone.
+    const { count, error } = await admin.from('history')
+      .delete({ count: 'exact' }).eq('user_id', userId).in('id', chunk.map(row => row.id))
+      .is('rating', null).lt('created_at', SIMKL_STATUS_FIX_AT)
+    if (error) throw error
+    removed += count ?? 0
+  }
+  return removed
+}
+
+// Simkl sends no poster, so history rows are saved without one and filled in
+// here (see _shared/historyFacts.ts). Decoration only: a failure is reported
+// and never fails the sync.
+async function fillPosters(admin: Db, userId: string) {
+  try {
+    await fillMissingHistoryFacts(admin, userId)
+  } catch (error) {
+    reportError('simkl-sync', '[simkl-sync] history poster step failed', error)
+  }
+}
+
+// `full` reads everything again instead of only what changed since the last
+// sync. Only the background "Import history and watchlist" may ask for it
+// (the import-worker, see the request handler); Sync now and automatic sync
+// read changes. A full read also puts back a plan-to-watch title the person
+// had removed from their Plot watchlist, which is what importing it again means.
+async function pullFromSimkl(admin: Db, integration: Integration, token: string, full = false) {
   const activities = await simklRequest('/sync/activities', token) as { all?: string }
-  const unchanged = integration.simkl_last_activity && activities.all === integration.simkl_last_activity
-  if (unchanged) return { sourceCount: 0, importedCount: 0, alreadyCount: 0, unmatchedCount: 0 }
+  // One time per connection made before anime was read (see SIMKL_ANIME_AT):
+  // this sync also reads the whole anime bucket, even if nothing changed.
+  const animeCatchUp = !full && !!integration.simkl_last_activity && simklAnimeCatchUpDue(integration.last_sync_at)
+  const unchanged = !full && !animeCatchUp && integration.simkl_last_activity && activities.all === integration.simkl_last_activity
+  if (unchanged) {
+    // Nothing new on Simkl, but rows from an earlier sync may still lack a poster.
+    await fillPosters(admin, integration.user_id)
+    return { sourceCount: 0, importedCount: 0, alreadyCount: 0, unmatchedCount: 0, watchlistCount: 0, removedCount: 0 }
+  }
 
   let movies: unknown
   let shows: unknown
-  if (integration.simkl_last_activity) {
-    const changes = await simklRequest(`/sync/all-items?date_from=${encodeURIComponent(integration.simkl_last_activity)}`, token)
+  // Anime is a bucket of its own in Simkl (see simklAnimeMediaType).
+  let anime: unknown
+  if (integration.simkl_last_activity && !full) {
+    // Simkl answers null when nothing in a bucket changed.
+    const changes = await simklRequest(`/sync/all-items?date_from=${encodeURIComponent(integration.simkl_last_activity)}`, token) ?? {}
     movies = changes
     shows = changes
+    anime = animeCatchUp ? await simklRequest('/sync/all-items/anime', token) ?? {} : changes
   } else {
     // Simkl asks multi-type initial pulls to run sequentially.
-    movies = await simklRequest('/sync/all-items/movies', token)
-    shows = await simklRequest('/sync/all-items/shows', token)
+    movies = await simklRequest('/sync/all-items/movies', token) ?? {}
+    shows = await simklRequest('/sync/all-items/shows', token) ?? {}
+    anime = await simklRequest('/sync/all-items/anime', token) ?? {}
   }
   const rawMovieCount = Array.isArray((movies as { movies?: unknown[] }).movies)
     ? (movies as { movies: unknown[] }).movies.length : 0
   const rawShowCount = Array.isArray((shows as { shows?: unknown[] }).shows)
     ? (shows as { shows: unknown[] }).shows.length : 0
-  const parsed = parseSimklHistory(movies, shows)
-  const counts = await insertMissingHistory(admin, integration.user_id, historyRows(integration.user_id, parsed))
-  await admin.from('media_integrations').update({
-    simkl_last_activity: activities.all || new Date().toISOString(),
-  }).eq('id', integration.id)
+  const rawAnimeCount = Array.isArray((anime as { anime?: unknown[] }).anime)
+    ? (anime as { anime: unknown[] }).anime.length : 0
+  const parsed = parseSimklHistory(movies, shows, anime)
+  // Like the watchlist, the repair never fails the sync: it is tried again on
+  // the next full read.
+  // Anime is deliberately not part of the repair: the old import never read
+  // the anime bucket, so no anime row is one of its mistakes. `parsed` does
+  // include anime, and a title it lists as watched is always kept.
+  let removedCount = 0
+  if (full) {
+    try {
+      removedCount = await removeMisimportedHistory(admin, integration, parseSimklNeverWatched(movies, shows), parsed)
+    } catch (error) {
+      reportError('simkl-sync', '[simkl-sync] history repair failed', error)
+    }
+  }
+  // Only the titles change here, so a failed lookup costs nothing but the nicer name.
+  let named = parsed
+  try {
+    named = await withTmdbAnimeTitles(admin, integration.user_id, parsed)
+  } catch (error) {
+    reportError('simkl-sync', '[simkl-sync] anime title lookup failed', error)
+  }
+  const counts = await insertMissingHistory(admin, integration.user_id, historyRows(integration.user_id, named))
+  // After history, so a title this same sync recorded as watched is not also
+  // listed. The watchlist is the lesser half: if it fails, the history this
+  // sync brought in still counts and the sync still succeeds.
+  let watchlist = { added: 0, complete: false }
+  // Planned titles Simkl sent no TMDB id for. A season of an anime series goes
+  // on the watchlist as its series; the import-worker tries the rest.
+  let plannedRest: ReturnType<typeof parseSimklUnmatchedPlanned> = []
+  try {
+    const planned = await plannedSeries(parseSimklUnmatchedPlanned(movies, shows, anime).slice(0, PLANNED_CAP), simklSeries(token))
+    plannedRest = planned.rest
+    watchlist = await addToMyList(admin, integration.user_id, [...parseSimklWatchlist(movies, shows, anime), ...planned.titles], { source: 'simkl', again: full })
+  } catch (error) {
+    reportError('simkl-sync', '[simkl-sync] watchlist step failed', error)
+  }
+  const watchlistCount = watchlist.added
+  // The stamp moves only when the watchlist is done too. Until then the next
+  // sync reads these same changes again (history is add-only, so that is
+  // harmless) and the watchlist carries on from where it stopped.
+  if (watchlist.complete) {
+    await admin.from('media_integrations').update({
+      simkl_last_activity: activities.all || new Date().toISOString(),
+    }).eq('id', integration.id)
+  } else if ((full || animeCatchUp) && integration.simkl_last_activity) {
+    // A full read (or the one-time anime read) that could not finish the
+    // watchlist: with the old stamp kept, later syncs would read only changes
+    // and never reach the rest. Clearing it makes each sync a full read until
+    // one finishes.
+    await admin.from('media_integrations').update({ simkl_last_activity: null }).eq('id', integration.id)
+  }
+  await fillPosters(admin, integration.user_id)
+  // Sync now has no list to show these in, so it says how many there are and
+  // points at the full import, which does. Counted after history is saved, so
+  // a season whose series this sync just added is not one of them.
+  const unmatched = parseSimklUnmatched(movies, shows, anime)
+  let unplacedCount = 0
+  if (!full) {
+    try {
+      unplacedCount = await countStillUnplaced(admin, integration.user_id, unmatched, { parent: simklSeries(token) })
+    } catch (error) {
+      reportError('simkl-sync', '[simkl-sync] unplaced count failed', error)
+    }
+  }
   return {
     sourceCount: parsed.length,
-    unmatchedCount: rawMovieCount + rawShowCount - parsed.length,
+    unmatchedCount: Math.max(0, rawMovieCount + rawShowCount + rawAnimeCount - parsed.length),
+    watchlistCount,
+    removedCount,
+    // Watched titles this read could not place, for the import's "finish
+    // matching" step. Only the full import the person asked for carries them:
+    // an ordinary sync reads changes and has nowhere to show a list.
+    ...(full ? {
+      unmatched: unmatched.slice(0, UNMATCHED_CAP),
+      unmatchedPlanned: plannedRest,
+    } : { unplacedCount }),
     ...counts,
   }
 }
@@ -225,7 +425,12 @@ async function handlePrepare(body: Record<string, unknown>, admin: Db, userId: s
   if (error) throw error
   const params = new URLSearchParams({
     response_type: 'code', client_id: Deno.env.get('SIMKL_CLIENT_ID') ?? '',
-    redirect_uri: redirectUri, state, scope: 'media:write',
+    // Read only: Plot brings watches in and sends nothing back (26 Dec 2026).
+    // Checked against a real account on 27 Dec 2026: every request this
+    // function makes works with media:read, also after a token refresh, and
+    // Simkl's consent screen then says "Read your media library". People who
+    // connected earlier keep the wider access they granted until they reconnect.
+    redirect_uri: redirectUri, state, scope: 'media:read',
     code_challenge: challenge, code_challenge_method: 'S256',
   })
   return json({ authorizeUrl: `https://simkl.com/oauth2/authorize?${params}` })
@@ -287,12 +492,12 @@ async function handleExchange(body: Record<string, unknown>, admin: Db, userId: 
 // 26 Dec 2026 it also copied the person's whole Plot history into their Simkl
 // account on every run (owner decision to stop: it wrote to an account on
 // another service and was the slow half of the sync).
-async function handleSync(admin: Db, userId: string) {
+async function handleSync(admin: Db, userId: string, full = false) {
   const integration = await findIntegration(admin, userId)
   if (!integration) return json({ error: 'Simkl is not connected' }, 404)
   const token = await accessToken(admin, integration)
   try {
-    const pulled = await pullFromSimkl(admin, integration, token)
+    const pulled = await pullFromSimkl(admin, integration, token, full)
     const now = new Date().toISOString()
     const { error } = await admin.from('media_integrations').update({
       status: 'active', last_sync_at: now, last_error: null,
@@ -393,7 +598,9 @@ serve(async req => {
     }
     if (action === 'prepare') return await handlePrepare(body, admin, user.id)
     if (action === 'exchange') return await handleExchange(body, admin, user.id)
-    if (action === 'sync') return await handleSync(admin, user.id)
+    // Reading everything again is for the import-worker's full import only: a
+    // signed-in caller cannot ask for it, so nobody can loop full downloads.
+    if (action === 'sync') return await handleSync(admin, user.id, !!acting && body.full === true)
     if (action === 'disconnect') return await handleDisconnect(admin, user.id)
     return json({ error: 'Unknown action' }, 404)
   } catch (error) {
