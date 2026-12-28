@@ -5,7 +5,7 @@ import type { Database } from '../_shared/database.types.ts'
 import {
   parseSimklHistory, parseSimklNeverWatched, parseSimklWatchlist, simklAutoSyncDue, simklHistoryRowWasMisimported, SIMKL_STATUS_FIX_AT,
   SIMKL_AUTO_SYNC_MIN_MS,
-  simklAnimeCatchUpDue,
+  simklAnimeCatchUpDue, parseSimklUnmatched,
 } from '../_shared/simklSync.js'
 import { addToMyList } from '../_shared/myList.ts'
 import { tmdbTitleFacts } from '../_shared/tmdbTitleFacts.ts'
@@ -179,6 +179,8 @@ function historyRows(userId: string, items: ReturnType<typeof parseSimklHistory>
 }
 
 const WATCHLIST_CHUNK = 200
+/** As many unmatched titles as the import-worker matches in one go. */
+const UNMATCHED_CAP = 100
 
 // Simkl names anime in romanised Japanese. For the anime titles this sync is
 // about to add to history, ask TMDB for its title and use that. A title TMDB
@@ -340,6 +342,10 @@ async function pullFromSimkl(admin: Db, integration: Integration, token: string,
     unmatchedCount: Math.max(0, rawMovieCount + rawShowCount + rawAnimeCount - parsed.length),
     watchlistCount,
     removedCount,
+    // Watched titles this read could not place, for the import's "finish
+    // matching" step. Only the full import the person asked for carries them:
+    // an ordinary sync reads changes and has nowhere to show a list.
+    ...(full ? { unmatched: parseSimklUnmatched(movies, shows, anime).slice(0, UNMATCHED_CAP) } : {}),
     ...counts,
   }
 }

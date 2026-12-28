@@ -135,6 +135,55 @@ export function parseSimklNeverWatched(movieResponse, showResponse, animeRespons
   return /** @type {SimklTitleRef[]} */ (simklEntries(movieResponse, showResponse, animeResponse).map(neverWatchedFromEntry).filter(Boolean));
 }
 
+/**
+ * A watched Simkl title Plot could not place, in the shape the import matcher
+ * reads (packages/core/importPipeline.js resolveImportEntries): a title, a
+ * film-or-series hint, and whatever outside ids Simkl sent.
+ * @typedef {{ title: string, hint: 'movie' | 'tv', year: string | null, date: string | null, externalIds: { imdb?: string, tvdb?: string } }} SimklUnmatched
+ */
+
+// Watched titles the sync leaves out: Simkl sent no TMDB id for them, or (for
+// anime) a kind that does not say whether the id is a film or a series. Mostly
+// later anime seasons, OVAs and specials. The full import hands these to the
+// same "finish matching" step a file import uses, so the person can choose the
+// right title. Planned and dropped titles are not here: this list is for
+// history only.
+/** @returns {SimklUnmatched[]} */
+export function parseSimklUnmatched(movieResponse, showResponse, animeResponse) {
+  const list = (response, key) => (Array.isArray(response?.[key]) ? response[key] : []);
+  const rows = [
+    ...list(movieResponse, 'movies').map(entry => ({ entry, source: entry?.movie, hint: 'movie', placed: true })),
+    ...list(showResponse, 'shows').map(entry => ({ entry, source: entry?.show, hint: 'tv', placed: true })),
+    ...list(animeResponse, 'anime').map(entry => ({
+      entry, source: entry?.show,
+      hint: String(entry?.anime_type || '').toLowerCase() === 'movie' ? 'movie' : 'tv',
+      placed: !!simklAnimeMediaType(entry),
+    })),
+  ];
+  const seen = new Set();
+  /** @type {SimklUnmatched[]} */
+  const out = [];
+  for (const { entry, source, hint, placed } of rows) {
+    if (!simklEntryWasWatched(entry)) continue;
+    const title = typeof source?.title === 'string' ? source.title.trim().slice(0, 200) : '';
+    if (!title) continue;
+    const ids = source?.ids || {};
+    if (placed && Number(ids.tmdb || 0)) continue;
+    const year = /^\d{4}$/.test(String(source?.year ?? '')) ? String(source.year) : null;
+    const key = `${hint}:${title.toLowerCase()}:${year}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const imdb = typeof ids.imdb === 'string' && /^tt\d{5,12}$/.test(ids.imdb) ? ids.imdb : null;
+    const tvdb = /^[1-9]\d{0,9}$/.test(String(ids.tvdb ?? '')) ? String(ids.tvdb) : null;
+    out.push({
+      title, hint: /** @type {'movie' | 'tv'} */ (hint), year,
+      date: cleanDate(entry.last_watched_at || entry.watched_at),
+      externalIds: { ...(imdb ? { imdb } : {}), ...(tvdb ? { tvdb } : {}) },
+    });
+  }
+  return out;
+}
+
 // When Plot started reading Simkl's anime bucket: the production deploy of
 // #2174. A connection whose last sync is older than this has never had its
 // anime read, and an ordinary sync only asks Simkl for what changed since the

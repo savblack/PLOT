@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  parseSimklHistory, parseSimklNeverWatched, parseSimklWatchlist, simklAutoSyncDue, simklAnimeCatchUpDue, simklAnimeMediaType, simklHistoryRowWasMisimported,
+  parseSimklHistory, parseSimklNeverWatched, parseSimklUnmatched, parseSimklWatchlist, simklAutoSyncDue, simklAnimeCatchUpDue, simklAnimeMediaType, simklHistoryRowWasMisimported,
   SIMKL_ANIME_AT, SIMKL_AUTO_SYNC_MIN_MS, SIMKL_STATUS_FIX_AT,
 } from '../../../../supabase/functions/_shared/simklSync.js';
 
@@ -211,4 +211,35 @@ test('a connection last synced before anime was read owes one whole anime read',
   assert.equal(simklAnimeCatchUpDue(null), false);
   assert.equal(simklAnimeCatchUpDue(undefined), false);
   assert.equal(simklAnimeCatchUpDue('not a date'), false);
+});
+
+test('watched titles Simkl sends no usable TMDB id for are listed for matching', () => {
+  // Placeholder ids below zero are never real TMDB titles; Simkl, IMDb and TVDB ids here are made up.
+  const movies = { movies: [
+    { status: 'completed', last_watched_at: '2026-01-02T00:00:00Z', movie: { title: 'Placed Film', year: 2020, ids: { tmdb: '11' } } },
+    { status: 'completed', last_watched_at: '2026-01-03T10:00:00Z', movie: { title: ' Unplaced Film ', year: 2019, ids: { imdb: 'tt1234567' } } },
+    { status: 'plantowatch', movie: { title: 'Planned, no id', year: 2021, ids: {} } },
+    { status: 'dropped', last_watched_at: '2026-01-01T00:00:00Z', movie: { title: 'Dropped, no id', ids: {} } },
+  ] };
+  const shows = { shows: [
+    { status: 'watching', show: { title: 'Not started, no id', ids: {} } },
+    { status: 'watching', last_watched_at: '2026-02-01T00:00:00Z', show: { title: 'Unplaced Show', year: 'soon', ids: { tvdb: 4242, imdb: 'nope' } } },
+  ] };
+  const anime = { anime: [
+    { status: 'completed', anime_type: 'tv', show: { title: 'First Season', ids: { tmdb: '12' } } },
+    { status: 'completed', anime_type: 'tv', show: { title: 'Second Season', year: 2017, ids: { tvdb: '4242' } } },
+    { status: 'completed', anime_type: 'special', show: { title: 'A Special', ids: { tmdb: '13' } } },
+    { status: 'completed', anime_type: 'movie', show: { title: 'Anime Film', ids: {} } },
+    { status: 'completed', anime_type: 'tv', show: { title: 'second season', year: 2017, ids: {} } },
+    { status: 'completed', anime_type: 'tv', show: { ids: {} } },
+  ] };
+  assert.deepEqual(parseSimklUnmatched(movies, shows, anime), [
+    { title: 'Unplaced Film', hint: 'movie', year: '2019', date: '2026-01-03', externalIds: { imdb: 'tt1234567' } },
+    { title: 'Unplaced Show', hint: 'tv', year: null, date: '2026-02-01', externalIds: { tvdb: '4242' } },
+    { title: 'Second Season', hint: 'tv', year: '2017', date: null, externalIds: { tvdb: '4242' } },
+    // A kind that does not say film or series: listed even with an id.
+    { title: 'A Special', hint: 'tv', year: null, date: null, externalIds: {} },
+    { title: 'Anime Film', hint: 'movie', year: null, date: null, externalIds: {} },
+  ]);
+  assert.deepEqual(parseSimklUnmatched(null, undefined, {}), []);
 });
