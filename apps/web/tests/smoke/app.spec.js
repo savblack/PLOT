@@ -64,9 +64,10 @@ test('public profile route is reachable without auth', async ({ page }) => {
     status: 200, contentType: 'application/json', body: '[]',
   }));
   await page.goto('/u/smoke-test-user');
-  // Public profiles are hidden for now (PUBLIC_PROFILES_ENABLED in
-  // @plot/core/features.js): the link is no longer a public page, so a
-  // signed-out visitor is sent to sign in, like any other app page.
+  // While public profiles are hidden (PUBLIC_PROFILES_ENABLED in
+  // @plot/core/features.js; back on since 28 Dec 2026) the link is not a
+  // public page, so a signed-out visitor is sent to sign in, like any other
+  // app page.
   if (!PUBLIC_PROFILES_ENABLED) {
     await expect(page).toHaveURL(/\/login$/);
     await expect(page.getByRole('heading', { name: /isn't public/i })).toHaveCount(0);

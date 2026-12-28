@@ -4,7 +4,7 @@
 
 /* ── Pivot cuts (Savannah, 2 Dec 2026) ──────────────────────────────────────
  * Plot keeps its core loop (save, track, discover) and hides the low-use
- * features below. Each switch is off by default and hides its feature on web
+ * features below. Each switch that is off hides its feature on web
  * and on iPhone: every way in is removed, and its page or screen sends you
  * Home, so an old link or bookmark never lands on a dead end. Nothing is
  * deleted: the code, the tables, the saved choices, data export and
@@ -53,22 +53,33 @@ export const TALENT_PAGES_ENABLED = true;
  * one private must stay reachable. The server-rendered profile page
  * (functions/u/[username].js) and the profile sitemap read this switch too:
  * off, the page is the plain noindex app shell and the sitemap is empty.
+ *
+ * Back on since 28 Dec 2026 (Savannah), with FOLLOWS_ENABLED and
+ * TOP_FIVE_ENABLED: the social side of Plot returns. Reporting and blocking
+ * (useReport.js, useBlocks.js) come back with the profile page.
  */
-export const PUBLIC_PROFILES_ENABLED = false;
+export const PUBLIC_PROFILES_ENABLED = true;
 
 /**
  * FOLLOWS_ENABLED: Your people (/your-people) and its Home shelf and
  * suggestions, follow requests, follow buttons for accounts, and the follow
  * rows in Notifications.
+ *
+ * Back on since 28 Dec 2026 (Savannah). The daily job that keeps the Your
+ * people feed current (premium-alerts-people) is still paused: a person's
+ * feed is filled when they are followed and not refreshed after that. See
+ * docs/ops/pivot-cut-flags.md.
  */
-export const FOLLOWS_ENABLED = false;
+export const FOLLOWS_ENABLED = true;
 
 /**
  * TOP_FIVE_ENABLED: Top 5 movies and shows: the My Lists section (the `top10`
  * tab on mobile), "Add to Top 5" on a title, the search rows and the Top 5
  * share card.
+ *
+ * Back on since 28 Dec 2026 (Savannah).
  */
-export const TOP_FIVE_ENABLED = false;
+export const TOP_FIVE_ENABLED = true;
 
 /**
  * CUSTOM_LOOKS_ENABLED: the Premium ways to restyle Plot: the themes gallery

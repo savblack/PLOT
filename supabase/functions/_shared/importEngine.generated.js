@@ -3453,7 +3453,7 @@ function pickBookMatch(entry, results = []) {
 
 // packages/core/features.js
 var INSIGHTS_ENABLED = true;
-var FOLLOWS_ENABLED = false;
+var FOLLOWS_ENABLED = true;
 var CUSTOM_LOOKS_ENABLED = true;
 var PERSON_ALERTS_ENABLED = true;
 var SEASON_READY_ALERTS_ENABLED = false;

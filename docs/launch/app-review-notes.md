@@ -28,6 +28,13 @@ reports@theplot.tv, which has its own Cloudflare Email Routing rule. Put the
 old paragraph back from git history if profiles return. The TestFlight review
 notes (TestFlight > Test Information) were empty on that date and were left so.
 
+**Profiles and follows went back on in the code on 28 Dec 2026 (Savannah).**
+The paragraph in the block below is still right for the build Apple has now
+(1.10.0, build 20), which was made with both switched off: leave it as it is in
+App Store Connect while that build is the one in review or on sale. It becomes
+wrong for the first iPhone build made after 28 Dec 2026. See "Before the first
+build with profiles and follows" at the end of this file.
+
 The rest of this block matches what was saved in App Store Connect on 2026-11-13. The
 Premium wording there was edited by hand on 2026-11-12 and is kept as written;
 the sign-in paragraph changed because Sign in with Apple and Google now ship
@@ -137,3 +144,39 @@ not play video, and it does not sell or deliver books or games.
   pull request.
 - Send a test email to reports@theplot.tv and confirm it arrives.
 - There is no Android build. Mobile is iPhone only.
+
+## Before the first build with profiles and follows
+
+`PUBLIC_PROFILES_ENABLED` and `FOLLOWS_ENABLED` are `true` in the code since
+28 Dec 2026. The build with Apple now (1.10.0, build 20) has them off. Before
+the next build is submitted:
+
+- Replace the USER-GENERATED CONTENT paragraph in the block above, and in App
+  Store Connect. The earlier wording (before 2026-12-18, in git history at
+  `24cf6a331^`) was:
+
+  ```
+  A second account, @plotreader, already follows it.
+
+  USER-GENERATED CONTENT (Guideline 1.2)
+  Open your profile, tap Followers, then tap @plotreader. The "..." menu at the
+  top right of that profile offers Report and Block. Reports are emailed to the
+  team and actioned within 24 hours.
+  Community rules: https://theplot.tv/community
+  ```
+
+  Do not paste it unchecked. The app was redesigned since it was written:
+  follow the path on a simulator running that build first, and keep the
+  Settings path to Community Standards from the current block.
+- Check that @plotreader still exists on production and still follows
+  @plotreview, so the reviewer has someone to report and block.
+- Say where the blocked accounts list is (the Privacy section of Settings; check its name in that build).
+- Put Reporting and Blocking back in the community guidelines
+  (`apps/website/community.html` and `apps/web/src/pages/CommunityPage.jsx`):
+  they say reports go by email only and have no Blocking section.
+  `docs/ops/pivot-cut-flags.md`, "Wording that changed while follows are hidden".
+- Re-read `docs/research/app-store-guideline-1-2.md` section 6. Nothing screens
+  a username, display name, bio or photo for objectionable content before it
+  is public, which is the first of Apple's four requirements.
+- Confirm the age rating questionnaire declares user-generated content.
+

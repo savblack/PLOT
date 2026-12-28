@@ -60,7 +60,7 @@ test('phone web: the avatar opens the account menu with the theme, Settings, fee
     await expect(menu.getByRole('menuitemradio', { name: mode, exact: true })).toBeVisible();
   }
   // Theme chips and View your profile each sit behind a switch
-  // in @plot/core/features.js. Off, the menu has neither.
+  // in @plot/core/features.js (both on). Off, the menu has neither.
   await expect(menu.locator('.account-menu-swatch')).toHaveCount(CUSTOM_LOOKS_ENABLED ? 6 : 0);
   for (const item of ['Settings', 'Give feedback', 'Sign out']) {
     await expect(menu.getByRole('menuitem', { name: item, exact: true })).toBeVisible();

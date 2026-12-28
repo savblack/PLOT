@@ -60,7 +60,10 @@ test('parseSearchScope reads the @ and / prefixes and leaves everything else alo
 });
 
 test('with public profiles hidden, @ is searched as typed; / still means people', () => {
-  assert.deepEqual(parseSearchScope('@sam'), { scope: 'all', term: '@sam' });
+  assert.deepEqual(parseSearchScope('@sam', { '/': 'people' }), { scope: 'all', term: '@sam' });
+  assert.deepEqual(parseSearchScope('/ damon', { '/': 'people' }), { scope: 'people', term: 'damon' });
+  // Public profiles are back on (28 Dec 2026): by default @ means friends again.
+  assert.deepEqual(parseSearchScope('@sam'), { scope: 'friends', term: 'sam' });
   assert.deepEqual(parseSearchScope('/ damon'), { scope: 'people', term: 'damon' });
   // A prefix that is not in use at all is just text.
   assert.deepEqual(parseSearchScope('/ damon', {}), { scope: 'all', term: '/ damon' });
