@@ -5,10 +5,11 @@ import { tmdbTitleFacts } from './tmdbTitleFacts.ts'
 // The one way an account sync (Simkl, Trakt, Plex) puts a title on the Plot
 // watchlist.
 //
-// The watchlist the apps show is the list named "My List" (getOrCreateMyListId
+// The watchlist the apps show is the list named "Watchlist" ("My List" until
+// migration 20261228100000; getOrCreateMyListId
 // in packages/core/userMedia.js). Until 26 Dec 2026 Trakt and Plex wrote to a
 // list named "__watchlist__" instead, which no screen reads, so an imported
-// watchlist never appeared. They also upserted over the row, which on My List
+// watchlist never appeared. They also upserted over the row, which on the watchlist
 // would have replaced a title the person saved by hand.
 
 type Db = SupabaseClient<Database>
@@ -17,10 +18,10 @@ type Db = SupabaseClient<Database>
 export type MyListItem = { tmdb_id: number; media_type: string; title: string | null; anime?: boolean }
 
 /**
- * The watchlist's name in `lists`, the one to prefer first. It is moving from
- * 'My List' to 'Watchlist' in steps: see WATCHLIST_NAMES in
+ * The watchlist's name in `lists`, the one to prefer first. It was 'My List'
+ * until migration 20261228100000: see WATCHLIST_NAMES in
  * packages/core/userMedia.js, which this mirrors. Reads accept both; a new
- * list is still created as 'My List' until the rows are renamed.
+ * list is created as 'Watchlist'.
  */
 export const WATCHLIST_NAMES = ['Watchlist', 'My List']
 
@@ -38,7 +39,7 @@ export async function myListId(admin: Db, userId: string): Promise<string> {
   const existing = await read()
   if (existing) return existing
   const { data, error } = await admin.from('lists')
-    .insert({ user_id: userId, name: 'My List', is_public: false }).select('id').single()
+    .insert({ user_id: userId, name: WATCHLIST_NAMES[0], is_public: false }).select('id').single()
   if (!error && data?.id) return data.id
   const winner = await read()
   if (winner) return winner

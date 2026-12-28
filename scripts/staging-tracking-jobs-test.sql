@@ -145,7 +145,7 @@ set local role service_role;
 do $$ declare lease jsonb; payload jsonb; before_events integer; destination uuid; other record; saved record; owner uuid; listed_before integer; watched boolean; begin
   select user_id into owner from tracking_fixture;
   select count(*) into listed_before from public.list_items li join public.lists l on l.id=li.list_id
-    where l.user_id=owner and l.name='My List' and li.tmdb_id in(select tmdb_id from tracking_fixture);
+    where l.user_id=owner and l.name='Watchlist' and li.tmdb_id in(select tmdb_id from tracking_fixture);
   select exists(select 1 from public.history h join tracking_fixture f on f.tmdb_id=h.tmdb_id and f.media_type=h.media_type where h.user_id=owner) into watched;
   raise notice 'fixture title: watched=% already on the watchlist=%', watched, listed_before;
   if not watched then raise exception 'The fixture title is no longer in the account history; the watched check below would prove nothing'; end if;
@@ -167,7 +167,7 @@ do $$ declare lease jsonb; payload jsonb; before_events integer; destination uui
   lease:=public.claim_tracking_job('trakt');
   perform public.finish_tracking_page((lease->>'id')::uuid,(lease->>'lease_token')::uuid,payload,'{"phase":"watchlist_shows"}',true,0);
   if (select count(*) from public.watch_events)<>before_events then raise exception 'Watchlist import created a watch'; end if;
-  select id into destination from public.lists where user_id=owner and name='My List';
+  select id into destination from public.lists where user_id=owner and name='Watchlist';
   if (select count(*) from public.list_items where list_id=destination and tmdb_id in(select tmdb_id from tracking_fixture))<>listed_before then raise exception 'A watched title was put on the watchlist'; end if;
   select * into saved from public.list_items where list_id=destination and tmdb_id=other.tmdb_id;
   if saved.id is null or saved.user_id<>owner or saved.release_date is distinct from '2001-02-03' or saved.genre_ids is distinct from array[18,35] then

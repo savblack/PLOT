@@ -1,6 +1,6 @@
 /**
  * streaming-arrival-alerts — daily sweep that writes a `streaming_arrival`
- * notification when a film on someone's watchlist ("My List"):
+ * notification when a film on someone's watchlist:
  *   - gains a subscription offer on one of their own services, or
  *   - becomes free or free-with-ads on any service,
  * in their region. Free for everyone, in-app only, automatic: the watchlist is
@@ -109,7 +109,7 @@ type Saved = { userId: string; tmdbId: number; title: string | null; posterPath:
 type Person = { region: string; serviceIds: number[] };
 
 /**
- * Every film on someone's watchlist ("My List"), one entry per person and film.
+ * Every film on someone's watchlist, one entry per person and film.
  * The earliest save wins, and a missing timestamp means "unknown, so assume long
  * ago" and has to stick, so an old row is never mistaken for a recent save.
  */
