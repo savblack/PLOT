@@ -129,17 +129,6 @@ export function countOwnTitles(...lists) {
   return seen.size;
 }
 
-/**
- * @param {Date} [now]
- * @returns {'morning' | 'afternoon' | 'evening'}
- */
-export function greetingPart(now = new Date()) {
-  const hour = now.getHours();
-  if (hour >= 5 && hour < 12) return 'morning';
-  if (hour >= 12 && hour < 17) return 'afternoon';
-  return 'evening';
-}
-
 /** "2h 46m", "58m". Empty when there is no runtime. @param {number | null | undefined} minutes */
 export function runtimeLabel(minutes) {
   const total = Math.round(Number(minutes) || 0);

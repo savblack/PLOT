@@ -73,6 +73,7 @@
 
 /* Chart */
 .hs-panel--chart { flex-direction: column; align-items: stretch; }
+.hs-chart-banner { margin: 0; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 12px; border-radius: 14px; background: var(--accent-dim); font-size: 13px; font-weight: 500; line-height: 18px; color: var(--text-primary); }
 .hs-chart-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
 .hs-platforms { display: flex; gap: 10px; overflow-x: auto; scrollbar-width: none; }
 .hs-platform { box-sizing: border-box; flex: 0 0 auto; width: 44px; height: 44px; display: inline-flex; align-items: center; justify-content: center; padding: 8px; border: 2px solid transparent; border-radius: var(--radius-pill); background: var(--surface-raised); color: var(--text-primary); font-weight: 700; cursor: pointer; overflow: hidden; }
@@ -120,5 +121,5 @@
 /* Pinned shelves sit at the top of Home, under Up next (the shelves are
    siblings of the page's own sections, so order places them). */
 .hb-page--returning > * { order: 3; }
-.hb-page--returning > :is(.hb-greeting, .tr-notice, .hb-setup, .hb-upnext) { order: 1; }
+.hb-page--returning > :is(h1, .tr-notice, .hb-setup, .hb-upnext) { order: 1; }
 .hb-page--returning > .hs-pinned { order: 2; }

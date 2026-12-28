@@ -185,3 +185,16 @@ In plain words: a new account on the website now gets the whole Home with a smal
 - Left in core, now unused by either app: `railTitles`, `savedSeed`, `useQuickAddSearch` (they have tests).
 - Checks: Home Storybook tests 11 passed; `pnpm run check` exit 0 (126 warnings, baseline); `copy:check` pass; `test:unit` 823 + 2376 + 159 pass; mobile `tsc` clean. Looked at in Storybook at desktop and phone widths (`sim/ob10`). Not looked at in the real web app signed in.
 - Last updated: 28 Dec 2026, about 11:50.
+
+## Website: greeting removed, two-step card, services banner on the chart (28 Dec 2026)
+
+In plain words: the website's Home no longer says "Good evening". Its setup card now has two steps like iPhone, and the Top 10 chart shows the popular platforms with a banner that opens the services picker. Savannah said yes to all three on 28 Dec 2026.
+
+- `apps/web/src/components/stageB/HomeStageBView.jsx`, `HomeStageB.css`: visible greeting replaced by a screen-reader-only `<h1>` ("Home").
+- `apps/web/src/components/stageB/HomeStageB.jsx`: `servicesStep: false`; passes `onPickServices` to the shelves.
+- `apps/web/src/components/stageB/HomeShelvesStageB.jsx`, `HomeShelvesStageBView.jsx`, `HomeShelvesStageB.css`: `chartsForServices` filter and the `.hs-chart-banner`.
+- `packages/core/copy/homeStageB.js`: `greeting` deleted. `packages/core/homeStageB.js`: `greetingPart` and its test deleted (nothing read them).
+- Note: the banner's button and Home's layout button are both called "Customize" on the website.
+- Checks: Home Storybook tests 12 passed; `pnpm run check` exit 0 (126 warnings, baseline); `copy:check` pass; `test:unit` 823 + 2375 + 159 pass; mobile `tsc` clean. Pictures in `sim/ob10/web2-*.png`.
+- Metro restarted about 11:50 (task `bgnav4w4f`), stops by itself about 13:50.
+- Last updated: 28 Dec 2026, about 11:55.

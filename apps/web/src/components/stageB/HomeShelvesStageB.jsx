@@ -18,7 +18,7 @@ import { titleForView } from '@plot/core/navigation.js';
 import { useApp } from '../../hooks/useApp.js';
 import { usePremium } from '../../hooks/usePremium.js';
 import { useDiscover } from '../../hooks/useDiscover.js';
-import { usePlatformCharts } from '../../hooks/usePlatformCharts.js';
+import { chartsForServices, usePlatformCharts } from '../../hooks/usePlatformCharts.js';
 import { useShareTitle } from '../../hooks/useShareTitle.js';
 import HomeShelvesStageBView from './HomeShelvesStageBView.jsx';
 import ReleasesDayDialog from './ReleasesDayDialog.jsx';
@@ -54,7 +54,7 @@ function weekDays(todayStr) {
  *   navigateTo: (view: string) => void,
  * }} props
  */
-export default function HomeShelvesStageB({ todayStr, events, kinds, hideKids, watchlist, reminders, openPanel, openSearch, navigateTo, canSave = true }) {
+export default function HomeShelvesStageB({ todayStr, events, kinds, hideKids, watchlist, reminders, openPanel, openSearch, navigateTo, onPickServices = undefined, canSave = true }) {
   const { data } = useDiscover();
   const { user, profile, refreshProfile, uiPrefs, customLists, watching } = useApp();
   const premium = usePremium(profile);
@@ -79,7 +79,10 @@ export default function HomeShelvesStageB({ todayStr, events, kinds, hideKids, w
   const shelfLabels = { weekly: P.weekly.title, streaming: P.streaming.title, anticipated: P.anticipated.title, platforms: P.charts.title };
   const customizable = stageBShelfOrder(homeLayout.layout).map(id => ({ id, label: shelfLabels[id] }));
   const moveShelf = (id, toIndex) => { const to = stageBMoveIndex(homeLayout.layout, id, toIndex); if (to >= 0) homeLayout.move(id, to); };
-  const platforms = usePlatformCharts();
+  // The default set of charts until services are picked, then only theirs
+  // (Savannah, 27 Dec 2026; the same rule as iPhone).
+  const services = profile?.streaming_providers ?? [];
+  const platforms = chartsForServices(usePlatformCharts(), services);
   const { shareTitle } = useShareTitle();
   const [status, setStatus] = useState('');
   const [dayOpen, setDayOpen] = useState(/** @type {{ key: string, label: string } | null} */ (null));
@@ -176,6 +179,7 @@ export default function HomeShelvesStageB({ todayStr, events, kinds, hideKids, w
       platforms={platforms}
       cards={itemCards}
       onOpenTitle={(item) => openPanel(item.id, item.media_type, 'home_chart')}
+      onPickServices={services.length === 0 ? onPickServices : undefined}
       slots={stageBShelfSlots(homeLayout.layout)}
       pinned={pinnedShelves}
       onCustomize={user ? () => setCustomizing(true) : undefined}

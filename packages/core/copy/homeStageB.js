@@ -19,14 +19,6 @@ const joinNames = (names) => (names.length <= 1
   : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`);
 
 export const HOME_STAGE_B = {
-  // The Home heading stands alone for every account: no line above or below
-  // it (Savannah, 23 Dec 2026).
-  greeting: {
-    morning: (name) => (name ? `Good morning, ${name}.` : 'Good morning.'),
-    afternoon: (name) => (name ? `Good afternoon, ${name}.` : 'Good afternoon.'),
-    evening: (name) => (name ? `Good evening, ${name}.` : 'Good evening.'),
-  },
-
   // The setup card shows one step at a time, with one button, on web and
   // iPhone (Savannah, 27 and 28 Dec 2026). Each line says what you get.
   setup: {
@@ -171,7 +163,7 @@ export const HOME_STAGE_B = {
     charts: {
       title: 'Top 10 by platform',
       sub: 'Official chart for your region',
-      // The banner on the chart until services are picked (iPhone; Savannah, 27 Dec 2026).
+      // The banner on the chart until services are picked (Savannah, 27 Dec 2026).
       customize: {
         body: 'These are the most popular platforms. Pick the ones you want to see.',
         action: 'Customize',

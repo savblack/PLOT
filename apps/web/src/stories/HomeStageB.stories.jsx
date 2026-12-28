@@ -88,7 +88,7 @@ function Preview({ mode, titlesCount = 0, servicesCount = 0, alertsOn = false, s
     if (next.has(key(item))) { next.delete(key(item)); setCount(c => c - 1); } else { next.add(key(item)); setCount(c => c + 1); }
     setSaved(next);
   };
-  const setup = deriveHomeSetup({ titlesCount: count, servicesCount: services, alertsOn: alerts });
+  const setup = deriveHomeSetup({ titlesCount: count, servicesCount: services, alertsOn: alerts, servicesStep: false });
   const isNew = mode !== 'returning' && !dismissed && !setup.allDone;
   const pick = PICKS[pickIndex % PICKS.length];
   return (
@@ -96,7 +96,7 @@ function Preview({ mode, titlesCount = 0, servicesCount = 0, alertsOn = false, s
       <HomeStageBView
         look={look}
         notice={readOnly ? <MemoryRouter><ReadOnlyLine className="read-only-line" text={FREE_PLAN.readOnly.screen} /></MemoryRouter> : null}
-        head={{ title: H.greeting.evening('Sam') }}
+        head={{ title: 'Home' }}
         kinds={KINDS}
         setup={isNew ? {
           ...setup,
@@ -132,6 +132,7 @@ function Preview({ mode, titlesCount = 0, servicesCount = 0, alertsOn = false, s
             platforms={PLATFORMS}
             cards={{ isSaved: (item) => saved.has(key(item)), onOpen: noop, onToggleSave: readOnly ? null : toggle }}
             onOpenTitle={noop}
+            onPickServices={services === 0 ? () => setServices(2) : undefined}
             slots={slots}
             pinned={pinned}
             onCustomize={noop}
@@ -156,7 +157,7 @@ export const ReturningReadOnly = { render: () => <Preview mode="returning" title
 export const NewUserReadOnly = { render: () => <Preview mode="new" titlesCount={2} readOnly /> };
 
 // Before Home has loaded, with nothing to show, and after a load failed
-// (Figma "States / Home"). Only the greeting is drawn above the state.
+// (Figma "States / Home"). Nothing is drawn above the state.
 function StatePreview({ kind }) {
   const [pressed, setPressed] = useState(0);
   const press = () => setPressed(n => n + 1);
@@ -164,7 +165,7 @@ function StatePreview({ kind }) {
   return (
     <div style={{ padding: '0 16px', background: 'var(--bg)', minHeight: '100vh' }}>
       <HomeStageBView
-        head={{ title: H.greeting.evening('Sam') }}
+        head={{ title: 'Home' }}
         kinds={KINDS}
         setup={null}
         upNext={{ rows: [], sub: '', onOpen: noop, onMark: noop, busyKey: null, failed: false }}
@@ -187,11 +188,9 @@ export const SetupOneStepAtATime = {
   play: async ({ canvasElement }) => {
     const S = H.setup.steps;
     const card = () => within(canvasElement.querySelector('.hb-setup'));
-    await expect(card().getByText(H.setup.stepOf(1, 3))).toBeInTheDocument();
+    await expect(card().getByText(H.setup.stepOf(1, 2))).toBeInTheDocument();
     await userEvent.click(card().getByRole('button', { name: S.titles.action }));
-    await expect(card().getByRole('heading', { name: S.services.title })).toBeInTheDocument();
-    await userEvent.click(card().getByRole('button', { name: S.services.action }));
-    await expect(card().getByText(H.setup.stepOf(3, 3))).toBeInTheDocument();
+    await expect(card().getByText(H.setup.stepOf(2, 2))).toBeInTheDocument();
     await userEvent.click(card().getByRole('button', { name: S.alerts.action }));
     await expect(canvasElement.querySelector('.hb-setup')).toBeNull();
   },
@@ -206,6 +205,20 @@ export const NewUserSeesFullHome = {
     await expect(canvasElement.querySelector('.hb-setup')).not.toBeNull();
     await expect(canvas.getByText(H.page.charts.title)).toBeInTheDocument();
     await expect(canvas.getByRole('heading', { name: 'Past Summers' })).toBeInTheDocument();
+  },
+};
+
+// Services are asked on the Top 10 chart, not the setup card: the banner
+// opens the picker, and leaves once services are picked.
+export const ChartAsksForServices = {
+  tags: ['interaction-test'],
+  render: () => <Preview mode="returning" titlesCount={12} alertsOn />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByText(H.page.charts.customize.body)).toBeInTheDocument();
+    // Home's own Customize button (the shelf order) has the same name, so look inside the banner.
+    await userEvent.click(within(canvasElement.querySelector('.hs-chart-banner')).getByRole('button', { name: H.page.charts.customize.action }));
+    await expect(canvas.queryByText(H.page.charts.customize.body)).toBeNull();
   },
 };
 
@@ -279,7 +292,7 @@ export const EmptyThenError = {
   render: () => <StatePreview kind="empty" />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByRole('heading', { level: 1, name: H.greeting.evening('Sam') })).toBeInTheDocument();
+    await expect(canvas.getByRole('heading', { level: 1, name: 'Home' })).toBeInTheDocument();
     await expect(canvas.getByRole('heading', { name: H.states.empty.title })).toBeInTheDocument();
     await userEvent.click(canvas.getByRole('button', { name: H.states.empty.action }));
     await expect(canvas.getByTestId('pressed')).toHaveTextContent('pressed 1');

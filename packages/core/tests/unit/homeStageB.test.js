@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   parseHomeSetup, serialiseHomeSetup, deriveHomeSetup, homeStageBMode,
-  countOwnTitles, greetingPart, runtimeLabel, homeUpNextRows,
+  countOwnTitles, runtimeLabel, homeUpNextRows,
   savedSeed, railTitles, serviceNames,
 } from '../../homeStageB.js';
 import { alertsChosen } from '../../useHomeSetupAlerts.js';
@@ -53,15 +53,6 @@ test('own titles count once across lists', () => {
   const watching = [{ tmdb_id: -1 }];
   const history = [{ tmdb_id: -2, media_type: 'movie' }, { tmdb_id: -2, media_type: 'tv' }];
   assert.equal(countOwnTitles(watchlist, watching, history, null), 3);
-});
-
-test('greeting follows the clock', () => {
-  assert.equal(greetingPart(new Date(2026, 11, 2, 7)), 'morning');
-  assert.equal(greetingPart(new Date(2026, 11, 2, 13)), 'afternoon');
-  assert.equal(greetingPart(new Date(2026, 11, 2, 20)), 'evening');
-  assert.equal(greetingPart(new Date(2026, 11, 2, 2)), 'evening');
-  assert.equal(HOME_STAGE_B.greeting.evening('Sam'), 'Good evening, Sam.');
-  assert.equal(HOME_STAGE_B.greeting.evening(''), 'Good evening.');
 });
 
 test('runtime labels', () => {

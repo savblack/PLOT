@@ -151,7 +151,7 @@ function CalendarPanel({ week }) {
   );
 }
 
-function ChartPanel({ platforms, onOpen }) {
+function ChartPanel({ platforms, onOpen, onPickServices }) {
   const [pick, setPick] = useState(0);
   const [kind, setKind] = useState('tv');
   if (!platforms.length) return null;
@@ -163,6 +163,13 @@ function ChartPanel({ platforms, onOpen }) {
     <section className="hb-shelf" aria-labelledby="hs-charts">
       <ShelfHeader id="hs-charts" title={P.charts.title} sub={P.charts.sub} />
       <div className="hs-panel hs-panel--chart">
+        {/* Until services are picked: says these are the popular ones and offers the picker. */}
+        {onPickServices && (
+          <p className="hs-chart-banner">
+            <span>{P.charts.customize.body}</span>
+            <button type="button" className="btn btn-text btn-sm" onClick={onPickServices}>{P.charts.customize.action}</button>
+          </p>
+        )}
         <div className="hs-chart-top">
           <div className="hs-platforms" role="radiogroup" aria-label={P.charts.title}>
             {platforms.map((p, i) => (
@@ -217,12 +224,12 @@ function ChartPanel({ platforms, onOpen }) {
  *   shelf (weekly, streaming, anticipated, platforms) fills each movable place
  *   in order, null for a hidden one (@plot/core/homeLayout.js stageBShelfSlots).
  */
-export default function HomeShelvesStageBView({ library, shelves, onThisDay, week, platforms, cards, onOpenTitle, slots = DEFAULT_SLOTS, pinned = [], onCustomize }) {
+export default function HomeShelvesStageBView({ library, shelves, onThisDay, week, platforms, cards, onOpenTitle, slots = DEFAULT_SLOTS, pinned = [], onCustomize, onPickServices = undefined }) {
   const movable = {
     weekly: <PosterShelf key="weekly" id="hs-weekly" title={P.weekly.title} sub={P.weekly.sub} items={shelves.weekly} cards={cards} />,
     streaming: <PosterShelf key="streaming" id="hs-streaming" title={P.streaming.title} sub={P.streaming.sub} items={shelves.streaming} cards={cards} />,
     anticipated: <PosterShelf key="anticipated" id="hs-anticipated" title={P.anticipated.title} sub={P.anticipated.sub} items={shelves.anticipated} cards={cards} />,
-    platforms: <ChartPanel key="platforms" platforms={platforms} onOpen={onOpenTitle} />,
+    platforms: <ChartPanel key="platforms" platforms={platforms} onOpen={onOpenTitle} onPickServices={onPickServices} />,
   };
   const at = (i) => (slots[i] ? movable[slots[i]] : null);
   return (

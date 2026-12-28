@@ -191,9 +191,7 @@ export default function HomeStageBView({ head, kinds, setup, upNext, forYou, rel
   if (state) {
     return (
       <div className="hb-page hb-page--state">
-        <header className="hb-greeting">
-          <h1 className="hb-headline">{head.title}</h1>
-        </header>
+        <h1 className="hb-sr">{head.title}</h1>
         {state.kind === 'loading' ? (
           <StateStageBSkeleton kind="shelves" label={H.states.loading} />
         ) : state.kind === 'error' ? (
@@ -206,9 +204,8 @@ export default function HomeStageBView({ head, kinds, setup, upNext, forYou, rel
   }
   return (
     <div className="hb-page hb-page--returning" data-density={look?.density ?? 'comfy'} data-card-style={look?.cardStyle ?? 'poster'}>
-      <header className="hb-greeting">
-        <h1 className="hb-headline">{head.title}</h1>
-      </header>
+      {/* No greeting (Savannah, 28 Dec 2026): the page is named for screen readers only. */}
+      <h1 className="hb-sr">{head.title}</h1>
 
       {/* A slot for a note above the page (the free-trial note). */}
       {notice}

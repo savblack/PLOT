@@ -8,9 +8,9 @@ import { useContinueWatching, useRecommendationShelves } from '@plot/core/useHom
 import { ownedKeys } from '@plot/core/recommendations.js';
 import { pickKind } from '@plot/core/onboardingPick5.js';
 import { logLastEpisodeSeen } from '@plot/core/watchingProgress.js';
-import { titleForView } from '@plot/core/navigation.js';
+import { APP_NAV_ITEMS, titleForView } from '@plot/core/navigation.js';
 import {
-  countOwnTitles, deriveHomeSetup, greetingPart, homeForYouPicks,
+  countOwnTitles, deriveHomeSetup, homeForYouPicks,
   homeSetupKey, homeStageBMode, homeUpNextRows, outThisWeek, parseHomeSetup, runtimeLabel,
   serialiseHomeSetup, serviceForTitle, serviceNames, upNextText, weekdayShort,
   HOME_UP_NEXT_MIXED_LIMIT, homeMediaCount, homeMediaReleases, homeMediaUpNext, homeUpNextMixed, mergeReleases,
@@ -47,6 +47,8 @@ const RECS_STORAGE = { getItem: (k) => readStorage(k), setItem: writeStorage };
 const getTitleDetails = (type, id) => (type === 'tv' ? tmdb.getTVDetails(id) : tmdb.getMovieDetails(id));
 const getTVDetails = (id) => tmdb.getTVDetails(id);
 const NO_SERVICES = [];
+// The page's name, for screen readers. Home has no greeting (Savannah, 28 Dec 2026).
+const HEAD = { title: APP_NAV_ITEMS.find(item => item.id === 'home').label };
 
 export default function HomeStageB() {
   const { openPanel, openSearch, watchlist, watching, reminders, history, profile, user, refreshProfile, navigateTo, uiPrefs, screenReadOnly, planAccess } = useApp();
@@ -72,7 +74,7 @@ export default function HomeStageB() {
   // 27 Dec 2026). The tips keep the two counts apart (appHints.js).
   // rows, not homeMediaCount: the rows stay up through a reload, so the count never dips.
   const ownCount = titlesCount + media.rows.length;
-  const setup = useMemo(() => deriveHomeSetup({ titlesCount: ownCount, servicesCount: services.length, alertsOn: alerts.on }), [ownCount, services.length, alerts.on]);
+  const setup = useMemo(() => deriveHomeSetup({ titlesCount: ownCount, servicesCount: services.length, alertsOn: alerts.on, servicesStep: false }), [ownCount, services.length, alerts.on]);
   // Until the lists and the alerts choice have loaded nobody is "new": the
   // card would flash for someone who finished it long ago.
   const settled = listsReady && !history.loading && !alerts.loading && !(media.loading && media.rows.length === 0);
@@ -283,13 +285,6 @@ export default function HomeStageB() {
     };
   }, [settled, services, events, todayStr, media.rows, navigate, navigateTo, openPanel]);
 
-  /* ── Greeting ── */
-  const head = useMemo(() => {
-    // Every account gets the same greeting, standing alone: no line above or
-    // below it (Savannah, 23 Dec 2026). The mockup's headline is not used.
-    return { title: H.greeting[greetingPart(new Date())](profile?.first_name || '') };
-  }, [profile?.first_name]);
-
   return (
     <>
       <HomeStageBView
@@ -300,7 +295,7 @@ export default function HomeStageB() {
           {screenReadOnly && <ReadOnlyLine className="read-only-line" text={FREE_PLAN.readOnly.screen} />}
           <AppHintCard settled={settled} titlesCount={titlesCount} mediaCount={homeMediaCount(media)} setupShowing={isNew} alerts={alerts} />
         </>}
-        head={head}
+        head={HEAD}
         kinds={KINDS}
         setup={isNew ? {
           ...setup,
@@ -329,6 +324,7 @@ export default function HomeStageB() {
             hideKids={!(profile?.include_kids_content ?? true)}
             watchlist={watchlist}
             canSave={canSave}
+            onPickServices={userId ? () => setServicesOpen(true) : undefined}
             reminders={{ on: alerts.on, busy: alerts.busy, turnOn: alerts.turnOn }}
             openPanel={openPanel}
             openSearch={openSearch}

@@ -22,7 +22,6 @@
 }
 
 /* ── Greeting ── */
-.hb-greeting { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 .hb-eyebrow {
   margin: 0;
   font-size: 11px;
@@ -308,8 +307,6 @@
 
 @media (min-width: 1024px) {
   .hb-page { padding: 56px 0 120px; gap: 48px; }
-  .hb-greeting { gap: 10px; }
-  .hb-headline { font-size: 44px; line-height: 48px; }
 
   .hb-setup { gap: 20px; padding: 24px 32px 28px; border-radius: 28px; }
 
