@@ -17,13 +17,8 @@ type Db = SupabaseClient<Database>
 /** `anime`: the source's title is romanised Japanese, so TMDB's is saved instead. */
 export type MyListItem = { tmdb_id: number; media_type: string; title: string | null; anime?: boolean }
 
-/**
- * The watchlist's name in `lists`, the one to prefer first. It was 'My List'
- * until migration 20261228100000: see WATCHLIST_NAMES in
- * packages/core/userMedia.js, which this mirrors. Reads accept both; a new
- * list is created as 'Watchlist'.
- */
-export const WATCHLIST_NAMES = ['Watchlist', 'My List']
+/** The watchlist's name in `lists`: WATCHLIST_NAME in packages/core/userMedia.js, which this mirrors. */
+export const WATCHLIST_NAME = 'Watchlist'
 
 /**
  * Read before insert, as the apps do: lists is unique on (user_id, name), so
@@ -31,15 +26,15 @@ export const WATCHLIST_NAMES = ['Watchlist', 'My List']
  */
 export async function myListId(admin: Db, userId: string): Promise<string> {
   const read = async () => {
-    const { data, error } = await admin.from('lists').select('id, name')
-      .eq('user_id', userId).in('name', WATCHLIST_NAMES)
+    const { data, error } = await admin.from('lists').select('id')
+      .eq('user_id', userId).eq('name', WATCHLIST_NAME).maybeSingle()
     if (error) throw error
-    return WATCHLIST_NAMES.map(name => (data || []).find(row => row.name === name)).find(Boolean)?.id ?? null
+    return data?.id ?? null
   }
   const existing = await read()
   if (existing) return existing
   const { data, error } = await admin.from('lists')
-    .insert({ user_id: userId, name: WATCHLIST_NAMES[0], is_public: false }).select('id').single()
+    .insert({ user_id: userId, name: WATCHLIST_NAME, is_public: false }).select('id').single()
   if (!error && data?.id) return data.id
   const winner = await read()
   if (winner) return winner

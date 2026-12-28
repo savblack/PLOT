@@ -27,11 +27,7 @@ async function setup(page, { exchange = 'works' } = {}) {
       return route.fulfill({ json: profile });
     }
     if (url.includes('/functions/v1/')) return exchange === 'fails' ? route.fulfill({ status: 500, json: { error: 'exchange failed' } }) : route.fulfill({ json: { ok: true } });
-    if (url.includes('/rest/v1/lists')) {
-      // A read answers with rows (the app looks the watchlist up under either of its names); a create answers with the one row.
-      const list = { id: 'gate-list', user_id: userId, name: 'My List' };
-      return route.fulfill({ json: route.request().method() === 'GET' ? [list] : list });
-    }
+    if (url.includes('/rest/v1/lists')) return route.fulfill({ json: { id: 'gate-list', user_id: userId, name: 'Watchlist' } });
     return route.fulfill({ json: [] });
   });
   return profile;

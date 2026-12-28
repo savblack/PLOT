@@ -57,13 +57,6 @@ const answersAll = (refs: TitleRef[]) => Promise.resolve(new Map(refs.map(known)
 const run = (db: ReturnType<typeof fakeDb>, items: typeof film[], options: Record<string, unknown>) => addToMyList(db as any, USER, items, { source: 'trakt', lookup: answersAll, ...options } as any);
 const onList = (db: ReturnType<typeof fakeDb>) => db.tables.list_items.map(row => row.tmdb_id);
 
-Deno.test('a list already renamed to Watchlist is the one used, also when an older My List sits beside it', async () => {
-  const db = fakeDb({ lists: [{ id: 'stray', user_id: USER, name: 'My List' }, { id: 'renamed', user_id: USER, name: 'Watchlist' }] });
-  assertEquals((await run(db, [film], {})).added, 1);
-  assertEquals(db.tables.lists.length, 2);
-  assertEquals(db.tables.list_items.map(row => row.list_id), ['renamed']);
-});
-
 Deno.test('titles go on the list named Watchlist, created private, with what TMDB said', async () => {
   const db = fakeDb({ lists: [], list_items: [], history: [], tracking_import_items: [] });
   assertEquals(await run(db, [film, show], {}), { added: 2, complete: true });
@@ -87,7 +80,7 @@ Deno.test('a title the person removed in Plot is not put back by the next sync',
 Deno.test('a saved title keeps its row, and a watched title is left off', async () => {
   const mine = { list_id: 'lists-0', user_id: USER, tmdb_id: -1, media_type: 'movie', title: 'Mine', poster_path: '/mine.jpg', release_date: '1999-09-09' };
   const db = fakeDb({
-    lists: [{ id: 'lists-0', user_id: USER, name: 'My List' }, { id: 'other', user_id: 'user-b', name: 'My List' }],
+    lists: [{ id: 'lists-0', user_id: USER, name: 'Watchlist' }, { id: 'other', user_id: 'user-b', name: 'Watchlist' }],
     list_items: [{ ...mine }],
     history: [{ user_id: USER, tmdb_id: -2, media_type: 'tv' }],
     tracking_import_items: [],

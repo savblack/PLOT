@@ -50,7 +50,7 @@ function enqueueTraktAction(userId, integrationId, action, payload) {
 }
 
 /**
- * "My List" watchlist for a user.
+ * The watchlist for a user.
  *
  * A TMDB number names a movie and an unrelated show, so `isInList` takes the
  * title it is asking about: the item itself ({ media_type, title | name }),
@@ -103,7 +103,7 @@ export function useWatchlist(userId) {
     if (loadedFor.current !== userId) setLoading(true);
 
     try {
-      // ── 1. Resolve "My List", creating it if missing.
+      // ── 1. Resolve the watchlist, creating it if missing.
       // The read/create/23505-recovery sequence lives in getOrCreateMyListId —
       // this hook used to carry its own copy of it, so the same race had two
       // implementations that could drift. See its tests for the race itself.
