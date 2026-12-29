@@ -95,6 +95,10 @@ export const EVENTS = Object.freeze({
   // { source_id, tmdb_id, media_type }, built by newsOpenedProps in news.js so
   // both apps send the same shape. Never the headline or the link.
   NEWS_POST_OPENED: 'news_post_opened',
+  // Home's news shelf came on screen (scrolled to, not merely loaded), once
+  // per session. Carries { post_count }. Fired by countNewsShelfSeen in
+  // news.js from both apps, so opens can be read against people who saw it.
+  NEWS_SHELF_VIEWED: 'news_shelf_viewed',
   // A genre or keyword chip on a title page was tapped to browse more like it.
   // Carries { kind: 'genre' | 'keyword', id, name, media_type, source }, built
   // by browseTapProps in browse.js so both apps send the same shape. Fires on

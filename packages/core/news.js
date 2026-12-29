@@ -9,6 +9,8 @@
 
 import { supabase } from './supabase.js';
 import { cardMetaLine } from './media.js';
+import { EVENTS } from './analyticsEvents.js';
+import { oncePerSession } from './oncePerSession.js';
 
 /** Posts on Home at once. It is a shelf among others, not a news page. */
 export const NEWS_HOME_LIMIT = 6;
@@ -84,6 +86,20 @@ export function newsMetaLine(post) {
  */
 export function newsOpenedProps(post) {
   return { source_id: post.source_id, tmdb_id: post.tmdb_id, media_type: post.media_type };
+}
+
+/**
+ * Count that the news shelf was seen: EVENTS.NEWS_SHELF_VIEWED, once per
+ * session for this viewer. Each app calls this when the shelf has scrolled on
+ * screen (not when Home loads: the shelf sits well down the page), and passes
+ * its own `track`. Nothing is counted for a shelf with no posts, which is not
+ * drawn.
+ * @param {{ userId: string | null | undefined, posts: unknown[], track: (event: string, props: { post_count: number }) => void }} args
+ * @returns {boolean} true when the event was sent
+ */
+export function countNewsShelfSeen({ userId, posts, track }) {
+  if (!userId || !posts?.length) return false;
+  return oncePerSession(`news-shelf-viewed:${userId}`, () => track(EVENTS.NEWS_SHELF_VIEWED, { post_count: posts.length }));
 }
 
 /**

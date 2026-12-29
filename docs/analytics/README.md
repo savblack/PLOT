@@ -761,11 +761,17 @@ same shape:
 | Event | When | Props |
 |---|---|---|
 | `news_post_opened` | A post's "Read at" link was opened | `source_id` (the publication, such as `deadline`), `tmdb_id`, `media_type` |
+| `news_shelf_viewed` | The shelf came on screen: half of it scrolled into view, not merely loaded with Home. Once per session, from `countNewsShelfSeen` in `packages/core/news.js` | `post_count` (stories on the shelf) |
 
 On web it fires on the click of the link, which opens the article in a new
 tab. On iPhone it fires after the in-app browser has opened. The headline and
 the link are never sent. Opening the title from a post's picture is the usual
 `title_viewed`.
+
+The share of people who open a story is `news_post_opened` users over
+`news_shelf_viewed` users. `news_shelf_viewed` started on 2026-12-29, a day
+after `news_post_opened` could first fire, and iPhone sends neither until the
+build that carries the shelf.
 
 ## Title awards
 
