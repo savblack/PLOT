@@ -10,8 +10,8 @@ do $$
 declare n int;
 begin
   select count(*) into n from pg_trigger
-   where tgrelid = 'storage.objects'::regclass and tgname = 'trg_screen_avatar' and tgenabled = 'O';
-  if n <> 1 then raise exception 'FAIL  trg_screen_avatar is not on storage.objects'; end if;
+   where tgrelid = 'storage.objects'::regclass and tgname in ('trg_screen_avatar_insert', 'trg_screen_avatar_update') and tgenabled = 'O';
+  if n <> 2 then raise exception 'FAIL  the photo check triggers are not on storage.objects'; end if;
   raise notice 'PASS  the photo check is attached to storage';
 end $$;
 
@@ -36,13 +36,56 @@ begin
   end;
 end $$;
 
+do $$
+declare
+  me constant uuid := '467ce784-39eb-480e-8593-4632667fc9c3';
+  base text := 'https://uzrhfivnhdcfieuaxzip.supabase.co/storage/v1/object/public/avatars/';
+begin
+  update public.profiles set avatar_url = base || me || '/avatar.jpg?v=1767000000000' where id = me;
+  update public.profiles set avatar_url = null where id = me;
+  raise notice 'PASS  the photo address both apps save is accepted, and so is removing it';
+
+  begin
+    update public.profiles set avatar_url = 'https://example.com/anything.jpg' where id = me;
+    raise exception 'FAIL  a photo address outside Plot was saved';
+  exception when sqlstate '22023' then null;
+  end;
+  begin
+    update public.profiles set avatar_url = base || 'e4e955fb-19f0-4e7d-b234-29c8eafa88fb/avatar.jpg' where id = me;
+    raise exception 'FAIL  another person''s photo address was saved';
+  exception when sqlstate '22023' then null;
+  end;
+  raise notice 'PASS  a photo address outside the person''s own folder is refused';
+end $$;
+
 reset role;
 do $$
-declare n int;
+declare n int; m int;
 begin
   select count(*) into n from net.http_request_queue where url like '%/functions/v1/screen-avatar';
-  if n < 1 then raise exception 'FAIL  the upload did not queue a call to screen-avatar'; end if;
-  raise notice 'PASS  the upload queued a call to screen-avatar';
+  if n <> 1 then raise exception 'FAIL  the upload queued % calls to screen-avatar, expected 1', n; end if;
+  raise notice 'PASS  the upload queued one call to screen-avatar';
+
+  -- Bookkeeping that does not change the file must not send it again.
+  update storage.objects set last_accessed_at = now()
+   where bucket_id = 'avatars' and name = '467ce784-39eb-480e-8593-4632667fc9c3/avatar-screening-test.jpg';
+  select count(*) into m from net.http_request_queue where url like '%/functions/v1/screen-avatar';
+  if m <> n then raise exception 'FAIL  an update that did not change the file queued another check'; end if;
+  raise notice 'PASS  an update that does not change the file queues nothing';
+
+  -- A new upload over the same path does.
+  update storage.objects set version = gen_random_uuid()::text, metadata = '{"eTag":"\"new\""}'::jsonb
+   where bucket_id = 'avatars' and name = '467ce784-39eb-480e-8593-4632667fc9c3/avatar-screening-test.jpg';
+  select count(*) into m from net.http_request_queue where url like '%/functions/v1/screen-avatar';
+  if m <> n + 1 then raise exception 'FAIL  replacing the file did not queue a check'; end if;
+  raise notice 'PASS  replacing the file queues a check';
+
+  -- Another bucket stays quiet.
+  insert into storage.objects (bucket_id, name)
+  select id, 'avatar-screening-test/other.txt' from storage.buckets where id <> 'avatars' limit 1;
+  select count(*) into n from net.http_request_queue where url like '%/functions/v1/screen-avatar';
+  if n <> m then raise exception 'FAIL  a file in another bucket queued a photo check'; end if;
+  raise notice 'PASS  a file in another bucket queues nothing';
 end $$;
 
 rollback;

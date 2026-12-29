@@ -1,5 +1,5 @@
 import { assertEquals } from 'jsr:@std/assert@1';
-import { avatarOwnerFromPath, avatarVerdict, bytesToBase64, moderationRequest } from './avatarScreening.js';
+import { avatarOwnerFromPath, avatarVerdict, bytesToBase64, moderationRequest, sameUpload } from './avatarScreening.js';
 
 const ID = '467ce784-39eb-480e-8593-4632667fc9c3';
 
@@ -8,10 +8,13 @@ Deno.test('a photo belongs to the folder it sits in', () => {
   assertEquals(avatarOwnerFromPath(`${ID.toUpperCase()}/avatar.png`), ID);
 });
 
-Deno.test('anything that is not <user id>/<file> has no owner', () => {
+Deno.test('a file in a subfolder of the person\'s folder is theirs too', () => {
+  assertEquals(avatarOwnerFromPath(`${ID}/a/b.jpg`), ID);
+});
+
+Deno.test('anything outside a user folder has no owner', () => {
   assertEquals(avatarOwnerFromPath('avatar.jpg'), null);
   assertEquals(avatarOwnerFromPath(`${ID}/`), null);
-  assertEquals(avatarOwnerFromPath(`${ID}/a/b.jpg`), null);
   assertEquals(avatarOwnerFromPath('not-a-user/avatar.jpg'), null);
   assertEquals(avatarOwnerFromPath(null), null);
 });
@@ -50,4 +53,12 @@ Deno.test('a photo larger than one chunk encodes the same as the built-in', () =
   let binary = '';
   for (const b of bytes) binary += String.fromCharCode(b);
   assertEquals(bytesToBase64(bytes), btoa(binary));
+});
+
+Deno.test('a verdict only applies to the upload it was made for', () => {
+  assertEquals(sameUpload('"abc"', '"abc"'), true);
+  assertEquals(sameUpload('"abc"', '"def"'), false);
+  // No eTag either time means it cannot be told apart, so nothing is deleted.
+  assertEquals(sameUpload(null, null), false);
+  assertEquals(sameUpload('"abc"', undefined), false);
 });

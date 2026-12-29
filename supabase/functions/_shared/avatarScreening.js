@@ -23,17 +23,32 @@ export const REMOVAL_CATEGORIES = [
 ];
 
 /**
- * Whose photo is this? Photos live at `<user id>/<file>` in the avatars
- * bucket, and the bucket's policies only let a person write inside their own
- * folder. Null for anything else, which is then left alone.
+ * Whose file is this? Everything in the avatars bucket sits under
+ * `<user id>/`, and the bucket's policies only let a person write inside their
+ * own folder. Any depth counts: `profiles.avatar_url` may only point inside
+ * that folder (20261229110000), so a file tucked into a subfolder is checked
+ * like any other. Null when the first folder is not a user id; that file is
+ * left alone.
  * @param {unknown} name the object's `name` column
  * @returns {string | null}
  */
 export function avatarOwnerFromPath(name) {
   if (typeof name !== 'string') return null;
   const parts = name.split('/');
-  if (parts.length !== 2 || !parts[1]) return null;
+  if (parts.length < 2 || !parts[parts.length - 1]) return null;
   return UUID.test(parts[0]) ? parts[0].toLowerCase() : null;
+}
+
+/**
+ * Is the file that was checked still the file that is there? Both apps reuse
+ * one path, so a person can upload a new photo while the old one is still
+ * being checked; taking that newer photo down for the old one's verdict would
+ * be wrong, and its own upload starts its own check.
+ * @param {string | null | undefined} before the eTag read before the download
+ * @param {string | null | undefined} now the eTag read before deleting
+ */
+export function sameUpload(before, now) {
+  return Boolean(before) && before === now;
 }
 
 /**
