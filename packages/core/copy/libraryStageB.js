@@ -146,5 +146,8 @@ export const LIBRARY_STAGE_B = {
       typeLabel: 'Your watching type',
       typeUnknown: 'See how you watch',
     },
+    // Under the Favorites heading while there are none (Savannah, 29 Dec 2026).
+    // Leaves out the word itself, so it needs no regional spelling.
+    favoritesEmpty: 'Tap the heart on any title to keep it here.',
   },
 };

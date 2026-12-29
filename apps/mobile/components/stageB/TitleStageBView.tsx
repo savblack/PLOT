@@ -40,8 +40,10 @@ type Common = { styles: Styles; colors: Palette };
 
 export type HeroTitle = { name: string; kind: TitleKind; facts: string; backdrop: string | null };
 
-export function Hero({ title, topInset = 0, onBack, onShare, onMore, styles, colors }: Common & {
+export function Hero({ title, topInset = 0, onBack, onShare, onMore, favorite = null, styles, colors }: Common & {
   title: HeroTitle | null; onBack: () => void; onShare: (() => void) | null; onMore: (() => void) | null;
+  /** The heart beside Share (Savannah, 29 Dec 2026). Null where Favorites is off or cannot be changed. */
+  favorite?: { on: boolean; label: string; onToggle: () => void } | null;
   /** The status bar's height: the artwork runs up behind it and the buttons start below it. */
   topInset?: number;
 }) {
@@ -69,6 +71,18 @@ export function Hero({ title, topInset = 0, onBack, onShare, onMore, styles, col
           <IconChevronLeft size={20} color={colors.imageTextPrimary} />
         </GlassRoundButton>
         <View style={styles.heroActions}>
+          {/* Clear glass until it is a favorite, then the accent: favourite is one of
+              the accent's own uses. Share and More stay glass. */}
+          {favorite ? (favorite.on ? (
+            <TouchableOpacity style={styles.heroHeartOn} activeOpacity={0.75} onPress={favorite.onToggle} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+              accessibilityRole="button" accessibilityLabel={favorite.label} accessibilityState={{ selected: true }}>
+              <Icon name="heart" size={20} color={colors.onAccentFill} filled />
+            </TouchableOpacity>
+          ) : (
+            <GlassRoundButton onPress={favorite.onToggle} accessibilityLabel={favorite.label}>
+              <Icon name="heart" size={20} color={colors.imageTextPrimary} />
+            </GlassRoundButton>
+          )) : null}
           {onShare ? (
             <GlassRoundButton onPress={onShare} accessibilityLabel={T.share}>
               <Icon name="upload" size={20} color={colors.imageTextPrimary} />
@@ -575,6 +589,7 @@ export const makeTitleStyles = (colors: Palette) => StyleSheet.create({
   heroArt: { position: 'absolute', left: 0, right: 0, bottom: 0 },
   heroTop: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between' },
   heroActions: { flexDirection: 'row', gap: spacing.sm },
+  heroHeartOn: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.accentFill },
   heroText: { alignItems: 'flex-start', gap: 6 },
   title: { fontFamily: fontFamily.display, fontSize: 32, lineHeight: 36, letterSpacing: -0.64, color: colors.imageTextPrimary },
   facts: { fontFamily: fontFamily.sans, fontSize: fontSize.md, lineHeight: 22, color: colors.imageTextSecondary },

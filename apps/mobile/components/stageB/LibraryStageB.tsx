@@ -572,6 +572,18 @@ export default function LibraryStageB({ embedded = false, onSubView }: { embedde
                 </View>
               ) : null}
 
+              {/* No favorites at all yet: the heading and one line saying how, so the
+                  shelf is not a secret until the first one (Savannah, 29 Dec 2026). */}
+              {FAVOURITES_ENABLED && !narrowed && !screenReadOnly && favorites?.loading === false && (favorites?.favorites?.length ?? 0) === 0 ? (
+                <View style={styles.section}>
+                  <Text style={styles.sectionTitle} accessibilityRole="header" numberOfLines={1}>{favoriteWords(profile?.region).plural as string}</Text>
+                  <View style={styles.favoritesHint}>
+                    <Icon name="heart" size={18} color={colors.accent} filled />
+                    <Text style={styles.favoritesHintText}>{PG.favoritesEmpty}</Text>
+                  </View>
+                </View>
+              ) : null}
+
               {FAVOURITES_ENABLED ? (
                 <PosterShelf
                   title={favoriteWords(profile?.region).plural as string}
@@ -977,6 +989,8 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
 
   // ── A row's heading, the Lists row and the Insights card ──
   section: { gap: 14 },
+  favoritesHint: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingVertical: spacing.md, paddingHorizontal: spacing.lg, borderRadius: radii.lg, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.border, backgroundColor: colors.surface },
+  favoritesHintText: { flex: 1, fontFamily: fontFamily.sansMedium, fontSize: fontSize.sm, lineHeight: 18, color: colors.textSecondary },
   sectionHead: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', gap: spacing.md },
   sectionTitles: { flex: 1, minWidth: 0, gap: 2 },
   sectionTitle: { fontFamily: fontFamily.displaySemi, fontSize: 24, lineHeight: 28, color: colors.textPrimary },

@@ -550,6 +550,7 @@ function TitlePage({ itemId, itemType, onClose, styles }: Props & { styles: Styl
           } : null}
           onBack={onClose}
           onShare={ready ? share : null}
+          favorite={ready && FAVOURITES_ENABLED && (!screenReadOnly || isFavorite) ? { on: isFavorite, label: isFavorite ? favoriteLabels.un : favoriteLabels.noun, onToggle: () => { void favorites.toggleFavorite(item); } } : null}
           onMore={ready && menu.length > 0 ? openMenu : null}
           styles={styles}
           colors={colors}

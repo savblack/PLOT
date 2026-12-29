@@ -376,3 +376,13 @@ Merged `origin/main` at `e5cbda295` (five commits since the 28 Dec merge: news c
 - `apps/mobile/components/stageB/HomeStageB.tsx`: this branch's one-row setup card kept over main's older two-row card.
 
 Checks on the merged tree: mobile `tsc` clean; `pnpm run check` exit 0 (127 warnings: main's own baseline is now 127, the extra one is in `contexts/AppDataContext.tsx` from #2187); `copy:check` pass (1620); `test:unit` 864 + 2394 + 159 pass; `edge:check` clean (38 functions); `test-storybook:web` 171 pass. Not seen on the simulator or in a browser: the news shelf, Favorites, and Home after the merge (the live server is stopped).
+
+## Favorites is visible on iPhone; news collector on Staging (29 Dec, about 19:30)
+
+Savannah picked A and C from `mockups/favorites-visible.html` (thread storage).
+
+- `apps/mobile/components/stageB/TitleStageBView.tsx` `Hero`: `favorite` prop draws a heart before Share on the artwork. Glass until it is a favorite, then a 44pt accent circle with a filled heart. `TitleStageB.tsx` passes it under the same rule as the menu row (`FAVOURITES_ENABLED && (!screenReadOnly || isFavorite)`); the row stays in the "…" menu. Same `favorites.toggleFavorite(item)`, so no new analytics event.
+- `apps/mobile/components/stageB/LibraryStageB.tsx`: with no favorites at all (loaded, not filtered, not read-only) the profile shows the Favorites heading and one line, `LIBRARY_STAGE_B.page.favoritesEmpty` (new in `packages/core/copy/libraryStageB.js`). Web is unchanged.
+- PLOT Staging: `news-refresh` was never deployed there, so `news_posts` was empty and Home drew no news shelf. Deployed it with `pnpm run supabase:staging -- functions deploy news-refresh --use-api` and, with Savannah's yes, ran `select public.run_news_refresh()` once: 30 stories, 17 published. The daily job (21:50 UTC) keeps it filled.
+
+Checks: mobile `tsc` clean; `pnpm run check` exit 0 (127 warnings, main's baseline); `copy:check` pass (1621); `test:unit` 864 + 2394 + 159 pass. NOT seen on the simulator: the heart, the empty line, the news shelf (Savannah was using it; the files are copied to the simulator worktree and the live server `bzuykjzzi` is up until about 20:30).
