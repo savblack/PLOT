@@ -29,7 +29,7 @@ export default function EpisodeAlertsSettings({ userId }) {
       <div className="settings-row-left">
         <div>
           <div className="settings-row-label">{label}</div>
-          <div style={muted}>{hint}</div>
+          {hint ? <div style={muted}>{hint}</div> : null}
         </div>
       </div>
       <div className="settings-inline-actions" style={{ flexShrink: 0 }}>
@@ -40,8 +40,8 @@ export default function EpisodeAlertsSettings({ userId }) {
   return (
     <div className="settings-group">
       <div className="settings-group-title">{EPISODE_ALERTS.title}</div>
-      {row(S.inAppLabel, S.inAppHint, alerts.inApp, alerts.busy || alerts.unread, () => change('in_app', !alerts.inApp))}
-      {row(S.phoneLabel, phoneBlocked ? S.phoneNeedsInApp : S.phoneHint, alerts.phone && !phoneBlocked, alerts.busy || alerts.unread || phoneBlocked, () => change('phone', !alerts.phone))}
+      {row(S.inAppLabel, null, alerts.inApp, alerts.busy || alerts.unread, () => change('in_app', !alerts.inApp))}
+      {row(S.phoneLabel, phoneBlocked ? S.phoneNeedsInApp : null, alerts.phone && !phoneBlocked, alerts.busy || alerts.unread || phoneBlocked, () => change('phone', !alerts.phone))}
       {alerts.error && <div className="settings-row" style={{ cursor: 'default' }}><div className="settings-row-left"><div style={muted} role="alert">{EPISODE_ALERTS.error}</div></div></div>}
     </div>
   );

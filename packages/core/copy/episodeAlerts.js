@@ -33,10 +33,9 @@ export const EPISODE_ALERTS = {
   // above as the group heading).
   settings: {
     inAppLabel: 'Episode alerts in Plot',
-    // One short line each (Savannah, 29 Dec 2026).
-    inAppHint: 'The day after a new episode airs.',
+    // No line under either switch (Savannah, 29 Dec 2026): the labels say it.
+    // The one exception is why the phone switch cannot be turned on.
     phoneLabel: 'Episode alerts on my phone',
-    phoneHint: 'Also on your iPhone. Quiet from 11 PM to 7 AM.',
     phoneNeedsInApp: 'Turn on Episode alerts in Plot first.',
   },
 };

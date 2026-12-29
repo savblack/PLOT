@@ -312,13 +312,12 @@ function EpisodeAlertsSettings({ userId }: { userId: string | null }) {
       <SettingsRow
         icon={null}
         label={S.inAppLabel}
-        description={S.inAppHint}
         trailing={<Toggle value={alerts.inApp} onValueChange={(next) => { void change('in_app', next); }} disabled={alerts.busy || alerts.unread} accessibilityLabel={S.inAppLabel} />}
       />
       <SettingsRow
         icon={null}
         label={S.phoneLabel}
-        description={phoneBlocked ? S.phoneNeedsInApp : S.phoneHint}
+        description={phoneBlocked ? S.phoneNeedsInApp : undefined}
         trailing={<Toggle value={alerts.phone && !phoneBlocked} onValueChange={(next) => { void change('phone', next); }} disabled={alerts.busy || alerts.unread || phoneBlocked} accessibilityLabel={S.phoneLabel} />}
       />
       {alerts.error ? <SettingsRow icon={null} label={EPISODE_ALERTS.error} /> : null}
