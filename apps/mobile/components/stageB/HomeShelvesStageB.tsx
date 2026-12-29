@@ -13,7 +13,7 @@
  * decides which of the four movable shelves (Top 20, Now on streaming, Most
  * anticipated, Top 10 by platform) fill their places and in what order, and a
  * Premium viewer's pinned Want to Watch or lists sit above Library. The
- * Customize link at the foot of the page opens CustomizeHomeSheet.
+ * Customize Home is opened from Settings (Savannah, 28 Dec 2026: off the foot of Home).
  */
 import { ReactNode, useMemo, useState } from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
@@ -36,10 +36,7 @@ import { EVENTS } from '../../lib/analytics';
 import { useMediaPanel } from '../../contexts/MediaPanelContext';
 import { useAppData } from '../../contexts/AppDataContext';
 import { useTheme } from '../../contexts/ThemeContext';
-import { useLinkOutAllowed } from '../../lib/useLinkOutAllowed';
-import { PREMIUM_SETTINGS_PATH } from '../../lib/premium';
-import { fontFamily, fontSize, spacing } from '../../lib/tokens';
-import CustomizeHomeSheet from './CustomizeHomeSheet';
+import { fontFamily, fontSize } from '../../lib/tokens';
 import ReleasesDaySheet from './ReleasesDaySheet';
 import { CaughtUpCard, ImageCard, PlatformChartCard, PosterShelf, WeekStrip, type CardAction, type ChartPlatform, type ShelfTile } from './HomeSections';
 
@@ -87,10 +84,8 @@ export default function HomeShelvesStageB({
   const { data } = useDiscover({ hideKids });
   // Customize Home: the saved layout web reads too. One hook for the page and the sheet.
   const homeLayout = useHomeLayout({ userId, saved: profile?.home_layout, onPersisted: refreshProfile });
-  const [customizing, setCustomizing] = useState(false);
   const premium = profile != null && isPremiumProfile(profile);
   // Only a Free viewer is ever shown a way to Premium, and only where a link to buy is allowed.
-  const canUpgrade = useLinkOutAllowed(!premium && !!userId);
   const lists: { id: string; name?: string }[] = customLists?.lists ?? [];
   const pinned = usePinnedShelves({
     userId,
@@ -158,7 +153,6 @@ export default function HomeShelvesStageB({
       onToggleSave={screenReadOnly ? undefined : row => { void watchlist.toggle({ id: row.id, media_type: row.media_type, title: row.title, poster_path: row.poster_path }, { source: 'home_shelf' }); }} />,
   };
   const at = (i: number) => (slots[i] ? movable[slots[i] as string] ?? null : null);
-  const shelfLabels: Record<string, string> = { weekly: P.weekly.title, streaming: P.streaming.title, anticipated: P.anticipated.title, platforms: P.charts.title };
   // People pins need Follows, which is off: no person shelf is drawn.
   const pinnedShelves = pinned.shelves.filter(shelf => shelf.kind !== 'person');
 
@@ -256,29 +250,6 @@ export default function HomeShelvesStageB({
       {at(2)}
       {at(3)}
 
-      {userId ? (
-        <TouchableOpacity
-          style={styles.customize}
-          activeOpacity={0.7}
-          onPress={() => setCustomizing(true)}
-          hitSlop={{ top: 8, bottom: 8 }}
-          accessibilityRole="button"
-          accessibilityLabel={DISCOVER_VIEW.customize.title}
-        >
-          <Text style={[styles.customizeText, { color: colors.textSecondary }]}>{DISCOVER_VIEW.customize.title}</Text>
-        </TouchableOpacity>
-      ) : null}
-      <CustomizeHomeSheet
-        visible={customizing}
-        onClose={() => setCustomizing(false)}
-        homeLayout={homeLayout}
-        shelfLabels={shelfLabels}
-        premium={premium}
-        canUpgrade={canUpgrade}
-        lists={lists}
-        onCompare={() => { setCustomizing(false); router.push(PREMIUM_SETTINGS_PATH as Href); }}
-      />
-
       {dayOpen ? (
         <ReleasesDaySheet
           day={dayOpen}
@@ -297,6 +268,4 @@ const styles = StyleSheet.create({
   pinnedEmpty: { gap: 4 },
   pinnedTitle: { fontFamily: fontFamily.displaySemi, fontSize: 22, lineHeight: 26, letterSpacing: -0.33 },
   pinnedNote: { fontFamily: fontFamily.sans, fontSize: fontSize.sm, lineHeight: 18 },
-  customize: { alignSelf: 'center', minHeight: 44, justifyContent: 'center', paddingHorizontal: spacing.md },
-  customizeText: { fontFamily: fontFamily.sansMedium, fontSize: fontSize.sm },
 });

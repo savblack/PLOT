@@ -330,3 +330,17 @@ This thread's own worktree was clean and pushed at `635526dcd` when these were a
 - Title page: where-to-watch chips have a white fill (`surfaceRaised`).
 - Reported "tapping the bookmark opens the detail page": not reproduced on this code. On the simulator a tap on a Home poster bookmark and on a More like this bookmark saved and stayed put.
 - Checks: mobile typecheck and lint (0 errors) pass. Driven on the "Plot trial" simulator: Home poster bookmark save and unsave, More like this bookmark, the plus button drawn. The chips and the removed line were not looked at on screen.
+
+## Customize Home leaves the foot of Home (29 Dec, early)
+
+Savannah: "yes remove from bottom of home". Also settled: the JustWatch line stays deleted on iPhone ("this is fine it should be deleted"); "Pride and Prejudice" stays on the test account; follow-ups go on top of this branch, pulling first, so the two threads do not clash.
+
+- `apps/mobile/components/stageB/HomeShelvesStageB.tsx`: the "Customize Home" link and its sheet are gone from Home.
+- `apps/mobile/components/stageB/CustomizeHomeSheet.tsx`: the unused `CustomizeHomeLink` became `CustomizeHomeHost({ open, onClose })`, the sheet with its own wiring.
+- `apps/mobile/app/(app)/settings.tsx`: under Stage B the "Customize Home" row (Appearance) opens that sheet. It used to push the older `/home-layout` page, whose shelf list is not Stage B Home's.
+- Tightened Up next rows (`HomeStageB.tsx`, `92649ad14`).
+- Web's "Customize Home" button at the foot of Home is unchanged: she asked about iPhone.
+
+Checks: mobile `tsc` clean; `pnpm run check` exit 0 (126 warnings, baseline); `copy:check` pass; `test:unit` 836 + 2378 + 159 pass. NOT seen on the simulator: the live server stopped at 22:15 on 28 Dec and has not been restarted. Owed a look: the Settings row opening the sheet, Home with no link, the tighter Up next rows, the enhanced search gone.
+
+Two threads write here (`thr_d8aek5989c` and `thr_karxq2dp89`). Run `git pull --rebase` on this branch before every commit.

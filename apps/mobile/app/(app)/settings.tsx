@@ -1,4 +1,5 @@
 import { STAGE_B_ENABLED } from '../../lib/stageB';
+import { CustomizeHomeHost } from '../../components/stageB/CustomizeHomeSheet';
 import SettingsStageB from '../../components/stageB/SettingsStageB';
 import SettingsSources from '../../components/SettingsSources';
 import { PUBLIC_PROFILE_PAGE } from '@plot/core/copy/publicProfilePage.js';
@@ -864,6 +865,8 @@ function FeedbackModal({ userId, userEmail, initialType, onClose }: { userId: st
 
 // ── Main screen ───────────────────────────────────────────────────────
 function LiveSettingsScreen() {
+  // Stage B: the Customize Home sheet, opened by its row under Appearance.
+  const [customizingHome, setCustomizingHome] = useState(false);
   const { colors, mode, family, setMode, setFamily } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const insets = useSafeAreaInsets();
@@ -1371,8 +1374,10 @@ function LiveSettingsScreen() {
             icon={<Svg width={16} height={16} viewBox="0 0 24 24" fill="none" stroke={colors.textMuted} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><Rect x={3} y={4} width={18} height={4} rx={1} /><Rect x={3} y={11} width={18} height={4} rx={1} /><Rect x={3} y={18} width={18} height={3} rx={1} /></Svg>}
             label={DISCOVER_VIEW.customize.title}
             description={DISCOVER_VIEW.customize.settingsHint}
-            onPress={() => router.push('/(app)/home-layout' as Href)}
+            // Stage B's Home has its own shelves, so it opens their sheet, not the older page.
+            onPress={() => (STAGE_B_ENABLED ? setCustomizingHome(true) : router.push('/(app)/home-layout' as Href))}
           />
+          {STAGE_B_ENABLED ? <CustomizeHomeHost open={customizingHome} onClose={() => setCustomizingHome(false)} /> : null}
         </SettingsGroup>
         <SettingsGroup title={SETTINGS_VIEW.page.emailPreferences}>
           {lifecycleEmails !== null && (
