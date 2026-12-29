@@ -410,3 +410,12 @@ Savannah: one card had no picture; add save and share; "Read" with a diagonal ar
 - No picture: the title's name on the dark card, on both apps. Cause: TMDB has no artwork for that title (1 of 17 published rows on Staging has neither backdrop nor poster).
 
 Checks: mobile `tsc` clean; `pnpm run check` exit 0 (127 warnings); `copy:check` pass; `test:unit` 864 + 2394 + 159; `HomeStageB.stories.jsx` 14 of 14. Web seen in Storybook (`mockups/news-actions.html`). iPhone not seen on the simulator.
+
+## News cards: Save and Share moved onto the artwork (29 Dec, about 20:25)
+
+Savannah sent a picture of the Save and Share stack from Home's picture cards (an icon over its word, white, on the artwork): that is what she meant. The bookmark and share icons under the text are gone; Read with the arrow stays there.
+
+- iPhone: `NewsTile.actions: CardAction[]` (built in `HomeShelvesStageB.tsx`), drawn with `styles.cardAction` in a `newsRail` over the artwork, as a sibling of the artwork's button. `NEWS_SCRIM` darkens the trailing side only.
+- Web: `.hs-news-frame`, `.hs-news-rail`, `.hs-news-act` in `HomeShelvesStageBView.jsx` and `HomeShelvesStageB.css`; the scrim is `.hs-news-art::after`.
+
+Checks: mobile `tsc` clean; `pnpm run check` exit 0 (127 warnings); `copy:check` pass; `HomeStageB.stories.jsx` 14 of 14. Web seen in Storybook (`mockups/news-actions-2.html`). On the simulator the shelf was half under the tab bar in the one picture taken, so the iPhone rail is NOT seen yet. Unit tests not rerun after this commit.

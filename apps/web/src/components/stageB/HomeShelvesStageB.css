@@ -130,6 +130,7 @@
    artwork for the title; the headline is the publication's and wraps in full. */
 .hs-news-post { flex: 0 0 272px; min-width: 0; scroll-snap-align: start; display: flex; flex-direction: column; gap: 6px; }
 .hs-news-art {
+  position: relative;
   display: block;
   width: 100%;
   aspect-ratio: 16 / 9;
@@ -147,10 +148,13 @@
 .hs-news-meta { margin: 0; font-size: 13px; font-weight: 500; line-height: 18px; color: var(--text-muted); }
 .hs-news-actions { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .hs-news-link { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; font-weight: 600; line-height: 18px; color: var(--text-primary); text-decoration: none; }
-.hs-news-buttons { display: inline-flex; align-items: center; gap: 4px; }
-.hs-news-button { width: 32px; height: 32px; display: grid; place-items: center; padding: 0; border: none; border-radius: var(--radius-pill); background: none; color: var(--text-primary); cursor: pointer; }
-.hs-news-button:hover { background: var(--surface-raised); }
-.hs-news-button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.hs-news-frame { position: relative; margin-bottom: 4px; }
+.hs-news-frame .hs-news-art { margin-bottom: 0; }
+/* A scrim on the trailing side only, so the two white actions stay legible on a bright picture. */
+.hs-news-art::after { content: ""; position: absolute; inset: 0; border-radius: inherit; background: linear-gradient(to right, transparent 45%, color-mix(in srgb, var(--image-scrim-solid) 70%, transparent)); pointer-events: none; }
+.hs-news-rail { position: absolute; right: 8px; bottom: 12px; display: flex; flex-direction: column; align-items: center; gap: 10px; }
+.hs-news-act { min-width: 56px; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 0; border: none; background: none; color: var(--image-text-primary); font: inherit; font-size: 13px; line-height: 18px; cursor: pointer; }
+.hs-news-act:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 8px; }
 .hs-news-link:hover { color: var(--accent-text); }
 .hs-news-link:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
 @media (min-width: 1024px) {

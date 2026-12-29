@@ -30,6 +30,7 @@ import { chartsForServices, usePlatformCharts } from '@plot/core/usePlatformChar
 import { shortDayMonth } from '@plot/core/date.js';
 import { useNews } from '@plot/core/useNews.js';
 import { newsMetaLine, newsOpenedProps } from '@plot/core/news.js';
+import { NEWS } from '@plot/core/copy/news.js';
 import { outThisWeek, weekdayShort } from '@plot/core/homeStageB.js';
 import { HOME_STAGE_B } from '@plot/core/copy/homeStageB.js';
 import { SHARING } from '@plot/core/copy/sharing.js';
@@ -125,9 +126,18 @@ export default function HomeShelvesStageB({
     },
     onOpenTitle: () => open(post.tmdb_id, post.media_type),
     // The publication's own link and headline, nothing of Plot's added.
-    onShare: () => { void shareLink({ url: post.url, title: post.headline, event: EVENTS.NEWS_POST_SHARED, eventProps: newsOpenedProps(post) }); },
-    saved: watchlist.isInList(post.tmdb_id),
-    onToggleSave: screenReadOnly ? undefined : () => { void watchlist.toggle({ id: post.tmdb_id, media_type: post.media_type, title: post.media_title, poster_path: post.poster_path }, { source: 'home_shelf' }); },
+    actions: [
+      // Not on a read-only account, unless it is there to be taken off.
+      ...(screenReadOnly && !watchlist.isInList(post.tmdb_id) ? [] : [{
+        icon: 'bookmark' as const, label: watchlist.isInList(post.tmdb_id) ? HOME_STAGE_B.feed.saved : P.save, filled: watchlist.isInList(post.tmdb_id),
+        spoken: watchlist.isInList(post.tmdb_id) ? HOME_STAGE_B.unsave(post.media_title) : HOME_STAGE_B.save(post.media_title),
+        onPress: () => { void watchlist.toggle({ id: post.tmdb_id, media_type: post.media_type, title: post.media_title, poster_path: post.poster_path }, { source: 'home_shelf' }); },
+      }]),
+      {
+        icon: 'upload' as const, label: P.share, spoken: NEWS.share(post.headline),
+        onPress: () => { void shareLink({ url: post.url, title: post.headline, event: EVENTS.NEWS_POST_SHARED, eventProps: newsOpenedProps(post) }); },
+      },
+    ],
   }));
   const share = (id: number, mediaType: string, name: string) => shareLink({
     url: buildTitleShareUrl({ tmdbId: id, mediaType, source: 'home' }),
