@@ -208,7 +208,7 @@ test('a current one-word label still counts once it is established', () => {
   assert.equal(selectNewsMatch([hit({ first_air_date: '2026-03-01', vote_count: MIN_VOTES_CATEGORY })], LABEL, NOW)?.id, 1);
 });
 
-test('between two titles of the same name the more popular one wins', () => {
+test('between two titles of the same name the current, more popular one wins', () => {
   const results = [hit({ id: 1, popularity: 5 }), hit({ id: 2, media_type: 'movie', name: undefined, title: 'Harbor', release_date: '2026-06-01', popularity: 80 })];
   assert.equal(selectNewsMatch(results, QUOTED, NOW)?.id, 2);
 });
@@ -223,10 +223,44 @@ test('a headline naming a season prefers the show that could be on that season',
   const longRunning = hit({ name: 'Night Ferry', id: 1, first_air_date: '1999-10-20', vote_count: 5000, popularity: 90 });
   const newer = hit({ name: 'Night Ferry', id: 2, first_air_date: '2023-08-31', vote_count: 2000, popularity: 30 });
   assert.equal(selectNewsMatch([longRunning, newer], candidate, NOW)?.id, 2);
-  // With no season named, the more popular one still wins.
-  assert.equal(selectNewsMatch([longRunning, newer], { ...candidate, season: null }, NOW)?.id, 1);
-  // A season that only the long-running show could be on leaves it in.
-  assert.equal(selectNewsMatch([longRunning], candidate, NOW)?.id, 1);
+  // With no season named, neither is current and neither stands well clear: left out.
+  assert.equal(selectNewsMatch([longRunning, newer], { ...candidate, season: null, kind: null }, NOW), null);
+  // A show that could not be on that season is not believed, even alone.
+  assert.equal(selectNewsMatch([longRunning], candidate, NOW), null);
+});
+
+test('several well-known titles of one name: believed only when one is current or stands well clear', () => {
+  const candidate = { text: 'Night Ferry', quoted: true, labelled: false };
+  const film = (id, date, popularity) => ({ id, media_type: 'movie', title: 'Night Ferry', release_date: date, vote_count: 900, popularity });
+  // Two old ones, close in popularity: left out.
+  assert.equal(selectNewsMatch([film(1, '1999-01-01', 40), film(2, '2012-01-01', 30)], candidate, NOW), null);
+  // One stands well clear.
+  assert.equal(selectNewsMatch([film(1, '1999-01-01', 40), film(2, '2012-01-01', 8)], candidate, NOW)?.id, 1);
+  // The one current title among them, and the most popular.
+  assert.equal(selectNewsMatch([film(1, '2026-11-01', 40), film(2, '2012-01-01', 30)], candidate, NOW)?.id, 1);
+  // A current one that an old namesake outranks: left out.
+  assert.equal(selectNewsMatch([film(1, '2026-11-01', 20), film(2, '2012-01-01', 30)], candidate, NOW), null);
+  // Two current ones, close: left out.
+  assert.equal(selectNewsMatch([film(1, '2026-11-01', 40), film(2, '2026-03-01', 30)], candidate, NOW), null);
+});
+
+test('a headline that says series or film rules out a title of the other kind', () => {
+  const kindOf = (headline) => headlineCandidates({ headline, categories: [] })[0].kind;
+  assert.equal(kindOf('\u2018Night Ferry\u2019 TV Series Debuts To Record Viewers'), 'tv');
+  assert.equal(kindOf('\u2018Night Ferry\u2019 Is Renewed'), 'tv');
+  assert.equal(kindOf('Box Office: \u2018Night Ferry\u2019 Earns $20 Million'), 'movie');
+  assert.equal(kindOf('\u2018Night Ferry\u2019: Read The Screenplay'), 'movie');
+  // "Filmmaker" is a person, not a film; neither word, or both, says nothing.
+  assert.equal(kindOf('How \u2018Night Ferry\u2019 Filmmaker Found the Story'), null);
+  assert.equal(kindOf('\u2018Night Ferry\u2019 Sets a Date'), null);
+  assert.equal(kindOf('\u2018Night Ferry\u2019 Film Becomes a Series'), null);
+  const film = { id: 1, media_type: 'movie', title: 'Night Ferry', release_date: '2001-11-16', vote_count: 30000, popularity: 120 };
+  const show = { id: 2, media_type: 'tv', name: 'Night Ferry', first_air_date: '2026-12-25', vote_count: 300, popularity: 20 };
+  const base = { text: 'Night Ferry', quoted: true, labelled: false };
+  assert.equal(selectNewsMatch([film, show], { ...base, kind: 'tv' }, NOW)?.id, 2);
+  assert.equal(selectNewsMatch([film], { ...base, kind: 'tv' }, NOW), null);
+  assert.equal(selectNewsMatch([film, show], { ...base, kind: 'movie' }, NOW)?.id, 1);
+  assert.equal(selectNewsMatch([show], { ...base, kind: 'movie' }, NOW), null);
 });
 
 test('several little-known current titles of one name settle nothing', () => {

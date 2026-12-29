@@ -5,10 +5,13 @@ publication's own headline, its name, and a link to its article, shown with
 Plot's own artwork for the title the story is about. Decided with Savannah on
 2026-12-28. This is the record later work builds from.
 
-**It is collecting but not showing.** `NEWS_ENABLED` in
-`packages/core/features.js` is off. The daily job fills the table so the first
-days of posts can be looked at before anyone sees them. Switching the shelf on
-is that one line.
+**It is on** (Savannah, 2026-12-29). `NEWS_ENABLED` in
+`packages/core/features.js` is the one line that takes the shelf off both
+apps again; the daily job keeps collecting either way.
+
+**The rule above all the others** (Savannah, 2026-12-29): a story must never
+sit on the wrong title. When there is any doubt, the story is left out for
+that day and only the confident ones are shown.
 
 ## Decisions
 
@@ -59,7 +62,9 @@ Rules and their tests: `supabase/functions/_shared/newsFeed.js`,
 - The name must equal a TMDB title exactly, and that title must be current or well known. One quoted word the feed does not label only counts for a current title.
 - When that fuller label finds only an old title and the name as written is a current one, the current one wins.
 - A current title too new to be well known counts only when it is the one such title of that name, or stands well clear of its namesakes in popularity.
-- A headline that names a season ("Season 3") prefers a show that could be on that season.
+- A headline that names a season ("Season 3") counts only for a show that could be on that season.
+- A headline that says "series", "season" or "episode" counts only for a show, and one that says "film", "box office" or "screenplay" only for a movie.
+- When several titles of one name still qualify, the most popular is believed only when it is the one current title among them or stands well clear of the next. If not, the story is left out.
 - Politics, music, sport and similar sections, and death notices, are left out.
 - A title Plot treats as adult is never shown.
 
@@ -73,9 +78,15 @@ were on the wrong title: a 'Harry Potter' story about the 2026 series on the
 Piece' Season 3 on the 1999 anime instead of the 2023 series, and a newly
 announced 'Thoughts and Prayers' on one of seven little-known films of that
 name. The last three rules above were added for these on 2026-12-29 and are
-pinned by tests. The same feeds read again with them: 19 posts, all on the
-right title. A story already stored is not looked up again, so a wrong row
-stays until it is deleted or ages out after 30 days.
+pinned by tests, and the three that follow them were added the same day when
+Savannah asked for doubt to mean leaving a story out. The live feeds read
+again with all of them: 17 posts, each checked by eye, all on the right
+title. The three wrong rows (ids 9, 15, 19) were deleted from production on
+2026-12-29 with her yes. A story already stored is not looked up again, so a
+wrong row stays until it is deleted or ages out after 30 days.
+
+To pull one story: delete its row from `news_posts` on production (a
+production write: it needs Savannah's yes).
 
 ## Where things are
 

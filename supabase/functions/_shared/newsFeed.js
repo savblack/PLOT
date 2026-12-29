@@ -214,9 +214,10 @@ function wordsOf(value) {
  * `expanded` marks a label standing in for a shortened quoted name (1), and
  * `short` the quoted name that follows it (2): see preferCurrentMatch. `season`
  * is the season number the headline names ("Season 3", "Season Two"), or null.
+ * `kind` is 'tv' or 'movie' when the headline says which (kindNamed), or null.
  *
  * @param {{ headline: string, categories: string[] }} item
- * @returns {{ text: string, quoted: boolean, labelled: boolean, expanded: boolean, short: boolean, season: number | null }[]}
+ * @returns {{ text: string, quoted: boolean, labelled: boolean, expanded: boolean, short: boolean, season: number | null, kind: 'movie' | 'tv' | null }[]}
  */
 export function headlineCandidates(item) {
   const headline = String(item.headline ?? '');
@@ -243,11 +244,12 @@ export function headlineCandidates(item) {
   const out = [];
   const seen = new Set();
   const season = seasonNamed(headline);
+  const kind = kindNamed(headline);
   const add = (text, isQuoted, labelled, expanded = false, short = false) => {
     const key = normalizeTitle(text);
     if (!key || seen.has(key)) return false;
     seen.add(key);
-    out.push({ text, quoted: isQuoted, labelled, expanded, short, season });
+    out.push({ text, quoted: isQuoted, labelled, expanded, short, season, kind });
     return true;
   };
   for (const q of quoted) {
@@ -296,6 +298,22 @@ function fitsSeason(result, season, now) {
   return year === null || year >= now.getUTCFullYear() - (season * 3 + 2);
 }
 
+const TV_WORDS = /\b(?:seasons?|series|episodes?|showrunners?|finale|renew(?:s|ed|al)?|tv|television|sitcom|miniseries)\b/i;
+const MOVIE_WORDS = /\b(?:box office|films?|movies?|screenplay|theatrical|biopic|pic|feature|sequel)\b/i;
+
+/**
+ * What kind of title a headline says it is about, when it says: 'tv' for
+ * "series", "season", "episode"; 'movie' for "film", "box office",
+ * "screenplay". Null when it says neither, or both.
+ */
+function kindNamed(headline) {
+  const text = String(headline ?? '');
+  const tv = TV_WORDS.test(text);
+  const movie = MOVIE_WORDS.test(text);
+  if (tv === movie) return null;
+  return tv ? 'tv' : 'movie';
+}
+
 function isRecent(result, now) {
   const year = yearFrom(result?.release_date ?? result?.first_air_date);
   // No date yet means announced and not out: as current as a title gets.
@@ -317,11 +335,16 @@ function isRecent(result, now) {
  * at (LEAD_MIN_POPULARITY, LEAD_FACTOR): seven little-known films called
  * 'Thoughts and Prayers' cannot say which one a headline means, while this
  * month's 'Artificial' stands well clear of a namesake.
- * When the headline names a season, a show that fits it (fitsSeason) is
- * preferred. Between several that qualify, the most popular wins.
+ * A headline that says what kind of thing it is about ("series", "box
+ * office": kindNamed) or names a season (fitsSeason) rules out titles of the
+ * same name that are not that. When several still qualify, the most popular
+ * is believed only when it is the one current title among them or stands well
+ * clear of the next; otherwise the answer is null. The rule throughout: a
+ * story left out costs nothing, and a story on the wrong title is a mistake
+ * people see.
  *
  * @param {any[]} results
- * @param {{ text: string, quoted: boolean, labelled?: boolean, season?: number | null }} candidate
+ * @param {{ text: string, quoted: boolean, labelled?: boolean, season?: number | null, kind?: 'movie' | 'tv' | null }} candidate
  * @param {Date} now
  * @returns {any | null}
  */
@@ -349,11 +372,22 @@ export function selectNewsMatch(results, candidate, now) {
     if (isEstablished(result)) return isRecent(result, now) ? true : oldCounts;
     return currentCounts && leads && result === littleKnown[0];
   });
-  const fitting = candidate.season ? qualifying.filter((result) => fitsSeason(result, candidate.season, now)) : [];
-  const accepted = fitting.length ? fitting : qualifying;
-  if (!accepted.length) return null;
-  return accepted.reduce((best, result) =>
-    ((Number(result.popularity) || 0) > (Number(best.popularity) || 0) ? result : best));
+  // What the headline itself says narrows it, and never widens it: a story
+  // about a series is not about a film of the same name, and a story about
+  // season 3 is not about a show that could not be on its third season.
+  let accepted = qualifying;
+  if (candidate.kind) accepted = accepted.filter((result) => result.media_type === candidate.kind);
+  if (candidate.season) accepted = accepted.filter((result) => fitsSeason(result, candidate.season, now));
+  if (accepted.length <= 1) return accepted[0] ?? null;
+  // Several titles of this name qualify. The story is believed to be about
+  // the most popular one only when nothing else is a serious rival: it is the
+  // one current title among them, or it stands well clear of the next. If
+  // not, the story is left out.
+  const ranked = [...accepted].sort((a, b) => popularityOf(b) - popularityOf(a));
+  const [first, second] = ranked;
+  const onlyCurrent = isRecent(first, now) && ranked.slice(1).every((result) => !isRecent(result, now));
+  const wellClear = popularityOf(first) >= LEAD_MIN_POPULARITY && popularityOf(first) >= LEAD_FACTOR * popularityOf(second);
+  return onlyCurrent || wellClear ? first : null;
 }
 
 /**
