@@ -256,40 +256,45 @@ function PeopleFollowSettings({ userId, isPremium }: { userId: string | null; is
 function StreamingAlertsSettings({ userId }: { userId: string | null }) {
   const S = STREAMING_ALERTS.settings;
   const all = useStreamingAlertsSwitch(userId);
+  if (!userId || all.loading) return null;
+  return (
+    <>
+      <SettingsRow
+        icon={null}
+        label={S.switchLabel}
+        description={S.switchHint}
+        trailing={<Toggle value={all.on} onValueChange={(next) => { void all.setOn(next); }} disabled={all.busy} accessibilityLabel={S.switchLabel} />}
+      />
+      {all.error ? <SettingsRow icon={null} label={STREAMING_ALERTS.error} /> : null}
+    </>
+  );
+}
+
+// The films someone has muted, each with a way to turn it back on. Its own
+// group, under the one Alerts group that holds the switches.
+function MutedFilmsSettings({ userId }: { userId: string | null }) {
+  const S = STREAMING_ALERTS.settings;
   const { films, loading, unmute } = useMutedFilms(userId);
   const [busy, setBusy] = useState(false);
-  if (!userId || all.loading || loading) return null;
+  if (!userId || loading || films.length === 0) return null;
   const turnOn = async (id: number) => {
     setBusy(true);
     await unmute(id);
     setBusy(false);
   };
   return (
-    <>
-      <SettingsGroup title={S.groupTitle}>
+    <SettingsGroup title={S.muted}>
+      {films.map(film => (
         <SettingsRow
+          key={film.tmdb_id}
           icon={null}
-          label={S.switchLabel}
-          description={S.switchHint}
-          trailing={<Toggle value={all.on} onValueChange={(next) => { void all.setOn(next); }} disabled={all.busy} accessibilityLabel={S.switchLabel} />}
+          label={film.title}
+          accessibilityLabel={S.unmuteLabel(film.title)}
+          trailing={<RowAction label={S.unmute} />}
+          onPress={busy ? undefined : () => { void turnOn(film.tmdb_id); }}
         />
-        {all.error ? <SettingsRow icon={null} label={STREAMING_ALERTS.error} /> : null}
-      </SettingsGroup>
-      {films.length > 0 && (
-        <SettingsGroup title={S.muted}>
-          {films.map(film => (
-            <SettingsRow
-              key={film.tmdb_id}
-              icon={null}
-              label={film.title}
-              accessibilityLabel={S.unmuteLabel(film.title)}
-              trailing={<RowAction label={S.unmute} />}
-              onPress={busy ? undefined : () => { void turnOn(film.tmdb_id); }}
-            />
-          ))}
-        </SettingsGroup>
-      )}
-    </>
+      ))}
+    </SettingsGroup>
   );
 }
 
@@ -315,7 +320,7 @@ function EpisodeAlertsSettings({ userId }: { userId: string | null }) {
   // A push follows the in-app notification, so with that off there is nothing to push.
   const phoneBlocked = !alerts.inApp;
   return (
-    <SettingsGroup title={EPISODE_ALERTS.title}>
+    <>
       <SettingsRow
         icon={null}
         label={S.inAppLabel}
@@ -330,7 +335,7 @@ function EpisodeAlertsSettings({ userId }: { userId: string | null }) {
       />
       ) : null}
       {alerts.error ? <SettingsRow icon={null} label={EPISODE_ALERTS.error} /> : null}
-    </SettingsGroup>
+    </>
   );
 }
 
@@ -1330,8 +1335,14 @@ function LiveSettingsScreen({ view, onOpen, onDelete, onPremium, premiumRows }: 
         </>}
 
         {shows('alerts') && <>
-        <StreamingAlertsSettings userId={userId} />
-        <EpisodeAlertsSettings userId={userId} />
+        {/* One Alerts group for the watchlist and episode switches (Savannah, 29 Dec 2026). */}
+        {userId ? (
+        <SettingsGroup title={SETTINGS_STAGE_B.groups.alerts}>
+          <StreamingAlertsSettings userId={userId} />
+          <EpisodeAlertsSettings userId={userId} />
+        </SettingsGroup>
+        ) : null}
+        <MutedFilmsSettings userId={userId} />
         <PushAlertsSettings userId={userId} />
         {/* People you follow opens Your people (FOLLOWS_ENABLED); the shows list is season-ready alerts. Neither is on yet. */}
         {PERSON_ALERTS_ENABLED && (FOLLOWS_ENABLED || SEASON_READY_ALERTS_ENABLED) && <PeopleFollowSettings userId={userId} isPremium={!!profile?.is_premium} />}

@@ -476,3 +476,9 @@ Savannah, four notes while using Settings on the simulator:
 - She asked why the episode alert is a day late: explained (TMDB gives a date, not a time; the exact-time job was removed on 18 Dec in #2014). Offered same-day alerts for streaming shows as new work; no answer yet.
 
 Checks: mobile `tsc` clean; `pnpm run check` exit 0 (127 warnings); `copy:check` pass (1620). Unit tests passed on the first of these commits, not rerun after the last three. NOT seen on the simulator (she was using it).
+
+## One Alerts group (29 Dec, about 23:40)
+
+Savannah: "move both these under one Alerts title". The watchlist switch and the episode switch(es) now sit in one group headed "Alerts" (`SETTINGS_STAGE_B.groups.alerts`), on iPhone and web. `StreamingAlertsSettings` and `EpisodeAlertsSettings` return rows only; the call site draws the group. Muted films moved to `MutedFilmsSettings`, its own group below. Push notifications keeps its own group (she named only the two). `EPISODE_ALERTS.title` and `STREAMING_ALERTS.settings.groupTitle` are no longer used by Settings; left in the catalog.
+
+Checks: mobile `tsc` clean; `pnpm run check` exit 0 (127 warnings); `copy:check` pass; unit tests 865 + 2402 + 159 pass. Seen on the simulator (her screen, no taps by me): Alerts group with both switches. Web not seen in a browser; Storybook not rerun.

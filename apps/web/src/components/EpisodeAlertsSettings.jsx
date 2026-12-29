@@ -46,11 +46,10 @@ export default function EpisodeAlertsSettings({ userId }) {
     </div>
   );
   return (
-    <div className="settings-group">
-      <div className="settings-group-title">{EPISODE_ALERTS.title}</div>
+    <>
       {row(S.inAppLabel, null, alerts.inApp, alerts.busy || alerts.unread, () => change('in_app', !alerts.inApp))}
       {phoneRow && row(S.phoneLabel, phoneBlocked ? S.phoneNeedsInApp : null, alerts.phone && !phoneBlocked, alerts.busy || alerts.unread || phoneBlocked, () => change('phone', !alerts.phone))}
       {alerts.error && <div className="settings-row" style={{ cursor: 'default' }}><div className="settings-row-left"><div style={muted} role="alert">{EPISODE_ALERTS.error}</div></div></div>}
-    </div>
+    </>
   );
 }
