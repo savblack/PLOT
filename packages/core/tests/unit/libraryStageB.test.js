@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  filterLibrary, libraryFilterCount, libraryFiltersAppliedProps, libraryGenres, libraryItem, libraryListCard,
+  filterLibrary, libraryFavorites, libraryFilterCount, libraryFiltersAppliedProps, libraryGenres, libraryItem, libraryListCard,
   libraryKinds, libraryMediaItem, libraryPage, libraryPageUnderPickUp, libraryPrefsKey, libraryServiceCandidates, libraryShelves, libraryShelvesWithMedia,
   parseLibraryPrefs, refineLibrary, sameLibraryFilters, sortLibrary,
   LIBRARY_KINDS, LIBRARY_MEDIA_KINDS, NO_LIBRARY_FILTERS,
@@ -326,4 +326,14 @@ test('the chips a free plan has made read-only are the ones its saves would be r
 test('the membership card sends "track everything together" to the Library, not to the tab that was removed', () => {
   assert.equal(Object.values(MEMBERSHIP_FEATURE_PATHS).some(path => path.includes('tab=media')), false);
   if (MEMBERSHIP_FEATURE_PATHS.track) assert.equal(MEMBERSHIP_FEATURE_PATHS.track, '/my-lists');
+});
+
+test('the Favorites shelf follows the chip and the search box, and ignores "only on my services"', () => {
+  const rows = [row(-1, { title: 'Alpha' }), row(-2, { media_type: 'tv', title: 'Beta' }), { title: 'No id' }];
+  assert.deepEqual(libraryFavorites(rows).map(i => i.key).sort(), ['movie:-1', 'tv:-2']);
+  assert.deepEqual(libraryFavorites(rows, { kind: 'tv' }).map(i => i.key), ['tv:-2']);
+  assert.deepEqual(libraryFavorites(rows, { query: 'alp' }).map(i => i.key), ['movie:-1']);
+  // Favourites are never looked up for availability, so the switch must not empty the shelf.
+  assert.equal(libraryFavorites(rows, { filters: { ...NO_LIBRARY_FILTERS, services: true } }).length, 2);
+  assert.deepEqual(libraryFavorites(null), []);
 });

@@ -125,10 +125,12 @@ function RowHead({ id, title, sub, seeAllLabel, onSeeAll }) {
         <h2 id={id} className="hb-shelf-title">{title}</h2>
         <p className="hb-shelf-sub">{sub}</p>
       </div>
-      <button type="button" className="hb-see-all" onClick={onSeeAll} aria-label={seeAllLabel}>
-        <span>{MEDIA.seeAll}</span>
-        <Icon name="chevronRight" size={16} />
-      </button>
+      {onSeeAll && (
+        <button type="button" className="hb-see-all" onClick={onSeeAll} aria-label={seeAllLabel}>
+          <span>{MEDIA.seeAll}</span>
+          <Icon name="chevronRight" size={16} />
+        </button>
+      )}
     </div>
   );
 }
@@ -204,6 +206,7 @@ function InsightsCard({ insights, art }) {
  *   page: ReturnType<typeof import('@plot/core/libraryStageB.js').libraryPage>,
  *   saved: { want: number, watching: number, watched: number },
  *   lists: { id: string, name: string, count: number, covers: string[] }[],
+ *   favorites?: null | { title: string, items: any[] },
  *   pickUp?: null | { title: string, posterPath: string | null, season: number, episode: number, progress: number, onOpen: () => void, onShare: () => void },
  *   insights?: null | { artPath: string | null, typeName: string | null, counts: { label: string, count: number }[], onOpen: () => void },
  *   services?: null | { checking: boolean, checked: number, total: number, hasMore: boolean, onMore: () => void },
@@ -227,7 +230,7 @@ function InsightsCard({ insights, art }) {
  */
 export default function LibraryStageBView({
   showing, onShow, kind, kinds = LIBRARY_KINDS, readOnlyKinds = [], onKind, query, onQuery, filterCount, filterNames, onOpenFilters, filtersRef, onClear,
-  page, saved, lists, pickUp = null, insights = null, services = null, loading, view, onView, onNewList, newListRef,
+  page, saved, lists, favorites = null, pickUp = null, insights = null, services = null, loading, view, onView, onNewList, newListRef,
   onOpen, onUnsave, onOpenList, onFindTitles = null, more = null, failed = false, onRetry = null,
   art = (path, size) => (path ? posterUrl(path, size) : null),
 }) {
@@ -236,7 +239,7 @@ export default function LibraryStageBView({
   const shelf = onPage || onLists ? null : showing;
   const narrowed = filterCount > 0 || query.trim() !== '';
   const settling = !!services;
-  const nothingSaved = !narrowed && kind === 'all' && page.total === 0 && lists.length === 0;
+  const nothingSaved = !narrowed && kind === 'all' && page.total === 0 && lists.length === 0 && !(favorites?.items.length > 0);
   const items = shelf ? page[shelf] : [];
 
   const noMatches = <StateStageB icon="search" title={PG.noMatches.title} body={PG.noMatches.body} action={PG.clear} onAction={onClear} />;
@@ -268,6 +271,17 @@ export default function LibraryStageBView({
           </section>
         )))}
         {insights && !narrowed && <InsightsCard insights={insights} art={art} />}
+        {favorites && favorites.items.length > 0 && (
+          <section className="hb-shelf" aria-labelledby="lb-shelf-favorites">
+            <RowHead id="lb-shelf-favorites" title={favorites.title} sub={titleCount(favorites.items.length)} />
+            <ul className="hb-rail">
+              {favorites.items.slice(0, ROW_LIMIT).map(item => {
+                const Card = item.mediaItemId ? CatalogCard : PosterCard;
+                return <Card key={item.key} item={item} kind={L.kindNames[item.kind]} meta={PG.caption(L.kindNames[item.kind], item.year)} onOpen={onOpen} />;
+              })}
+            </ul>
+          </section>
+        )}
         {lists.length > 0 && !narrowed && (
           <section className="hb-shelf" aria-labelledby="lb-shelf-lists">
             <RowHead id="lb-shelf-lists" title={L.tabs.lists} sub={PG.subs.lists(lists.length)} seeAllLabel={PG.seeAll(L.tabs.lists)} onSeeAll={() => onShow('lists')} />

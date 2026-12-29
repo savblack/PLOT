@@ -15,7 +15,10 @@ import { DEFAULT_REGION } from '@plot/core/regions.js';
 import { HOME_STAGE_B } from '@plot/core/copy/homeStageB.js';
 import { pickKind } from '@plot/core/onboardingPick5.js';
 import { titleForView } from '@plot/core/navigation.js';
+import { useNews } from '@plot/core/useNews.js';
+import { newsMetaLine, newsOpenedProps } from '@plot/core/news.js';
 import { shortDayMonth } from '@plot/core/date.js';
+import { track, EVENTS } from '../../lib/analytics.js';
 import { useApp } from '../../hooks/useApp.js';
 import { usePremium } from '../../hooks/usePremium.js';
 import { useDiscover } from '../../hooks/useDiscover.js';
@@ -84,6 +87,8 @@ export default function HomeShelvesStageB({ todayStr, events, kinds, hideKids, w
   // (Savannah, 27 Dec 2026; the same rule as iPhone).
   const services = profile?.streaming_providers ?? [];
   const platforms = chartsForServices(usePlatformCharts(), services);
+  // In the news (off until NEWS_ENABLED: useNews returns nothing).
+  const newsPosts = useNews({ userId: user?.id });
   const { shareTitle } = useShareTitle();
   const [status, setStatus] = useState('');
   const [dayOpen, setDayOpen] = useState(/** @type {{ key: string, label: string } | null} */ (null));
@@ -103,6 +108,20 @@ export default function HomeShelvesStageB({ todayStr, events, kinds, hideKids, w
     // The day each one opens: the shelf is all movies, so the kind says nothing.
     anticipated: tiles(data.anticipatedMovies, (item) => shortDayMonth(item.release_date) || P.captions.movie),
   };
+
+  const news = newsPosts.map(post => ({
+    key: String(post.id),
+    source: post.source_name,
+    headline: post.headline,
+    meta: newsMetaLine(post),
+    url: post.url,
+    title: post.media_title,
+    backdropPath: post.backdrop_path,
+    posterPath: post.poster_path,
+    // The link is a real link and opens by itself; this only counts the open.
+    onRead: () => track(EVENTS.NEWS_POST_OPENED, newsOpenedProps(post)),
+    onOpenTitle: () => openPanel(post.tmdb_id, post.media_type, 'home_news'),
+  }));
 
   const pinnedShelves = pinned.shelves.filter(shelf => shelf.kind !== 'person').map(shelf => ({
     key: shelf.key,
@@ -184,6 +203,7 @@ export default function HomeShelvesStageB({ todayStr, events, kinds, hideKids, w
       onPickServices={services.length === 0 ? onPickServices : undefined}
       slots={stageBShelfSlots(homeLayout.layout)}
       pinned={pinnedShelves}
+      news={news}
       onCustomize={user ? () => setCustomizing(true) : undefined}
     />
     {customizing && (

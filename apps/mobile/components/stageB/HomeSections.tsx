@@ -2,7 +2,7 @@
  * The building blocks of Stage B's Home page on iPhone (Figma "Proposal / Home
  * feed · 4 After the 3, Home page"): the big image cards (For You, Library,
  * On this day, Calendar), the poster shelves with the title on the poster, the
- * "All caught up" card and the Top 10 by platform chart. HomeStageB.tsx
+ * "All caught up" card, the news shelf and the Top 10 by platform chart. HomeStageB.tsx
  * decides which of them to show and hands each its data and its actions; this
  * file only draws them, so every card on the page looks like its neighbours.
  */
@@ -10,6 +10,7 @@ import { ReactNode, useMemo, useState } from 'react';
 import { Image, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { HOME_STAGE_B } from '@plot/core/copy/homeStageB.js';
+import { NEWS } from '@plot/core/copy/news.js';
 import { useUserArtwork } from '@plot/core/useUserArtwork.js';
 import { backdropUrl, posterUrl, Palette, alpha, fontFamily, fontSize, palettes, radii, spacing } from '../../lib/tokens';
 import { useTheme } from '../../contexts/ThemeContext';
@@ -21,6 +22,7 @@ const SHADE = palettes.light.imageShade;
 const CARD_SCRIM = [alpha(SHADE, 0), alpha(SHADE, 0.55), alpha(SHADE, 0.92)] as const;
 const POSTER_SCRIM = [alpha(SHADE, 0.35), alpha(SHADE, 0), alpha(SHADE, 0.85)] as const;
 const TILE_W = 150;
+const NEWS_W = 280;
 
 /** The title a piece of artwork belongs to, so a Premium viewer's own choice
  *  (custom artwork, @plot/core/useUserArtwork.js) is drawn in its place. */
@@ -257,6 +259,55 @@ export function PosterShelf({ title, sub, tiles, onSeeAll, seeAllLabel, note }: 
   );
 }
 
+/* ── In the news ── */
+
+export type NewsTile = {
+  key: string; source: string; headline: string; meta: string; title: string;
+  backdropPath?: string | null; posterPath?: string | null;
+  /** Opens the publication's article. */
+  onRead: () => void;
+  /** Opens the title the story is about, in Plot. */
+  onOpenTitle: () => void;
+};
+
+/**
+ * One post per card: Plot's artwork for the title (opens the title), then the
+ * publication's name, its headline in full and the link to its article.
+ */
+export function NewsShelf({ posts }: { posts: NewsTile[] }) {
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
+  if (posts.length === 0) return null;
+  return (
+    <View style={styles.shelf}>
+      <View style={styles.shelfHead}>
+        <View style={styles.shelfTitles}>
+          <Text style={styles.shelfTitle} accessibilityRole="header" numberOfLines={2}>{NEWS.title}</Text>
+          <Text style={styles.shelfSub}>{NEWS.sub}</Text>
+        </View>
+      </View>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.railBleed} contentContainerStyle={styles.rail}>
+        {posts.map(post => {
+          const uri = backdropUrl(post.backdropPath) || posterUrl(post.posterPath, 'w342');
+          return (
+            <View key={post.key} style={styles.news}>
+              <TouchableOpacity style={styles.newsArt} activeOpacity={0.85} onPress={post.onOpenTitle} accessibilityRole="button" accessibilityLabel={HOME_STAGE_B.feed.open(post.title)}>
+                {uri ? <Image source={{ uri }} style={StyleSheet.absoluteFill} resizeMode="cover" /> : null}
+              </TouchableOpacity>
+              <TouchableOpacity style={styles.newsCopy} activeOpacity={0.7} onPress={post.onRead} accessibilityRole="link" accessibilityLabel={NEWS.opens(post.headline, post.source)}>
+                <Text style={styles.newsSource} numberOfLines={1}>{post.source.toUpperCase()}</Text>
+                <Text style={styles.newsHeadline}>{post.headline}</Text>
+                <Text style={styles.tileCaption} numberOfLines={1}>{post.meta}</Text>
+                <Text style={styles.newsLink} numberOfLines={1}>{NEWS.readAt(post.source)}</Text>
+              </TouchableOpacity>
+            </View>
+          );
+        })}
+      </ScrollView>
+    </View>
+  );
+}
+
 /* ── Top 10 by platform ── */
 
 export type ChartRow = { id: number; title: string; poster_path: string | null; media_type: 'movie' | 'tv'; _rank: number };
@@ -402,6 +453,12 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
   posterTitle: { fontFamily: fontFamily.displaySemi, fontSize: 18, lineHeight: 22, color: colors.imageTextPrimary },
   tileTitle: { fontFamily: fontFamily.sansBold, fontSize: fontSize.md, lineHeight: 20, color: colors.textPrimary },
   tileCaption: { fontFamily: fontFamily.sansMedium, fontSize: fontSize.sm, lineHeight: 18, color: colors.textMuted },
+  news: { width: NEWS_W, gap: spacing.sm },
+  newsArt: { width: NEWS_W, aspectRatio: 16 / 9, borderRadius: 24, overflow: 'hidden', backgroundColor: INK },
+  newsCopy: { gap: 4 },
+  newsSource: { fontFamily: fontFamily.sansBold, fontSize: fontSize.xs, lineHeight: 16, letterSpacing: 0.6, color: colors.textMuted },
+  newsHeadline: { fontFamily: fontFamily.sansBold, fontSize: fontSize.md, lineHeight: 22, color: colors.textPrimary },
+  newsLink: { fontFamily: fontFamily.sansBold, fontSize: fontSize.sm, lineHeight: 18, color: colors.textPrimary, textDecorationLine: 'underline' },
 
   // Top 10 by platform
   chartFoot: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingTop: spacing.md, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },

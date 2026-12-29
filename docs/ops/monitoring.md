@@ -43,6 +43,15 @@ longer used. `notify-feedback` sends the email and
 `supabase/functions/_shared/feedbackEmail.js` writes it. It is not an urgent email and
 does not use the `Plot Update:` subject. Abuse reports do.
 
+**Profile photo check.** `screen-avatar` runs on every upload to the `avatars`
+bucket (trigger `trg_screen_avatar`, `20261229110000`) and asks OpenAI's
+moderation endpoint about the image. It needs the `OPENAI_API_KEY` edge function
+secret on each project. Without the key, or when OpenAI is down, it removes
+nothing and logs an error to PostHog under the service name `screen-avatar`:
+that error is the only sign the check is not running. A photo it takes down
+leaves one row in `public.avatar_removals` (who, when, which categories; never
+the image). It sends no email.
+
 Nothing opens, comments on or closes a GitHub issue any more. The tracker is Linear
 (see `docs/agents/issue-tracker.md`).
 
@@ -190,6 +199,7 @@ failure here shows nowhere until that check is back.
 | `new-episode-notifications` | Creates "new episode" alerts for shows people follow. | Daily 12:00 | Nothing |
 | `movie-release-notifications` | Creates movie release alerts. | Daily 21:45 | Nothing |
 | `streaming-arrival-alerts` | Creates "now streaming" alerts. | Daily 22:15 | Nothing |
+| `news-refresh` | Collects headlines for the Home news shelf. | Daily at 21:50 UTC | Nothing |
 | `send-push` | Sends waiting alerts to phones. Skips the run when nothing is waiting. | Hourly at :25 (#2085) | Nothing |
 | `push-receipts` | Asks whether sent alerts arrived and switches off dead devices. | Every 6 hours at :55 (#2085) | Nothing |
 | `plot-import-worker` | A safety net that restarts a stuck or waiting import. Imports normally start themselves. | Every 30 minutes, at :11 and :41 (#2085) | Nothing. An open app nudges its own import. |
@@ -201,7 +211,8 @@ failure here shows nowhere until that check is back.
 | `cron-history-purge` | Deletes old job history. | Daily 03:53 | Nothing |
 | `pg-net-calls-purge` | Deletes old records of calls to server functions. | Daily 03:58 | Nothing |
 | `pg-stat-statements-reset` | Resets the database's query statistics. | Sunday 00:05 | Nothing |
-| `premium-alerts-people`, `premium-alerts-seasons` | Alerts for followed people and finished seasons. | **Paused** since 4 Dec 2026: the features are hidden, and they are kept off to protect the free database. | Nothing |
+| `premium-alerts-people` | Keeps the Your people feed current. | Running again from 28 Dec 2026 (`20261228130100`), once that migration has merged. Paused 4 Dec to then. | The same as any other daily job |
+| `premium-alerts-seasons` | Alerts for finished seasons. | **Paused** since 4 Dec 2026: the feature is hidden, and it is kept off to protect the free database. | Nothing |
 
 Removed: `alert-email-delivery` (22 Dec 2026, #2085), `episode-drop-alerts` and
 `episode-air-times` (18 Dec 2026), `marketing-linear-mirror` (17 Oct 2026).

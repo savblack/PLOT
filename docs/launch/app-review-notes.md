@@ -28,6 +28,13 @@ reports@theplot.tv, which has its own Cloudflare Email Routing rule. Put the
 old paragraph back from git history if profiles return. The TestFlight review
 notes (TestFlight > Test Information) were empty on that date and were left so.
 
+**Profiles and follows went back on in the code on 28 Dec 2026 (Savannah).**
+The paragraph in the block below is still right for the build Apple has now
+(1.10.0, build 20), which was made with both switched off: leave it as it is in
+App Store Connect while that build is the one in review or on sale. It becomes
+wrong for the first iPhone build made after 28 Dec 2026. See "Before the first
+build with profiles and follows" at the end of this file.
+
 The rest of this block matches what was saved in App Store Connect on 2026-11-13. The
 Premium wording there was edited by hand on 2026-11-12 and is kept as written;
 the sign-in paragraph changed because Sign in with Apple and Google now ship
@@ -137,3 +144,61 @@ not play video, and it does not sell or deliver books or games.
   pull request.
 - Send a test email to reports@theplot.tv and confirm it arrives.
 - There is no Android build. Mobile is iPhone only.
+
+## Before the first build with profiles and follows
+
+`PUBLIC_PROFILES_ENABLED` and `FOLLOWS_ENABLED` are `true` in the code since
+28 Dec 2026. The build with Apple now (1.10.0, build 20) has them off. Before
+the next build is submitted:
+
+- Replace the USER-GENERATED CONTENT paragraph in the block above, and in App
+  Store Connect, with the draft below. It was written on 28 Dec 2026 from the
+  code on `main` (the labels are the app's own: `MODERATION.reportAction`,
+  `MODERATION.blockAction`, `MODERATION.blockedTitle`). **It has not been
+  followed on a simulator yet.** Follow it on the build being submitted first
+  and correct any step that differs.
+
+  ```
+  A second account, @plotreader, already follows the demo account.
+
+  USER-GENERATED CONTENT (Guideline 1.2)
+  People can make their profile public and follow each other. A profile shows a
+  username, a name, a short bio, a photo, links, and what the person has
+  watched. There is no feed, no comments and no messaging.
+
+  Filtering: the server screens usernames, names, bios, profile links and
+  list names when they are saved and refuses objectionable text. To see it,
+  open your profile, tap Edit profile, change the name to "Admin" and save.
+  Profile photos are checked automatically on upload and removed if they show
+  sexual content, graphic violence or self-harm.
+
+  Reporting and blocking: tap the Library tab, then your picture at the top
+  left to open your profile. Tap Followers, then the "..." button next to
+  @plotreader, or tap @plotreader and use the "..." button at the top of that
+  profile. The menu offers Report and Block. Reports reach the team by email
+  and are actioned within 24 hours. Blocked accounts are listed under
+  Settings > Blocked accounts, where a block can be undone.
+
+  Community rules: Settings > Help & about > Community Standards, or
+  https://theplot.tv/community
+  ```
+
+- `@plotreader` exists on production since 29 Dec 2026 (Savannah said yes):
+  `savannah+appreview2@theplot.tv`, name "Plot Reader", public, and it follows
+  `@plotreview` (accepted). Its password was random and not kept; the reviewer
+  never signs in as it. Before submitting, check with a read-only query that
+  the follow is still there, because a block or an unfollow during testing
+  removes it.
+- The filtering paragraph is true for text since 28 Dec 2026
+  (`20261228140000_screen_profile_text.sql` is on production), and for list
+  names and photos once `20261229100000_screen_list_names.sql` and
+  `20261229110000_screen_avatars.sql` are. **Photos are only checked while the
+  `OPENAI_API_KEY` edge function secret is set on production**; without it
+  `screen-avatar` logs an error and leaves every photo alone. Confirm the
+  secret is set before telling Apple photos are screened. The check covers
+  sexual content, gore and self-harm; it does not recognise hate symbols.
+- The community guidelines (`apps/website/community.html`) describe Reporting
+  and Blocking again since 28 Dec 2026.
+- Confirm the age rating questionnaire declares user-generated content.
+- Re-read Guideline 1.2 itself before submitting
+  (`docs/research/app-store-guideline-1-2.md` quotes it as of August 2026).

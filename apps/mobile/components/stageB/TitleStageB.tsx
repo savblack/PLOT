@@ -50,6 +50,8 @@ import { PRIVATE_NOTE_LIMIT, noteLength } from '@plot/core/privateNotes.js';
 import { usePrivateNoteEditor } from '@plot/core/usePrivateNoteEditor.js';
 import { clearUndo } from '@plot/core/undo.js';
 import { localDateStr } from '@plot/core/date.js';
+import { favoriteWords } from '@plot/core/spelling.js';
+import { FAVOURITES_ENABLED } from '@plot/core/features.js';
 import { buildTitleShareUrl } from '@plot/core/sharing.js';
 import { displayPosterPath } from '@plot/core/artwork.js';
 import { useUserArtwork } from '@plot/core/useUserArtwork.js';
@@ -249,7 +251,7 @@ export default function TitleStageB({ itemId, itemType, onClose, enter }: ShellP
 function TitlePage({ itemId, itemType, onClose, styles }: Props & { styles: Styles }) {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
-  const { userId, profile, watchlist, watching, history, customLists, privateNotes, screenReadOnly } = useAppData();
+  const { userId, profile, watchlist, watching, favorites, history, customLists, privateNotes, screenReadOnly } = useAppData();
   const { open: openTitle } = useMediaPanel();
   const router = useRouter();
   const art = useUserArtwork();
@@ -490,9 +492,12 @@ function TitlePage({ itemId, itemType, onClose, styles }: Props & { styles: Styl
     if (!ok && !on) setListError(T.listsError);
     setListBusy(null);
   };
+  const isFavorite: boolean = favorites.isFavorite(itemId);
+  const favoriteLabels = favoriteWords(profile?.region);
   const menu: MenuItem[] = [];
   // Read-only on their free plan: nothing that adds, only what takes away.
   if (!screenReadOnly) menu.push({ label: T.addToList, run: () => { setListError(''); setListsOpen(true); } });
+  if (FAVOURITES_ENABLED && (!screenReadOnly || isFavorite)) menu.push({ label: isFavorite ? favoriteLabels.un : favoriteLabels.noun, run: () => { void favorites.toggleFavorite(item); } });
   // A saved title's "Want to watch" button is hidden once it is being watched or is watched.
   if (inList && status !== 'want') menu.push({ label: T.removeFromWatchlist, run: () => { void watchlist.removeFromList(itemId, { undo: true }); } });
   // Custom artwork: Premium, or the paywall where a Free viewer may be shown one.

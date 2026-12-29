@@ -1,7 +1,8 @@
-// The pivot cuts of 2 Dec 2026: every switch is off by default, and with it
-// off the shared rules both apps read leave no way in. One cut was reversed:
-// talent pages (and people in search) came back on 13 Dec 2026, and Insights on
-// 21 Dec 2026. The rule with a switch
+// The pivot cuts of 2 Dec 2026: every switch still cut is off, and with it
+// off the shared rules both apps read leave no way in. Some cuts were reversed:
+// talent pages (and people in search) came back on 13 Dec 2026, Insights on
+// 21 Dec 2026, and public profiles and follows on 28 Dec 2026. The rule
+// with a switch
 // on is covered where each rule lives (themes, homeLayout, shareCards,
 // premiumFirstWeek, onboardingRedesign, panelLink, and web's search test).
 import assert from 'node:assert/strict';
@@ -15,7 +16,7 @@ import { upgradeSheetContent } from '../../upgradeSheet.js';
 
 const SWITCHES = [
   'BROWSE_ENABLED',
-  'PUBLIC_PROFILES_ENABLED', 'FOLLOWS_ENABLED', 'TOP_FIVE_ENABLED',
+  'TOP_FIVE_ENABLED',
   'SEASON_READY_ALERTS_ENABLED',
 ];
 
@@ -24,6 +25,11 @@ for (const name of SWITCHES) {
     assert.equal(features[name], false);
   });
 }
+
+test('public profiles and follows are back on (28 Dec 2026)', () => {
+  assert.equal(features.PUBLIC_PROFILES_ENABLED, true);
+  assert.equal(features.FOLLOWS_ENABLED, true);
+});
 
 test('Premium looks are back on (21 Dec 2026), so their upgrade sheets open and the sheet guard lets them through', () => {
   assert.equal(features.CUSTOM_LOOKS_ENABLED, true);
@@ -37,7 +43,7 @@ test('Premium looks are back on (21 Dec 2026), so their upgrade sheets open and 
 test('talent pages are back on, and search says so', () => {
   assert.equal(features.TALENT_PAGES_ENABLED, true);
   assert.match(SEARCH_PALETTE.placeholder, /people/);
-  assert.match(SEARCH_PALETTE.hintBody, /actors and directors/);
+  assert.match(SEARCH_PALETTE.hintBody, /actors, directors/);
 });
 
 test('following people and person alerts are back on (23 Dec 2026), worked out on the device', () => {
@@ -85,19 +91,25 @@ test('the upgrade sheet cannot open for a hidden feature, and still opens for th
   assert.equal(features.upgradeReasonAllowed(null), null);
 });
 
-test('notifications about follows, old server person alerts and season-ready alerts are not listed', () => {
+test('follow notifications are listed again; old server person alerts and season-ready alerts are not', () => {
   assert.deepEqual(
     [...features.HIDDEN_NOTIFICATION_TYPES].sort(),
-    ['follow_accepted', 'follow_request', 'new_follower', 'person_release', 'season_ready'],
+    ['person_release', 'season_ready'],
   );
+  for (const type of ['follow_request', 'new_follower', 'follow_accepted']) {
+    assert.equal(features.HIDDEN_NOTIFICATION_TYPES.includes(type), false, type);
+  }
 });
 
-test('search and Settings search do not name a hidden feature', () => {
+test('search names friends again, and Settings search finds the profile sharing rows', () => {
+  assert.equal(SEARCH_PALETTE.placeholder, 'Search titles, people and friends…');
+  assert.equal(SEARCH_PALETTE.hintBody, 'Titles, franchises, actors, directors and friends, all from one box.');
+  // Top 5 is still hidden, so search does not name it.
   for (const text of [SEARCH_PALETTE.placeholder, SEARCH_PALETTE.hintBody]) {
-    assert.doesNotMatch(text, /friends|@|Top 5/i);
+    assert.doesNotMatch(text, /Top 5/i);
   }
   const words = SETTINGS_SECTIONS.map(section => section.keywords).join(' ');
-  assert.doesNotMatch(words, /ko-fi|kofi|invite/);
-  // The two privacy controls stay, so their words do too.
-  assert.match(words, /public private profile/);
+  // Ko-fi is gone for good, whatever the switches say.
+  assert.doesNotMatch(words, /ko-fi|kofi/);
+  assert.match(words, /public private profile share invite requests invite link/);
 });

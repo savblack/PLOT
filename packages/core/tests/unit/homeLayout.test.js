@@ -38,15 +38,19 @@ test('move: clamps and keeps the rest in place', () => {
   assert.deepEqual(moveHomeSection(defaultHomeLayout(), 'nope', 0), defaultHomeLayout());
 });
 
-test('a shelf hidden by a feature switch is not listed, cannot be moved, and keeps its saved place', () => {
-  assert.equal(homeSectionAvailable('people'), false);
+test('Your people is a Home shelf again (follows back on 28 Dec 2026): listed, movable, and nothing is dropped', () => {
+  assert.equal(homeSectionAvailable('people'), true);
   assert.equal(homeSectionAvailable('picks'), true);
-  assert.equal(visibleHomeSections(defaultHomeLayout(), HOME_SECTION_IDS).includes('people'), false);
-  const at = HOME_SECTION_IDS.indexOf('people');
-  assert.equal(moveHomeSection(defaultHomeLayout(), 'anticipated', 0).order[at], 'people');
-  assert.deepEqual(moveHomeSection(defaultHomeLayout(), 'people', 0), defaultHomeLayout());
+  assert.equal(homeSectionAvailable('nope'), false);
+  assert.equal(visibleHomeSections(defaultHomeLayout(), HOME_SECTION_IDS).includes('people'), true);
+  assert.equal(moveHomeSection(defaultHomeLayout(), 'people', 0).order[0], 'people');
   // Nothing is dropped from the saved order.
   assert.deepEqual([...moveHomeSection(defaultHomeLayout(), 'picks', 99).order].sort(), [...HOME_SECTION_IDS].sort());
+});
+
+test('with follows hidden (the switch passed as off) the Your people shelf is not available', () => {
+  assert.equal(homeSectionAvailable('people', 0, [], false), false);
+  assert.equal(homeSectionAvailable('picks', 0, [], false), true);
 });
 
 test('nudge at the edges is a no-op', () => {

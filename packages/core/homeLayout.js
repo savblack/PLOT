@@ -69,9 +69,12 @@ const known = new Set(HOME_SECTION_IDS);
  * saved layouts, so a viewer's order and hidden shelves survive the switch;
  * Home and Customize Home skip it through this instead.
  * @param {string} id
+ * @param {unknown} [_index]  ignored, so this can be passed straight to Array.filter
+ * @param {unknown} [_all]  ignored, same reason
+ * @param {boolean} [followsOn]  tests pass false to check the hidden rule
  */
-export function homeSectionAvailable(id) {
-  return known.has(id) && (FOLLOWS_ENABLED || id !== 'people');
+export function homeSectionAvailable(id, _index, _all, followsOn = FOLLOWS_ENABLED) {
+  return known.has(id) && (followsOn || id !== 'people');
 }
 
 /** Stable key for a pin: React keys, de-duplication, and "is this pinned". */

@@ -35,13 +35,23 @@ function supabase(url) {
   return Response.json([]);
 }
 
-test('public profiles are hidden, so the server follows the switch', () => {
-  assert.equal(PUBLIC_PROFILES_ENABLED, false);
+test('public profiles are back on (28 Dec 2026), so the server follows the switch', () => {
+  assert.equal(PUBLIC_PROFILES_ENABLED, true);
+});
+
+test('by default the profile page renders its snapshot and the sitemap lists public profiles', async () => {
+  await withFetch(supabase, async () => {
+    const html = await (await profilePage(profileRequest())).text();
+    assert.match(html, /seo-snapshot/);
+    assert.doesNotMatch(html, /noindex/);
+    const xml = await (await profileSitemap(sitemapRequest())).text();
+    assert.match(xml, /<loc>https:\/\/app\.theplot\.tv\/u\/sam<\/loc>/);
+  });
 });
 
 test('hidden: a public profile is served as the plain noindex shell and Supabase is not asked', async () => {
   await withFetch(supabase, async (calls) => {
-    const response = await profilePage(profileRequest());
+    const response = await handleProfilePage(profileRequest(), { profilesEnabled: false });
     const html = await response.text();
     assert.equal(response.status, 200, 'an old shared link still opens Plot');
     assert.match(html, /<meta name="robots" content="noindex"\/>/);
@@ -64,7 +74,7 @@ test('shown: the same profile renders its snapshot again', async () => {
 
 test('hidden: the profile sitemap lists nobody and Supabase is not asked', async () => {
   await withFetch(supabase, async (calls) => {
-    const response = await profileSitemap(sitemapRequest());
+    const response = await handleProfileSitemap(sitemapRequest(), { profilesEnabled: false });
     const xml = await response.text();
     assert.equal(response.status, 200, 'robots.txt and sitemap.xml still point here');
     assert.match(xml, /<urlset[^>]*>\s*<\/urlset>/);

@@ -34,7 +34,7 @@ test('Dismiss hides it for two days, and closing it is for good', () => {
 });
 
 test('a step ticks only from real data', () => {
-  // The full card, with the two steps that are hidden for now.
+  // The full card, with both switched steps passed as on.
   const on = { showTheme: true, showPeople: true };
   assert.equal(derivePremiumFirstWeek({ ...none, ...on }).doneCount, 0);
   const some = derivePremiumFirstWeek({ ...none, themeChosen: true, peopleCount: 1, ...on });
@@ -45,8 +45,14 @@ test('a step ticks only from real data', () => {
   assert.equal(all.total, 4);
 });
 
-test('with Premium themes on (the default since 21 Dec 2026) the card asks for a theme, but still not for people', () => {
+test('with Premium themes on (21 Dec 2026) and follows back on (28 Dec 2026) the card asks for a theme and for people by default', () => {
   const card = derivePremiumFirstWeek({ themeChosen: false, peopleCount: 0, calendarOn: true, smartListCount: 1 });
+  assert.deepEqual(card.steps.map(s => s.id), ['theme', 'people', 'calendar', 'smartList']);
+  assert.equal(card.allDone, false);
+});
+
+test('with follows hidden the card asks for a theme but not for people', () => {
+  const card = derivePremiumFirstWeek({ themeChosen: false, peopleCount: 0, calendarOn: true, smartListCount: 1, showPeople: false });
   assert.deepEqual(card.steps.map(s => s.id), ['theme', 'calendar', 'smartList']);
   assert.equal(card.allDone, false);
 });

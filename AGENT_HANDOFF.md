@@ -365,3 +365,14 @@ Checks: mobile `tsc` clean; `pnpm run check` exit 0 (126 warnings, baseline); `c
 - `packages/core/copy/streamingAlerts.js`, `episodeAlerts.js`, `settingsView.js`: one short line under each Settings switch (`b683cc483`), shared with web.
 
 Checks: mobile `tsc` clean; `pnpm run check` exit 0 (126 warnings, baseline). Card seen on the simulator at step 2 (alerts). Not seen: step 1, the spinner, a tap on the bell.
+
+## Main brought in again (29 Dec, about 17:00)
+
+Merged `origin/main` at `e5cbda295` (five commits since the 28 Dec merge: news collection #2186, social and Favorites back on #2187, profile screening #2188, news shelf on #2189, moderation #2190). Seven files overlapped; resolved as:
+
+- `packages/core/features.js`: both switches kept (`NEWS_ENABLED = true` from main, `DESCRIBE_SEARCH_ENABLED = false` from here).
+- `apps/mobile/components/stageB/HomeSections.tsx`, `HomeShelvesStageB.tsx`, web `HomeShelvesStageB.jsx`, `HomeShelvesStageBView.jsx`: main's "In the news" shelf added beside this branch's shelf work.
+- `apps/mobile/components/stageB/TitleStageB.tsx`: main's Favorites menu row taken.
+- `apps/mobile/components/stageB/HomeStageB.tsx`: this branch's one-row setup card kept over main's older two-row card.
+
+Checks on the merged tree: mobile `tsc` clean; `pnpm run check` exit 0 (127 warnings: main's own baseline is now 127, the extra one is in `contexts/AppDataContext.tsx` from #2187); `copy:check` pass (1620); `test:unit` 864 + 2394 + 159 pass; `edge:check` clean (38 functions); `test-storybook:web` 171 pass. Not seen on the simulator or in a browser: the news shelf, Favorites, and Home after the merge (the live server is stopped).

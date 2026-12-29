@@ -27,6 +27,7 @@ var defaults = {
   onCustomListChange: void 0,
   onCustomListItemChange: void 0,
   onCustomListVisibility: void 0,
+  onFavourite: void 0,
   onFollowRequestDecision: void 0,
   onHistoryRemove: void 0,
   onWatchProgress: void 0,
@@ -2575,6 +2576,8 @@ var FAILED_ACTIONS = Object.freeze({
   HISTORY_UPDATE: "history_update",
   HISTORY_REMOVE: "history_remove",
   HISTORY_CLEAR: "history_clear",
+  FAVOURITE_ADD: "favourite_add",
+  FAVOURITE_REMOVE: "favourite_remove",
   CUSTOM_LIST_CREATE: "custom_list_create",
   CUSTOM_LIST_RENAME: "custom_list_rename",
   CUSTOM_LIST_DELETE: "custom_list_delete",
@@ -2636,6 +2639,7 @@ var FAILED_LOADS = Object.freeze({
   CUSTOM_LISTS: "custom_lists",
   HISTORY: "history",
   WATCHING: "watching",
+  FAVOURITES: "favourites",
   MEDIA_LIBRARY: "media_library",
   // One book or game's own page (mediaLibrary.js, loadCatalogItem).
   MEDIA_ITEM: "media_item",
@@ -3455,7 +3459,7 @@ function pickBookMatch(entry, results = []) {
 
 // packages/core/features.js
 var INSIGHTS_ENABLED = true;
-var FOLLOWS_ENABLED = false;
+var FOLLOWS_ENABLED = true;
 var CUSTOM_LOOKS_ENABLED = true;
 var PERSON_ALERTS_ENABLED = true;
 var SEASON_READY_ALERTS_ENABLED = false;
@@ -3470,8 +3474,9 @@ var HIDDEN_UPGRADE_REASONS = Object.freeze([
 var HIDDEN_NOTIFICATION_TYPES = Object.freeze([
   ...FOLLOWS_ENABLED ? [] : ["follow_request", "new_follower", "follow_accepted"],
   // Person alerts are made on the device now (type person_work, never in the
-  // table). The paused server job's person_release rows say "today" about a
-  // day long gone, so they stay hidden whatever the switch says.
+  // table). The server job's person_release rows would repeat them (and its
+  // older ones say "today" about a day long gone), so they stay hidden
+  // whatever the switch says.
   "person_release",
   ...SEASON_READY_ALERTS_ENABLED ? [] : ["season_ready"]
 ]);

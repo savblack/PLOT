@@ -14,9 +14,10 @@
  * says what is on. A row's arrow opens that shelf whole, as a grid or as rows,
  * and a list opens here too, because the phone has no page per list.
  *
- * Insights has a row in the mockup. It is behind its own switch in
- * @plot/core/features.js (INSIGHTS_ENABLED) and appears here when that is on.
- * The Insights card names the watching type the Insights page last worked out (insightsTypeKey).
+ * Favorites and Insights have a row each in the mockup. Both are behind their
+ * own switches in @plot/core/features.js (FAVOURITES_ENABLED,
+ * INSIGHTS_ENABLED) and appear here when those are on. The Insights card names
+ * the watching type the Insights page last worked out (insightsTypeKey).
  *
  * "Only on my services" looks each title up live, a batch at a time
  * (@plot/core/useLibraryAvailability.js): where a title streams is not kept
@@ -38,7 +39,7 @@ import { HISTORY_STAGE_B } from '@plot/core/copy/historyStageB.js';
 import { SMART_LIST_STAGE_B } from '@plot/core/copy/smartListStageB.js';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
-  libraryFilterCount, libraryFiltersAppliedProps, libraryGenres, libraryItem, libraryKinds, libraryListCard, libraryPage, libraryPrefsKey,
+  libraryFavorites, libraryFilterCount, libraryFiltersAppliedProps, libraryGenres, libraryItem, libraryKinds, libraryListCard, libraryPage, libraryPrefsKey,
   libraryServiceCandidates, libraryShelvesWithMedia, sameLibraryFilters,
   parseLibraryPrefs, LIBRARY_DECADES, LIBRARY_RATINGS, LIBRARY_SORTS, LIBRARY_VIEWS, NO_LIBRARY_FILTERS,
   type LibraryDecade, type LibraryEntry, type LibraryFilters, type LibraryItem, type LibraryKind, type LibraryMediaItem, type LibraryRating, type LibrarySort,
@@ -52,7 +53,7 @@ import { useGenres } from '@plot/core/useGenres.js';
 import { pickerProviderIds } from '@plot/core/tonightPicker.js';
 import { DEFAULT_REGION } from '@plot/core/regions.js';
 import { insightsTypeKey } from '@plot/core/insights.js';
-import { INSIGHTS_ENABLED, MEDIA_CATALOG_ENABLED } from '@plot/core/features.js';
+import { FAVOURITES_ENABLED, INSIGHTS_ENABLED, MEDIA_CATALOG_ENABLED } from '@plot/core/features.js';
 import { buildTitleShareUrl } from '@plot/core/sharing.js';
 import { SHARING } from '@plot/core/copy/sharing.js';
 import { titleCount } from '@plot/core/listCollections.js';
@@ -73,6 +74,7 @@ import { TAB_BAR_CLEARANCE } from '../../lib/tabBar';
 import { PREMIUM_SETTINGS_PATH } from '../../lib/premium';
 import { readStorage, writeStorage } from '../../lib/storage';
 import { shareLink } from '../../lib/share';
+import { favoriteWords } from '../../lib/spelling';
 import { posterUrl, Palette, fontFamily, fontSize, palettes, radii, spacing } from '../../lib/tokens';
 import { track, EVENTS } from '../../lib/analytics';
 import { chooseAction } from '../../lib/actionSheet';
@@ -140,7 +142,7 @@ export default function LibraryStageB({ embedded = false, onSubView }: { embedde
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const { open: openPanel } = useMediaPanel();
-  const { userId, user, watchlist, watching, history, customLists, profile, screenReadOnly, planAccess, refreshProfile } = useAppData();
+  const { userId, user, watchlist, watching, history, favorites, customLists, profile, screenReadOnly, planAccess, refreshProfile } = useAppData();
   // The kinds their free plan has made read-only get a quiet tag on their chip.
   const readOnlyKinds = KINDS.filter(id => id !== 'all' && !canTrack(planAccess, id));
   const [kind, setKind] = useState<LibraryKind>('all');
@@ -254,6 +256,11 @@ export default function LibraryStageB({ embedded = false, onSubView }: { embedde
   // The show to pick up: the newest one with an episode out and unwatched.
   const { items: continueItems } = useContinueWatching(watching.items ?? NO_ROWS, fetchContinueWatchingTv) as { items: ContinueItem[] };
   const pickUp = !narrowed && (kind === 'all' || kind === 'tv') ? continueItems[0] ?? null : null;
+
+  const favoriteItems: LibraryItem[] = useMemo(() => {
+    if (!FAVOURITES_ENABLED) return NO_ROWS;
+    return libraryFavorites(favorites?.favorites, { kind, query, filters, sort: prefs.sort }) as LibraryItem[];
+  }, [favorites?.favorites, kind, query, filters, prefs.sort]);
 
   // The watching type the Insights page last worked out, for the Insights card.
   // Read each time the tab comes back into view: the Library stays mounted under the Insights page.
@@ -563,6 +570,13 @@ export default function LibraryStageB({ embedded = false, onSubView }: { embedde
                     </View>
                   </TouchableOpacity>
                 </View>
+              ) : null}
+
+              {FAVOURITES_ENABLED ? (
+                <PosterShelf
+                  title={favoriteWords(profile?.region).plural as string}
+                  tiles={tiles(favoriteItems)}
+                />
               ) : null}
 
               {lists.length > 0 && !narrowed ? (

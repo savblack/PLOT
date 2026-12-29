@@ -90,6 +90,11 @@ export const EVENTS = Object.freeze({
   // and are not comparable to the cohort.
   ACTIVATED: 'activated',
   TITLE_SHARED: 'title_shared',
+  // A post on Home's news shelf was opened: the publication's article, in a
+  // new tab on web and the system's in-app browser on iPhone. Carries
+  // { source_id, tmdb_id, media_type }, built by newsOpenedProps in news.js so
+  // both apps send the same shape. Never the headline or the link.
+  NEWS_POST_OPENED: 'news_post_opened',
   // A genre or keyword chip on a title page was tapped to browse more like it.
   // Carries { kind: 'genre' | 'keyword', id, name, media_type, source }, built
   // by browseTapProps in browse.js so both apps send the same shape. Fires on
@@ -300,6 +305,11 @@ export const EVENTS = Object.freeze({
   // list_item_removed, and a failed one its own action_failed, so this is the
   // "used bulk select" signal, not a removal count to add to those.
   LIST_ITEMS_BULK_REMOVED: 'list_items_bulk_removed',
+  // Favourites are their own signal: a favourite is a stronger endorsement than
+  // a watchlist save, and the two tables are unrelated. Spelled to match the
+  // user_favourites table rather than the useFavorites hook.
+  FAVOURITE_ADDED: 'favourite_added',
+  FAVOURITE_REMOVED: 'favourite_removed',
   USER_FOLLOWED: 'user_followed',
   // An actor or director followed for alerts about their new work (Premium;
   // usePeopleFollows.js through the onPersonFollow seam).
