@@ -7,6 +7,7 @@ import { SETTINGS_STAGE_B } from './copy/settingsStageB.js';
 import { SETTINGS_VIEW } from './copy/settingsView.js';
 import { regionName } from './regions.js';
 import { PEOPLE } from './copy/people.js';
+import { DISCOVER_VIEW } from './copy/discoverView.js';
 import { PLANS_PAGE } from './copy/plansPage.js';
 import { PERSON_ALERTS_ENABLED } from './features.js';
 
@@ -172,6 +173,10 @@ export function settingsStageBGroups({ email = '', region = null, themeMode = 's
       title: C.groups.preferences,
       rows: [
         appearance('phone'),
+        // Customize Home is opened from Settings on both apps (Savannah, 30 Dec
+        // 2026), not from the foot of Home. A phone-width row: web draws the
+        // one list at every width.
+        { id: 'customizeHome', kind: 'action', label: DISCOVER_VIEW.customize.title, only: 'phone' },
         track && {
           id: 'track',
           kind: track.canChange ? 'value' : 'text',

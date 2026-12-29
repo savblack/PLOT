@@ -8,7 +8,7 @@
 //
 // Add an icon here when a second surface needs it. Do not redraw one inline.
 
-/** @typedef {'bookmark' | 'heart' | 'check' | 'spark' | 'eye' | 'eyeClosed' | 'plus' | 'upload' | 'download' | 'copy' | 'arrowRight' | 'search' | 'profile' | 'close' | 'chevronRight' | 'bell' | 'home' | 'library' | 'calendar' | 'forYou' | 'offline' | 'film' | 'tv' | 'bolt' | 'play' | 'sort' | 'grid' | 'list' | 'more' | 'settings' | 'alert' | 'book' | 'game'} IconName */
+/** @typedef {'bookmark' | 'heart' | 'check' | 'spark' | 'eye' | 'eyeClosed' | 'plus' | 'upload' | 'download' | 'copy' | 'arrowRight' | 'arrowUpRight' | 'search' | 'profile' | 'close' | 'chevronRight' | 'bell' | 'home' | 'library' | 'calendar' | 'forYou' | 'offline' | 'film' | 'tv' | 'bolt' | 'play' | 'sort' | 'grid' | 'list' | 'more' | 'settings' | 'alert' | 'book' | 'game'} IconName */
 
 /** @type {Record<IconName, string>} */
 export const ICON_PATHS = {
@@ -34,6 +34,8 @@ export const ICON_PATHS = {
   download: 'M12 4v11 M8 11l4 4 4-4 M5 19h14',
   copy: 'M11 9h7a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2h-7a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2z M5 15V6a2 2 0 0 1 2-2h9',
   arrowRight: 'M5 12h14 M13 6l6 6-6 6',
+  // Leaves Plot for another site: the Read link on a news post.
+  arrowUpRight: 'M7 17 17 7 M8 7h9v9',
   search: 'M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14Z M20 20l-3.5-3.5',
   // The iPhone tab bar's last tab: the account menu (Savannah, 16 Dec 2026).
   profile: 'M12 11.5a4 4 0 1 0 0-8 4 4 0 0 0 0 8Z M4.5 20.5a7.5 7.5 0 0 1 15 0',

@@ -138,7 +138,6 @@ function Preview({ mode, titlesCount = 0, servicesCount = 0, alertsOn = false, s
             pinned={pinned}
             news={news}
             onNewsSeen={onNewsSeen}
-            onCustomize={noop}
           />
         )}
       />
@@ -191,9 +190,11 @@ export const SetupOneStepAtATime = {
   play: async ({ canvasElement }) => {
     const S = H.setup.steps;
     const card = () => within(canvasElement.querySelector('.hb-setup'));
-    await expect(card().getByText(H.setup.stepOf(1, 2))).toBeInTheDocument();
+    // One row: what and why, a round button named for the step, and a close. No step count.
+    await expect(card().getByRole('heading', { name: S.titles.title })).toBeInTheDocument();
+    await expect(card().queryByText(H.setup.stepOf(1, 2))).toBeNull();
     await userEvent.click(card().getByRole('button', { name: S.titles.action }));
-    await expect(card().getByText(H.setup.stepOf(2, 2))).toBeInTheDocument();
+    await expect(card().getByRole('heading', { name: S.alerts.title })).toBeInTheDocument();
     await userEvent.click(card().getByRole('button', { name: S.alerts.action }));
     await expect(canvasElement.querySelector('.hb-setup')).toBeNull();
   },
@@ -327,16 +328,16 @@ export const ReturningListStyle = {
 // Made-up headlines and titles; example.com stands in for the publication.
 const newsPost = (key, source, headline, title, meta, handlers = {}) => ({
   key, source, headline, title, meta, url: `https://example.com/story-${key}`,
-  backdropPath: null, posterPath: null, onRead: noop, onOpenTitle: noop, ...handlers,
+  backdropPath: null, posterPath: null, onRead: noop, onOpenTitle: noop, onShare: noop, onToggleSave: noop, saved: false, ...handlers,
 });
 export const ReturningWithNews = {
   tags: ['interaction-test'],
-  args: { onRead: fn(), onOpenTitle: fn(), onNewsSeen: fn() },
+  args: { onRead: fn(), onOpenTitle: fn(), onShare: fn(), onToggleSave: fn(), onNewsSeen: fn() },
   render: (args) => (
     <Preview
       mode="returning" titlesCount={12} servicesCount={3} onNewsSeen={args.onNewsSeen}
       news={[
-        newsPost('1', 'Example Trade', 'Quiet Days is renewed for a third season before its second has aired', 'Quiet Days', 'Quiet Days · 2026 · TV', { onRead: args.onRead, onOpenTitle: args.onOpenTitle }),
+        newsPost('1', 'Example Trade', 'Quiet Days is renewed for a third season before its second has aired', 'Quiet Days', 'Quiet Days · 2026 · TV', { onRead: args.onRead, onOpenTitle: args.onOpenTitle, onShare: args.onShare, onToggleSave: args.onToggleSave }),
         newsPost('2', 'Example Daily', 'Harbor Lights moves its release up two weeks to open in March', 'Harbor Lights', 'Harbor Lights · 2027 · Movie'),
         newsPost('3', 'Example Trade', 'Night Shift adds three to its cast as filming begins', 'Night Shift', 'Night Shift · 2027 · TV'),
       ]}
@@ -347,11 +348,17 @@ export const ReturningWithNews = {
     await expect(canvas.getByRole('heading', { name: NEWS.title })).toBeInTheDocument();
     // The story opens at the publication in a new tab, so Home keeps its place.
     const link = canvas.getByRole('link', { name: NEWS.opens('Harbor Lights moves its release up two weeks to open in March', 'Example Daily') });
-    await expect(link).toHaveTextContent(NEWS.readAt('Example Daily'));
+    await expect(link).toHaveTextContent(NEWS.read);
     await expect(link).toHaveAttribute('href', 'https://example.com/story-2');
     await expect(link).toHaveAttribute('target', '_blank');
     await userEvent.click(canvas.getByRole('link', { name: NEWS.opens('Quiet Days is renewed for a third season before its second has aired', 'Example Trade') }));
     await expect(args.onRead).toHaveBeenCalledTimes(1);
+    // The bookmark saves the story to the reading list.
+    await userEvent.click(canvas.getByRole('button', { name: NEWS.save('Quiet Days is renewed for a third season before its second has aired') }));
+    await expect(args.onToggleSave).toHaveBeenCalledTimes(1);
+    // Share sends the story.
+    await userEvent.click(canvas.getByRole('button', { name: NEWS.share('Quiet Days is renewed for a third season before its second has aired') }));
+    await expect(args.onShare).toHaveBeenCalledTimes(1);
     // The artwork opens the title in Plot, not the story.
     // (Other shelves have a card for the same title, so look inside this one.)
     const shelf = within(canvas.getByRole('region', { name: NEWS.title }));
@@ -382,7 +389,8 @@ export const ReturningCustomized = {
   render: () => <Preview mode="returning" titlesCount={12} servicesCount={3} slots={['platforms', null, 'streaming', 'anticipated']} />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByRole('button', { name: 'Customize Home' })).toBeInTheDocument();
+    // Customize Home is opened from Settings now, not from a button here.
+    await expect(canvas.queryByRole('button', { name: 'Customize Home' })).toBeNull();
     await expect(canvas.queryByText(H.page.weekly.title)).toBeNull();
     await expect(canvas.getByText(H.page.charts.title)).toBeInTheDocument();
   },

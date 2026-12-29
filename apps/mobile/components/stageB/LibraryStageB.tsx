@@ -89,7 +89,9 @@ import { IconChevronLeft } from '../icons';
 import SearchField from '../SearchField';
 import { TextInput } from '../TextInput';
 import { fetchContinueWatchingTv } from '../people/HomeShelves';
-import { ImageCard, PosterShelf, type ShelfTile } from './HomeSections';
+import { ImageCard, NewsShelf, PosterShelf, type ShelfTile } from './HomeSections';
+import { useNewsTiles } from './newsTiles';
+import { NEWS } from '@plot/core/copy/news.js';
 import UpgradeSheet from '../UpgradeSheet';
 
 const L = LIBRARY_STAGE_B;
@@ -257,6 +259,8 @@ export default function LibraryStageB({ embedded = false, onSubView }: { embedde
   const { items: continueItems } = useContinueWatching(watching.items ?? NO_ROWS, fetchContinueWatchingTv) as { items: ContinueItem[] };
   const pickUp = !narrowed && (kind === 'all' || kind === 'tv') ? continueItems[0] ?? null : null;
 
+  const { toTile, readingList } = useNewsTiles({ userId, openTitle: (id, mediaType) => openPanel(id, mediaType, { enter: 'right' }) });
+
   const favoriteItems: LibraryItem[] = useMemo(() => {
     if (!FAVOURITES_ENABLED) return NO_ROWS;
     return libraryFavorites(favorites?.favorites, { kind, query, filters, sort: prefs.sort }) as LibraryItem[];
@@ -331,7 +335,7 @@ export default function LibraryStageB({ embedded = false, onSubView }: { embedde
   const initial = (profile?.first_name || profile?.username || user?.email || '?').charAt(0).toUpperCase();
   const filterNames = PG.filterNames(filters, id => genreLabels[String(id)]);
   const insightsArt = posterUrl(shelves.watched[0]?.posterPath, 'w780');
-  const nothingSaved = !narrowed && kind === 'all' && page.total === 0 && lists.length === 0;
+  const nothingSaved = !narrowed && kind === 'all' && page.total === 0 && lists.length === 0 && readingList.length === 0;
   const back = () => { if (openList) setOpenListId(null); else setView('page'); };
   const onPage = view === 'page' && !openList;
   useEffect(() => { onSubView?.(!onPage); }, [onPage, onSubView]);
@@ -572,12 +576,28 @@ export default function LibraryStageB({ embedded = false, onSubView }: { embedde
                 </View>
               ) : null}
 
+              {/* No favorites at all yet: the heading and one line saying how, so the
+                  shelf is not a secret until the first one (Savannah, 29 Dec 2026). */}
+              {FAVOURITES_ENABLED && !narrowed && !screenReadOnly && favorites?.loading === false && (favorites?.favorites?.length ?? 0) === 0 ? (
+                <View style={styles.section}>
+                  <Text style={styles.sectionTitle} accessibilityRole="header" numberOfLines={1}>{favoriteWords(profile?.region).plural as string}</Text>
+                  <View style={styles.favoritesHint}>
+                    {/* The same pink circle the heart is on a title page, so the line shows what to look for. */}
+                    <View style={styles.favoritesHeart}><Icon name="heart" size={14} color={colors.onAccentFill} filled /></View>
+                    <Text style={styles.favoritesHintText}>{PG.favoritesEmpty}</Text>
+                  </View>
+                </View>
+              ) : null}
+
               {FAVOURITES_ENABLED ? (
                 <PosterShelf
                   title={favoriteWords(profile?.region).plural as string}
                   tiles={tiles(favoriteItems)}
                 />
               ) : null}
+
+              {/* The news stories saved from Home. Not narrowed by the chips or search: those are about titles. */}
+              {!narrowed ? <NewsShelf posts={readingList.map(toTile)} title={NEWS.readingList.title} sub={NEWS.readingList.sub(readingList.length)} /> : null}
 
               {lists.length > 0 && !narrowed ? (
                 <View style={styles.section}>
@@ -977,6 +997,9 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
 
   // ── A row's heading, the Lists row and the Insights card ──
   section: { gap: 14 },
+  favoritesHint: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingVertical: spacing.md, paddingHorizontal: spacing.lg, borderRadius: radii.lg, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.border, backgroundColor: colors.surface },
+  favoritesHeart: { width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.accentFill },
+  favoritesHintText: { flex: 1, fontFamily: fontFamily.sansMedium, fontSize: fontSize.sm, lineHeight: 18, color: colors.textSecondary },
   sectionHead: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', gap: spacing.md },
   sectionTitles: { flex: 1, minWidth: 0, gap: 2 },
   sectionTitle: { fontFamily: fontFamily.displaySemi, fontSize: 24, lineHeight: 28, color: colors.textPrimary },

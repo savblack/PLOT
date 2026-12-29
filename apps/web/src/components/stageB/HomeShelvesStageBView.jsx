@@ -9,7 +9,6 @@
 // sections and the same words from @plot/core/copy/homeStageB.js).
 import { useEffect, useRef, useState } from 'react';
 import { HOME_STAGE_B } from '@plot/core/copy/homeStageB.js';
-import { DISCOVER_VIEW } from '@plot/core/copy/discoverView.js';
 import { HOME_STAGE_B_SHELVES } from '@plot/core/homeLayout.js';
 import { NEWS } from '@plot/core/copy/news.js';
 import { posterUrl, logoUrl, backdropUrl } from '../../utils/images.js';
@@ -122,7 +121,8 @@ function OnThisDayPanel({ day }) {
 // article, which opens in a new tab so Home stays where it was. The artwork
 // is Plot's, for the title the story is about, and opens that title here.
 // `onSeen` is called once, when half the shelf has scrolled on screen.
-function NewsShelf({ posts, onSeen }) {
+// Home's "In the news" unless told otherwise: the profile's Reading list passes its own heading.
+export function NewsShelf({ posts, id = 'hs-news', title = NEWS.title, sub = NEWS.sub, onSeen }) {
   const shelfRef = useRef(null);
   const shown = posts.length > 0;
   useEffect(() => {
@@ -139,23 +139,46 @@ function NewsShelf({ posts, onSeen }) {
   }, [shown]);
   if (!shown) return null;
   return (
-    <section ref={shelfRef} className="hb-shelf" aria-labelledby="hs-news">
-      <ShelfHeader id="hs-news" title={NEWS.title} sub={NEWS.sub} />
+    <section ref={shelfRef} className="hb-shelf" aria-labelledby={id}>
+      <ShelfHeader id={id} title={title} sub={sub} />
       <ul className="hb-rail">
         {posts.map(post => (
           <li key={post.key} className="hs-news-post">
-            <button type="button" className="hs-news-art" onClick={post.onOpenTitle} aria-label={HOME_STAGE_B.feed.open(post.title)}>
-              {post.backdropPath
-                ? <img src={backdropUrl(post.backdropPath)} alt="" loading="lazy" />
-                : <Cover path={post.posterPath} title={post.title} size="w342" />}
-            </button>
+            {/* Save, Share and Read sit on the artwork, an icon over its word (Savannah, 29 Dec
+                2026). Beside the artwork's own button, not inside it. */}
+            <div className="hs-news-frame">
+              <button type="button" className="hs-news-art" onClick={post.onOpenTitle} aria-label={HOME_STAGE_B.feed.open(post.title)}>
+                {post.backdropPath
+                  ? <img src={backdropUrl(post.backdropPath)} alt="" loading="lazy" />
+                  : post.posterPath
+                    ? <Cover path={post.posterPath} title={post.title} size="w342" />
+                    // TMDB has no picture for some titles that are only announced: the title's name stands in.
+                    : <span className="hs-news-noart">{post.title}</span>}
+              </button>
+              <span className="hs-news-rail">
+                {post.onToggleSave && (
+                  <button type="button" className="hs-news-act" onClick={post.onToggleSave} aria-pressed={!!post.saved} aria-label={post.saved ? NEWS.unsave(post.headline) : NEWS.save(post.headline)}>
+                    <Icon name="bookmark" size={18} strokeWidth={1.9} filled={!!post.saved} />
+                    <span>{post.saved ? HOME_STAGE_B.feed.saved : HOME_STAGE_B.feed.save}</span>
+                  </button>
+                )}
+                {post.onShare && (
+                  <button type="button" className="hs-news-act" onClick={post.onShare} aria-label={NEWS.share(post.headline)}>
+                    <Icon name="upload" size={18} strokeWidth={1.9} />
+                    <span>{HOME_STAGE_B.feed.share}</span>
+                  </button>
+                )}
+                {/* Read, with an arrow out of Plot. A real link, in a new tab so Home stays where it was.
+                    No noreferrer: the publication may see that the reader came from Plot. */}
+                <a className="hs-news-act" href={post.url} target="_blank" rel="noopener" onClick={post.onRead} aria-label={NEWS.opens(post.headline, post.source)}>
+                  <Icon name="arrowUpRight" size={18} strokeWidth={1.9} />
+                  <span>{NEWS.read}</span>
+                </a>
+              </span>
+            </div>
             <p className="hb-eyebrow">{post.source}</p>
             <h3 className="hs-news-headline">{post.headline}</h3>
             <p className="hs-news-meta">{post.meta}</p>
-            {/* No noreferrer: the publication may see that the reader came from Plot. */}
-            <a className="hs-news-link" href={post.url} target="_blank" rel="noopener" onClick={post.onRead} aria-label={NEWS.opens(post.headline, post.source)}>
-              {NEWS.readAt(post.source)}
-            </a>
           </li>
         ))}
       </ul>
@@ -265,7 +288,6 @@ function ChartPanel({ platforms, onOpen, onPickServices }) {
  *   cards: { isSaved: (item: any) => boolean, onOpen: (item: any) => void, onToggleSave: ((item: any) => void) | null },
  *   onOpenTitle: (item: any) => void,
  *   slots?: (string | null)[],
- *   onCustomize?: () => void,
  *   pinned?: { key: string, label: string, empty: string, items: any[] }[],
  *   news?: { key: string, source: string, headline: string, meta: string, url: string, title: string,
  *     backdropPath: string | null, posterPath: string | null, onRead: () => void, onOpenTitle: () => void }[],
@@ -274,7 +296,7 @@ function ChartPanel({ platforms, onOpen, onPickServices }) {
  *   shelf (weekly, streaming, anticipated, platforms) fills each movable place
  *   in order, null for a hidden one (@plot/core/homeLayout.js stageBShelfSlots).
  */
-export default function HomeShelvesStageBView({ library, shelves, onThisDay, week, platforms, cards, onOpenTitle, slots = DEFAULT_SLOTS, pinned = [], news = [], onNewsSeen = undefined, onCustomize, onPickServices = undefined }) {
+export default function HomeShelvesStageBView({ library, shelves, onThisDay, week, platforms, cards, onOpenTitle, slots = DEFAULT_SLOTS, pinned = [], news = [], onNewsSeen = undefined, onPickServices = undefined }) {
   const movable = {
     weekly: <PosterShelf key="weekly" id="hs-weekly" title={P.weekly.title} sub={P.weekly.sub} items={shelves.weekly} cards={cards} />,
     streaming: <PosterShelf key="streaming" id="hs-streaming" title={P.streaming.title} sub={P.streaming.sub} items={shelves.streaming} cards={cards} />,
@@ -302,13 +324,6 @@ export default function HomeShelvesStageBView({ library, shelves, onThisDay, wee
       <CalendarPanel week={week} />
       {at(2)}
       {at(3)}
-      {/* The whole page's setting, so it sits under the whole page and says so
-          (Savannah, 28 Dec 2026; the same place and name as on iPhone). */}
-      {onCustomize && (
-        <div className="hs-customize">
-          <button type="button" className="btn btn-secondary btn-sm" onClick={onCustomize}>{DISCOVER_VIEW.customize.title}</button>
-        </div>
-      )}
     </>
   );
 }

@@ -95,6 +95,16 @@ export const EVENTS = Object.freeze({
   // { source_id, tmdb_id, media_type }, built by newsOpenedProps in news.js so
   // both apps send the same shape. Never the headline or the link.
   NEWS_POST_OPENED: 'news_post_opened',
+  // A post's link to the publication's article was shared (the system share
+  // sheet, or copied on web). Same props as NEWS_POST_OPENED plus the share
+  // helper's `method`.
+  NEWS_POST_SHARED: 'news_post_shared',
+  // A post was saved to the reading list, or taken off it, from Home's news
+  // shelf or the profile's Reading list shelf. Fired from useReadingList.js
+  // through the onNewsSave seam, after the server kept the change. Same props
+  // as NEWS_POST_OPENED.
+  NEWS_POST_SAVED: 'news_post_saved',
+  NEWS_POST_UNSAVED: 'news_post_unsaved',
   // Home's news shelf came on screen (scrolled to, not merely loaded), once
   // per session. Carries { post_count }. Fired by countNewsShelfSeen in
   // news.js from both apps, so opens can be read against people who saw it.

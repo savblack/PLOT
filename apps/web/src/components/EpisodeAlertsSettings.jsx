@@ -6,6 +6,7 @@
 // both, so it is shown here too.
 //
 // Mobile: EpisodeAlertsSettings in apps/mobile/app/(app)/settings.tsx (same hook and copy).
+import { useState } from 'react';
 import { useEpisodeAlertSettings } from '@plot/core/useEpisodeAlertSettings.js';
 import { EPISODE_ALERTS } from '@plot/core/copy/episodeAlerts.js';
 import { track, EVENTS } from '../lib/analytics.js';
@@ -16,6 +17,13 @@ const muted = { fontSize: '0.75rem', color: 'var(--text-muted)' };
 
 export default function EpisodeAlertsSettings({ userId }) {
   const alerts = useEpisodeAlertSettings(userId);
+  // "Episode alerts on my phone" repeats what the first switch and Push
+  // notifications already say (Savannah, 29 Dec 2026), so it is not drawn for
+  // the usual case, where it is on. It stays for anyone who has it off, and for
+  // the rest of this visit once seen, so it can be turned back on and does not
+  // vanish under a finger. The stored choice is untouched.
+  const [phoneRow, setPhoneRow] = useState(false);
+  if (userId && !alerts.loading && !alerts.unread && !alerts.phone && !phoneRow) setPhoneRow(true);
   if (!userId || alerts.loading) return null;
   const change = async (setting, on) => {
     const ok = await (setting === 'in_app' ? alerts.setInApp(on) : alerts.setPhone(on));
@@ -29,7 +37,7 @@ export default function EpisodeAlertsSettings({ userId }) {
       <div className="settings-row-left">
         <div>
           <div className="settings-row-label">{label}</div>
-          <div style={muted}>{hint}</div>
+          {hint ? <div style={muted}>{hint}</div> : null}
         </div>
       </div>
       <div className="settings-inline-actions" style={{ flexShrink: 0 }}>
@@ -38,11 +46,10 @@ export default function EpisodeAlertsSettings({ userId }) {
     </div>
   );
   return (
-    <div className="settings-group">
-      <div className="settings-group-title">{EPISODE_ALERTS.title}</div>
-      {row(S.inAppLabel, S.inAppHint, alerts.inApp, alerts.busy || alerts.unread, () => change('in_app', !alerts.inApp))}
-      {row(S.phoneLabel, phoneBlocked ? S.phoneNeedsInApp : S.phoneHint, alerts.phone && !phoneBlocked, alerts.busy || alerts.unread || phoneBlocked, () => change('phone', !alerts.phone))}
+    <>
+      {row(S.inAppLabel, null, alerts.inApp, alerts.busy || alerts.unread, () => change('in_app', !alerts.inApp))}
+      {phoneRow && row(S.phoneLabel, phoneBlocked ? S.phoneNeedsInApp : null, alerts.phone && !phoneBlocked, alerts.busy || alerts.unread || phoneBlocked, () => change('phone', !alerts.phone))}
       {alerts.error && <div className="settings-row" style={{ cursor: 'default' }}><div className="settings-row-left"><div style={muted} role="alert">{EPISODE_ALERTS.error}</div></div></div>}
-    </div>
+    </>
   );
 }

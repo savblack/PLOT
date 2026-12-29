@@ -23,6 +23,7 @@ import { canTrack } from '@plot/core/freeType.js';
 import { canCreateCustomList } from '@plot/core/premium.js';
 import { FAVOURITES_ENABLED, INSIGHTS_ENABLED, MEDIA_CATALOG_ENABLED } from '@plot/core/features.js';
 import { favoriteWords } from '@plot/core/spelling.js';
+import { useNewsCards } from './useNewsCards.js';
 import { insightsTypeKey } from '@plot/core/insights.js';
 import { mediaItemPath } from '@plot/core/navigation.js';
 import { DEFAULT_REGION } from '@plot/core/regions.js';
@@ -111,6 +112,7 @@ export default function LibraryStageB() {
     () => libraryPage(shelves, { kind, query, filters, sort: prefs.sort, available: services.available }),
     [shelves, kind, query, filters, prefs.sort, services.available],
   );
+  const { toCard, readingList } = useNewsCards({ userId: user?.id, openPanel, source: 'reading_list' });
   // The Favorites shelf: the same chip, search, filters and sort, without the services lookup.
   const favoriteItems = useMemo(
     () => (FAVOURITES_ENABLED ? libraryFavorites(favorites?.favorites, { kind, query, filters, sort: prefs.sort }) : []),
@@ -208,7 +210,8 @@ export default function LibraryStageB() {
         onClear={() => { setFilters(NO_LIBRARY_FILTERS); setQuery(''); }}
         page={shownPage}
         saved={{ want: shelves.want.length, watching: shelves.watching.length, watched: shelves.watched.length }}
-        favorites={FAVOURITES_ENABLED ? { title: favoriteWords(profile?.region).plural, items: favoriteItems } : null}
+        readingList={readingList.map(toCard)}
+        favorites={FAVOURITES_ENABLED ? { title: favoriteWords(profile?.region).plural, items: favoriteItems, none: !screenReadOnly && favorites?.loading === false && (favorites?.favorites?.length ?? 0) === 0 } : null}
         lists={lists}
         pickUp={pickUp}
         insights={insights}

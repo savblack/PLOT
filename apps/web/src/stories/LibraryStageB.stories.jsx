@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { expect, userEvent, within } from 'storybook/test';
+import { NEWS } from '@plot/core/copy/news.js';
 import LibraryStageBView from '../components/stageB/LibraryStageBView.jsx';
 import LibraryStageBFilters from '../components/stageB/LibraryStageBFilters.jsx';
 import { COMMON } from '@plot/core/copy/common.js';
@@ -57,7 +58,7 @@ const CUSTOM = [{ id: 'a', name: 'Cozy rewatches', items: [{}, {}, {}] }, { id: 
 const PICK_UP = { title: 'The Long Winter', posterPath: null, season: 2, episode: 4, progress: 0.4 };
 const INSIGHTS = { artPath: null, typeName: 'The Slow Burner', counts: [[L.tabs.watched, 3], [L.kinds.movie, 3], [L.kinds.tv, 0], [L.kinds.anime, 0]].map(([label, count]) => ({ label, count })) };
 
-function Preview({ empty = false, loading = false, readOnly = false, failed = false, readOnlyKinds = [], start = 'page', insights = false, checking = false, oneInProgress = false, media = false }) {
+function Preview({ empty = false, loading = false, readOnly = false, failed = false, readOnlyKinds = [], start = 'page', insights = false, checking = false, noFavorites = false, reading = false, oneInProgress = false, media = false }) {
   const [watchlist, setWatchlist] = useState(empty ? [] : WATCHLIST);
   const [showing, setShowing] = useState(start);
   const [kind, setKind] = useState('all');
@@ -89,6 +90,8 @@ function Preview({ empty = false, loading = false, readOnly = false, failed = fa
         page={page}
         saved={{ want: shelves.want.length, watching: shelves.watching.length, watched: shelves.watched.length }}
         lists={lists}
+        readingList={reading ? READING : []}
+        favorites={noFavorites ? { title: 'Favorites', items: [], none: true } : null}
         pickUp={!pickUpShown ? null : { ...PICK_UP, onOpen: () => setNote('opened pick up'), onShare: () => setNote('shared pick up') }}
         insights={insights ? { ...INSIGHTS, onOpen: () => setNote('opened insights') } : null}
         services={checking ? { checking: false, checked: 40, total: 96, hasMore: true, onMore: () => setNote('checked more') } : null}
@@ -126,6 +129,30 @@ export const BooksAndGames = { render: () => <Preview media /> };
 // A free plan that keeps Movies and TV: books and games stay on the shelves, tagged read-only.
 export const BooksAndGamesReadOnly = { render: () => <Preview media readOnlyKinds={['anime', 'book', 'game']} /> };
 export const OneShowInProgress = { render: () => <Preview oneInProgress /> };
+// Saved news stories. Made-up headlines; example.com stands in for the publication.
+const READING = [
+  { key: '1', source: 'Example Trade', headline: 'Quiet Days is renewed for a third season before its second has aired', title: 'Quiet Days', meta: 'Quiet Days · 2026 · TV', url: 'https://example.com/story-1', backdropPath: null, posterPath: null, saved: true, onRead: () => {}, onOpenTitle: () => {}, onShare: () => {}, onToggleSave: () => {} },
+  { key: '2', source: 'Example Daily', headline: 'Harbor Lights moves its release up two weeks to open in March', title: 'Harbor Lights', meta: 'Harbor Lights · 2027 · Movie', url: 'https://example.com/story-2', backdropPath: null, posterPath: null, saved: true, onRead: () => {}, onOpenTitle: () => {}, onShare: () => {}, onToggleSave: () => {} },
+];
+export const WithReadingList = {
+  tags: ['interaction-test'],
+  render: () => <Preview reading />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByRole('heading', { name: NEWS.readingList.title })).toBeInTheDocument();
+    await expect(canvas.getByText(NEWS.readingList.sub(2))).toBeInTheDocument();
+    await expect(canvas.getByRole('button', { name: NEWS.unsave('Harbor Lights moves its release up two weeks to open in March') })).toHaveAttribute('aria-pressed', 'true');
+  },
+};
+export const NoFavoritesYet = {
+  tags: ['interaction-test'],
+  render: () => <Preview noFavorites />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByRole('heading', { name: 'Favorites' })).toBeInTheDocument();
+    await expect(canvas.getByText(PG.favoritesEmpty)).toBeInTheDocument();
+  },
+};
 export const WithInsights = { render: () => <Preview insights /> };
 export const WantOpenedWhole = { render: () => <Preview start="want" /> };
 export const AllLists = { render: () => <Preview start="lists" /> };

@@ -19,6 +19,7 @@ import Icon from '../Icon';
 const P = HOME_STAGE_B.page;
 const INK = palettes.light.imageInk;
 const SHADE = palettes.light.imageShade;
+const NEWS_SCRIM = [alpha(SHADE, 0), alpha(SHADE, 0.7)] as const;
 const CARD_SCRIM = [alpha(SHADE, 0), alpha(SHADE, 0.55), alpha(SHADE, 0.92)] as const;
 const POSTER_SCRIM = [alpha(SHADE, 0.35), alpha(SHADE, 0), alpha(SHADE, 0.85)] as const;
 const TILE_W = 150;
@@ -268,6 +269,8 @@ export type NewsTile = {
   onRead: () => void;
   /** Opens the title the story is about, in Plot. */
   onOpenTitle: () => void;
+  /** Save (the title the story is about) and Share (the publication's link), drawn on the artwork like Home's picture cards. */
+  actions: CardAction[];
 };
 
 /**
@@ -282,7 +285,12 @@ const NEWS_SEEN_CHECK_MS = 200;
  * Home's scroll position: the shelf sits well down the page, so it is measured
  * as the page moves (and once when it is laid out).
  */
-export function NewsShelf({ posts, scrollY, onSeen }: { posts: NewsTile[]; scrollY?: Animated.Value; onSeen?: () => void }) {
+export function NewsShelf({ posts, title = NEWS.title, sub = NEWS.sub, scrollY, onSeen }: {
+  posts: NewsTile[];
+  /** Home's "In the news" unless given: the profile's Reading list passes its own. */
+  title?: string; sub?: string;
+  scrollY?: Animated.Value; onSeen?: () => void;
+}) {
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const shelfRef = useRef<View>(null);
@@ -317,8 +325,8 @@ export function NewsShelf({ posts, scrollY, onSeen }: { posts: NewsTile[]; scrol
     <View ref={shelfRef} style={styles.shelf} onLayout={check} collapsable={false}>
       <View style={styles.shelfHead}>
         <View style={styles.shelfTitles}>
-          <Text style={styles.shelfTitle} accessibilityRole="header" numberOfLines={2}>{NEWS.title}</Text>
-          <Text style={styles.shelfSub}>{NEWS.sub}</Text>
+          <Text style={styles.shelfTitle} accessibilityRole="header" numberOfLines={2}>{title}</Text>
+          <Text style={styles.shelfSub}>{sub}</Text>
         </View>
       </View>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.railBleed} contentContainerStyle={styles.rail}>
@@ -326,14 +334,36 @@ export function NewsShelf({ posts, scrollY, onSeen }: { posts: NewsTile[]; scrol
           const uri = backdropUrl(post.backdropPath) || posterUrl(post.posterPath, 'w342');
           return (
             <View key={post.key} style={styles.news}>
-              <TouchableOpacity style={styles.newsArt} activeOpacity={0.85} onPress={post.onOpenTitle} accessibilityRole="button" accessibilityLabel={HOME_STAGE_B.feed.open(post.title)}>
-                {uri ? <Image source={{ uri }} style={StyleSheet.absoluteFill} resizeMode="cover" /> : null}
-              </TouchableOpacity>
+              {/* Save, Share and Read sit on the artwork, an icon over its word, a smaller
+                  cut of the stack on Home's picture cards (Savannah, 29 Dec 2026). Beside the artwork's own button,
+                  not inside it, so a tap on one does not also open the title. */}
+              <View>
+                <TouchableOpacity style={styles.newsArt} activeOpacity={0.85} onPress={post.onOpenTitle} accessibilityRole="button" accessibilityLabel={HOME_STAGE_B.feed.open(post.title)}>
+                  {/* TMDB has no picture for some titles that are only announced: the title's name stands in. */}
+                  {uri ? <Image source={{ uri }} style={StyleSheet.absoluteFill} resizeMode="cover" /> : <Text style={styles.newsNoArt} numberOfLines={3}>{post.title}</Text>}
+                  {/* A scrim on the trailing side only, so the two white actions stay legible on a bright picture. */}
+                  <LinearGradient colors={NEWS_SCRIM} start={{ x: 0.45, y: 0 }} end={{ x: 1, y: 0 }} style={StyleSheet.absoluteFill} pointerEvents="none" />
+                </TouchableOpacity>
+                <View style={styles.newsRail}>
+                  {post.actions.map(action => (
+                    <TouchableOpacity key={action.label} style={styles.newsAction} activeOpacity={0.75} onPress={action.onPress} hitSlop={{ top: 3, bottom: 3, left: 8, right: 8 }}
+                      accessibilityRole="button" accessibilityLabel={action.spoken} accessibilityState={{ selected: !!action.filled }}>
+                      <Icon name={action.icon} size={18} color={colors.imageTextPrimary} filled={action.filled} strokeWidth={1.9} />
+                      <Text style={styles.newsActionLabel} numberOfLines={1}>{action.label}</Text>
+                    </TouchableOpacity>
+                  ))}
+                  {/* Read, with an arrow out of Plot: the publication's own article. */}
+                  <TouchableOpacity style={styles.newsAction} activeOpacity={0.75} onPress={post.onRead} hitSlop={{ top: 3, bottom: 3, left: 8, right: 8 }}
+                    accessibilityRole="link" accessibilityLabel={NEWS.opens(post.headline, post.source)}>
+                    <Icon name="arrowUpRight" size={18} color={colors.imageTextPrimary} strokeWidth={1.9} />
+                    <Text style={styles.newsActionLabel} numberOfLines={1}>{NEWS.read}</Text>
+                  </TouchableOpacity>
+                </View>
+              </View>
               <TouchableOpacity style={styles.newsCopy} activeOpacity={0.7} onPress={post.onRead} accessibilityRole="link" accessibilityLabel={NEWS.opens(post.headline, post.source)}>
                 <Text style={styles.newsSource} numberOfLines={1}>{post.source.toUpperCase()}</Text>
                 <Text style={styles.newsHeadline}>{post.headline}</Text>
                 <Text style={styles.tileCaption} numberOfLines={1}>{post.meta}</Text>
-                <Text style={styles.newsLink} numberOfLines={1}>{NEWS.readAt(post.source)}</Text>
               </TouchableOpacity>
             </View>
           );
@@ -493,7 +523,11 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
   newsCopy: { gap: 4 },
   newsSource: { fontFamily: fontFamily.sansBold, fontSize: fontSize.xs, lineHeight: 16, letterSpacing: 0.6, color: colors.textMuted },
   newsHeadline: { fontFamily: fontFamily.sansBold, fontSize: fontSize.md, lineHeight: 22, color: colors.textPrimary },
-  newsLink: { fontFamily: fontFamily.sansBold, fontSize: fontSize.sm, lineHeight: 18, color: colors.textPrimary, textDecorationLine: 'underline' },
+  newsNoArt: { position: 'absolute', left: spacing.lg, right: 72, bottom: spacing.lg, fontFamily: fontFamily.displaySemi, fontSize: 20, lineHeight: 24, color: colors.imageTextPrimary },
+  newsRail: { position: 'absolute', right: spacing.sm, top: 0, bottom: 0, justifyContent: 'center', gap: 8, alignItems: 'center' },
+  newsAction: { alignItems: 'center', gap: 1, minWidth: 48 },
+  newsActionLabel: { fontFamily: fontFamily.sansMedium, fontSize: fontSize.xs, lineHeight: 14, color: colors.imageTextPrimary },
+
 
   // Top 10 by platform
   chartFoot: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingTop: spacing.md, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },

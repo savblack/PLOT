@@ -22,6 +22,18 @@ export const EXPORT_STEPS = Object.freeze([
   { table: 'watching_progress', match: { type: 'eq', column: 'user_id' } },
   { table: 'reminders', match: { type: 'eq', column: 'user_id' } },
   { table: 'user_favourites', match: { type: 'eq', column: 'user_id' } },
+  // The reading list: which news stories were saved, and when. `optional`: the
+  // table arrives with 20261229200000 and this function can deploy first.
+  {
+    table: 'news_saves',
+    match: { type: 'eq', column: 'user_id' },
+    // The story's headline, link and publication are read through the row, so
+    // the file says what was saved and not only a number (Savannah, 29 Dec 2026).
+    // `post` is null for a story the person can no longer read.
+    columns: ['post_id', 'created_at', 'post:news_posts(headline,url,source_name)'],
+    order: ['post_id'],
+    optional: true,
+  },
   { table: 'user_top_lists', match: { type: 'eq', column: 'user_id' } },
   { table: 'user_custom_lists', match: { type: 'eq', column: 'user_id' } },
   { table: 'user_custom_list_items', match: { type: 'eq', column: 'user_id' } },

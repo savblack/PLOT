@@ -71,6 +71,7 @@ function Preview({ details = FILM, mediaType = 'movie', start = {}, state = 'rea
   const [onLists, setOnLists] = useState(() => new Set());
   const [noteOpened, setNoteOpened] = useState(false);
   const [leaving, setLeaving] = useState(null);
+  const [fav, setFav] = useState(false);
   const isMovie = mediaType === 'movie';
   const seasons = isMovie ? [] : titleSeasonNumbers(details);
   const shownSeason = season ?? progress?.current_season ?? seasons[0];
@@ -99,6 +100,7 @@ function Preview({ details = FILM, mediaType = 'movie', start = {}, state = 'rea
           overview: details.overview,
         }}
         share={{ onShare: () => {}, copied: false }}
+        favorite={readOnly ? null : { on: fav, label: fav ? 'Unfavorite' : 'Favorite', onToggle: () => setFav(on => !on) }}
         menu={[
           !readOnly && { label: T.addToList, onClick: () => setListsOpen(true) },
           (status === 'watching' || status === 'watched' || status === 'dnf') && { label: T.clearStatus, danger: true, onClick: () => { setOwn(now => ({ ...now, isWatching: false, watched: false, dnf: false })); setProgress(null); } },
@@ -287,6 +289,12 @@ export const SaveToggle = {
     await expect(canvas.getByText(T.included)).toBeInTheDocument();
     await expect(canvas.getAllByText('Parcel Video')).toHaveLength(1);
     await expect(canvas.queryByRole('link')).toBeNull();
+    // The heart beside Share turns on and off.
+    const heart = canvas.getByRole('button', { name: 'Favorite' });
+    await expect(heart).toHaveAttribute('aria-pressed', 'false');
+    await userEvent.click(heart);
+    await expect(canvas.getByRole('button', { name: 'Unfavorite' })).toHaveAttribute('aria-pressed', 'true');
+    await userEvent.click(canvas.getByRole('button', { name: 'Unfavorite' }));
     // "Add to list" lives in the more menu.
     await userEvent.click(canvas.getByRole('button', { name: T.more }));
     await userEvent.click(canvas.getByRole('button', { name: T.addToList }));

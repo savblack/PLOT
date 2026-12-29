@@ -16,7 +16,7 @@
  * first (usePushAlerts), falling back to alerts inside the app.
  */
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Image, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, Image, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { useRouter, type Href } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { DEFAULT_REGION } from '@plot/core/regions.js';
@@ -556,25 +556,23 @@ function SetupNext({ setup, alertsBusy, alertsFailed, onStep, onDismiss, styles,
     : step.id === 'services'
       ? { title: S.services.title, sub: S.services.sub, action: S.services.action }
       : { title: S.alerts.title, sub: alertsFailed ? S.alerts.error : S.alerts.sub, action: S.alerts.action };
+  const busy = step.id === 'alerts' && alertsBusy;
   return (
     <GlassSurface radius={20} style={styles.setup}>
-      {/* Compact (Savannah, 28 Dec 2026): what and why on top, then the step
-          count and a small button on the trailing side, where iOS puts the action. */}
-      <View style={styles.setupHead}>
-        <View style={styles.setupText}>
-          <Text style={styles.setupTitle} accessibilityRole="header">{copy.title}</Text>
-          <Text style={styles.setupSub}>{copy.sub}</Text>
-        </View>
-        <TouchableOpacity style={styles.setupClose} onPress={onDismiss} accessibilityRole="button" accessibilityLabel={COMMON.dismiss} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
-          <Icon name="close" size={16} color={colors.textSecondary} />
-        </TouchableOpacity>
+      {/* One row (Savannah, 29 Dec 2026): what and why, then a round pink
+          button with the step's glyph, like the plus under the Top 10 chart.
+          No step count. */}
+      <View style={styles.setupText}>
+        <Text style={styles.setupTitle} accessibilityRole="header">{copy.title}</Text>
+        <Text style={styles.setupSub}>{copy.sub}</Text>
       </View>
-      <View style={styles.setupFoot}>
-        <Text style={styles.setupCount} accessibilityLabel={H.setup.progress(setup.doneCount, setup.total)}>
-          {H.setup.stepOf(step.number, setup.total)}
-        </Text>
-        <Button variant="primary" size="sm" label={copy.action} onPress={() => onStep(step.id)} busy={step.id === 'alerts' && alertsBusy} />
-      </View>
+      <TouchableOpacity style={styles.setupAction} activeOpacity={0.75} onPress={() => onStep(step.id)} disabled={busy}
+        hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }} accessibilityRole="button" accessibilityLabel={copy.action} accessibilityState={{ busy }}>
+        {busy ? <ActivityIndicator size="small" color={colors.onAccentFill} /> : <Icon name={step.id === 'alerts' ? 'bell' : 'plus'} size={18} color={colors.onAccentFill} />}
+      </TouchableOpacity>
+      <TouchableOpacity style={styles.setupClose} onPress={onDismiss} accessibilityRole="button" accessibilityLabel={COMMON.dismiss} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
+        <Icon name="close" size={16} color={colors.textSecondary} />
+      </TouchableOpacity>
     </GlassSurface>
   );
 }
@@ -589,15 +587,13 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
 
   // Apple glass (GlassSurface draws the material and its edge; Savannah, 23 Dec 2026).
   // Apple glass (GlassSurface draws the material and its edge; Savannah, 23 Dec 2026).
-  setup: { gap: spacing.md, paddingVertical: spacing.md, paddingHorizontal: spacing.lg },
+  setup: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingVertical: spacing.md, paddingLeft: spacing.lg, paddingRight: spacing.md },
+  setupAction: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.accentFill },
   topGroup: { gap: spacing.md },
-  setupHead: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.md },
-  setupClose: { width: 28, height: 28, marginRight: -6, marginTop: -4, alignItems: 'center', justifyContent: 'center' },
+  setupClose: { width: 28, height: 28, alignItems: 'center', justifyContent: 'center' },
   setupText: { flex: 1, minWidth: 0, gap: 2 },
   setupTitle: { fontFamily: fontFamily.displaySemi, fontSize: 18, lineHeight: 22, letterSpacing: -0.2, color: colors.textPrimary },
   setupSub: { fontFamily: fontFamily.sansMedium, fontSize: fontSize.sm, lineHeight: 18, color: colors.textSecondary },
-  setupFoot: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.md },
-  setupCount: { fontFamily: fontFamily.sansMedium, fontSize: fontSize.sm, lineHeight: 18, color: colors.textMuted },
 
   shelf: { gap: spacing.lg },
   shelfHead: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', gap: spacing.lg },

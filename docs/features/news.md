@@ -83,7 +83,8 @@ Savannah asked for doubt to mean leaving a story out. The live feeds read
 again with all of them: 17 posts, each checked by eye, all on the right
 title. The three wrong rows (ids 9, 15, 19) were deleted from production on
 2026-12-29 with her yes. A story already stored is not looked up again, so a
-wrong row stays until it is deleted or ages out after 30 days.
+wrong row stays until it is deleted or ages out after 30 days (a row on
+someone's reading list does not age out: see "Reading list").
 
 To pull one story: delete its row from `news_posts` on production (a
 production write: it needs Savannah's yes).
@@ -98,7 +99,35 @@ production write: it needs Savannah's yes).
 - Shared reading code: `packages/core/news.js`, `useNews.js`, `copy/news.js`.
 - Web: `NewsShelf` in `apps/web/src/components/stageB/HomeShelvesStageBView.jsx`.
 - iPhone: `NewsShelf` in `apps/mobile/components/stageB/HomeSections.tsx`.
-- Event: `news_post_opened` (`docs/analytics/README.md`, "News on Home").
+- Events: `news_post_opened`, `news_post_shared` (`docs/analytics/README.md`, "News on Home").
+
+## Reading list
+
+A story's bookmark saves it to the person's reading list, never the watchlist
+(Savannah, 2026-12-29). The list is the "Reading list" shelf on the profile,
+on web and iPhone, shown once it holds a story.
+
+- Table: `news_saves` (`20261229200000_news_saves.sql`): who, which story,
+  when. Nothing of the publication's is copied; the headline and link are read
+  from `news_posts` through the row. A person reads, adds and removes only
+  their own rows, and only a published story can be saved.
+- A saved story is kept past 30 days: the daily job ages stories out through
+  `prune_news_posts()`, which skips one someone has saved.
+- Taking a story or a publication down (above) removes it from every reading
+  list as well, because a save is deleted with its story.
+- Shared code: `packages/core/useReadingList.js` (one list for the whole app)
+  and the "Reading list" part of `news.js`. Cards: `newsTiles.ts` on iPhone,
+  `useNewsCards.js` on web, used by Home and the profile alike.
+- Events: `news_post_saved`, `news_post_unsaved`, and `action_failed` with
+  `news_post_save` or `news_post_unsave`.
+- Test of the access rules on Staging: `pnpm run staging:test -- news-saves`.
+- A person's data export lists their saves (`news_saves`: story id and date).
+
+## Share and Read
+
+Each card carries Save, Share and Read on the artwork. Share sends the
+publication's own link with its headline (`news_post_shared`). Read opens the
+article as before. The publication's name stays over the headline.
 
 ## Not built yet
 

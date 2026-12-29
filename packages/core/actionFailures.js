@@ -58,6 +58,9 @@ export const FAILED_ACTIONS = Object.freeze({
   PROFILE_UPDATE:          'profile_update',
   // "Turn on alerts" on Stage B Home's Get set up card (useHomeSetupAlerts.js).
   HOME_SETUP_ALERTS:       'home_setup_alerts',
+  // Saving a news story to the reading list, and taking it off (useReadingList.js).
+  NEWS_POST_SAVE:          'news_post_save',
+  NEWS_POST_UNSAVE:        'news_post_unsave',
   FOLLOW:                  'follow',
   // Following or unfollowing an actor or director (usePeopleFollows.js).
   // The Premium refusal is not a failure: it opens the upgrade sheet.

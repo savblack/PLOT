@@ -117,3 +117,72 @@ export async function fetchNewsPosts() {
   if (error) return [];
   return newsForHome(data);
 }
+
+/* ── Reading list ──
+ * The stories a person saved from the shelf (news_saves, 20261229200000). A
+ * row is who, which story and when; the headline and link are read from
+ * news_posts through the row, never copied.
+ */
+
+const POST_COLUMNS = 'id, source_id, source_name, url, headline, published_at, tmdb_id, media_type, media_title, poster_path, backdrop_path, release_date';
+
+/** A stored row that has everything a post needs to be drawn and opened. */
+function isUsablePost(row) {
+  return !!row
+    && isHttpsUrl(row.url)
+    && typeof row.headline === 'string' && !!row.headline.trim()
+    && typeof row.source_name === 'string' && !!row.source_name.trim()
+    && Number.isInteger(row.tmdb_id) && row.tmdb_id > 0
+    && (row.media_type === 'movie' || row.media_type === 'tv');
+}
+
+/**
+ * The reading list as posts, newest save first. Unlike Home's shelf it keeps
+ * every story, including two about one title: each was saved on purpose. A
+ * save whose story can no longer be read is dropped.
+ *
+ * @param {any[] | null | undefined} rows news_saves rows with the story under `post`
+ * @returns {NewsPost[]}
+ */
+export function readingListFrom(rows) {
+  const usable = (rows ?? []).filter(row => row && isUsablePost(row.post));
+  usable.sort((a, b) => (Date.parse(b.created_at) || 0) - (Date.parse(a.created_at) || 0));
+  return usable.map(row => row.post);
+}
+
+/**
+ * Read the signed-in person's reading list. Row level security returns their
+ * own rows only.
+ * @returns {Promise<{ posts: NewsPost[], error: any }>}
+ */
+export async function fetchReadingList() {
+  const { data, error } = await supabase
+    .from('news_saves')
+    .select(`created_at, post:news_posts(${POST_COLUMNS})`)
+    .order('created_at', { ascending: false });
+  if (error) return { posts: [], error };
+  return { posts: readingListFrom(data), error: null };
+}
+
+/**
+ * Save a story. Saving one that is already saved (a second tap, the other
+ * device) is a success, not an error.
+ * @param {string} userId
+ * @param {number} postId
+ * @returns {Promise<{ error: any }>}
+ */
+export async function saveNewsPost(userId, postId) {
+  const { error } = await supabase.from('news_saves').insert({ user_id: userId, post_id: postId });
+  return { error: error && error.code !== '23505' ? error : null };
+}
+
+/**
+ * Take a story off the reading list.
+ * @param {string} userId
+ * @param {number} postId
+ * @returns {Promise<{ error: any }>}
+ */
+export async function unsaveNewsPost(userId, postId) {
+  const { error } = await supabase.from('news_saves').delete().eq('user_id', userId).eq('post_id', postId);
+  return { error: error ?? null };
+}

@@ -16,7 +16,7 @@ import { HOME_STAGE_B } from '@plot/core/copy/homeStageB.js';
 import { pickKind } from '@plot/core/onboardingPick5.js';
 import { titleForView } from '@plot/core/navigation.js';
 import { useNews } from '@plot/core/useNews.js';
-import { countNewsShelfSeen, newsMetaLine, newsOpenedProps } from '@plot/core/news.js';
+import { countNewsShelfSeen } from '@plot/core/news.js';
 import { shortDayMonth } from '@plot/core/date.js';
 import { track, EVENTS } from '../../lib/analytics.js';
 import { useApp } from '../../hooks/useApp.js';
@@ -24,6 +24,7 @@ import { usePremium } from '../../hooks/usePremium.js';
 import { useDiscover } from '../../hooks/useDiscover.js';
 import { chartsForServices, usePlatformCharts } from '../../hooks/usePlatformCharts.js';
 import { useShareTitle } from '../../hooks/useShareTitle.js';
+import { useNewsCards } from './useNewsCards.js';
 import HomeShelvesStageBView from './HomeShelvesStageBView.jsx';
 import ReleasesDayDialog from './ReleasesDayDialog.jsx';
 import HomeLayoutSheet from '../HomeLayoutSheet.jsx';
@@ -65,7 +66,18 @@ export default function HomeShelvesStageB({ todayStr, events, kinds, hideKids, w
   // Customize Home: the saved layout is the one the iPhone app reads. Only the
   // four movable shelves are offered here, so a move is counted among them.
   const homeLayout = useHomeLayout({ userId: user?.id, saved: profile?.home_layout, onPersisted: refreshProfile });
-  const [customizing, setCustomizing] = useState(false);
+  // Opened from Settings (the Customize Home row sends ?customize=1), as on
+  // iPhone; Home no longer has a button for it (Savannah, 30 Dec 2026).
+  const [customizing, setCustomizing] = useState(() => typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('customize') === '1');
+  const closeCustomize = () => {
+    setCustomizing(false);
+    // Drop the marker so a refresh does not reopen the sheet.
+    const url = new URL(window.location.href);
+    if (url.searchParams.has('customize')) {
+      url.searchParams.delete('customize');
+      window.history.replaceState(window.history.state, '', `${url.pathname}${url.search}${url.hash}`);
+    }
+  };
   const [pinUpgrade, setPinUpgrade] = useState(false);
   // Pinned shelves (Premium): the viewer's own lists, drawn above the other shelves.
   const pinned = usePinnedShelves({
@@ -90,6 +102,8 @@ export default function HomeShelvesStageB({ todayStr, events, kinds, hideKids, w
   // In the news (off until NEWS_ENABLED: useNews returns nothing).
   const newsPosts = useNews({ userId: user?.id });
   const { shareTitle } = useShareTitle();
+  // What a news card does is in useNewsCards.js, shared with the profile's Reading list.
+  const { toCard } = useNewsCards({ userId: user?.id, openPanel });
   const [status, setStatus] = useState('');
   const [dayOpen, setDayOpen] = useState(/** @type {{ key: string, label: string } | null} */ (null));
 
@@ -109,19 +123,7 @@ export default function HomeShelvesStageB({ todayStr, events, kinds, hideKids, w
     anticipated: tiles(data.anticipatedMovies, (item) => shortDayMonth(item.release_date) || P.captions.movie),
   };
 
-  const news = newsPosts.map(post => ({
-    key: String(post.id),
-    source: post.source_name,
-    headline: post.headline,
-    meta: newsMetaLine(post),
-    url: post.url,
-    title: post.media_title,
-    backdropPath: post.backdrop_path,
-    posterPath: post.poster_path,
-    // The link is a real link and opens by itself; this only counts the open.
-    onRead: () => track(EVENTS.NEWS_POST_OPENED, newsOpenedProps(post)),
-    onOpenTitle: () => openPanel(post.tmdb_id, post.media_type, 'home_news'),
-  }));
+  const news = newsPosts.map(toCard);
 
   const pinnedShelves = pinned.shelves.filter(shelf => shelf.kind !== 'person').map(shelf => ({
     key: shelf.key,
@@ -205,9 +207,8 @@ export default function HomeShelvesStageB({ todayStr, events, kinds, hideKids, w
       pinned={pinnedShelves}
       news={news}
       onNewsSeen={() => countNewsShelfSeen({ userId: user?.id, posts: newsPosts, track })}
-      onCustomize={user ? () => setCustomizing(true) : undefined}
     />
-    {customizing && (
+    {customizing && user && (
       <HomeLayoutSheet
         sections={customizable}
         layout={homeLayout.layout}
@@ -217,7 +218,7 @@ export default function HomeShelvesStageB({ todayStr, events, kinds, hideKids, w
         onNudge={(id, delta) => moveShelf(id, customizable.findIndex(s => s.id === id) + delta)}
         onToggle={(id) => homeLayout.setVisible(id)}
         onReset={homeLayout.resetShelves}
-        onClose={() => setCustomizing(false)}
+        onClose={closeCustomize}
         prefs={uiPrefs.prefs}
         onDensity={uiPrefs.chooseDensity}
         onCardStyle={uiPrefs.chooseCardStyle}

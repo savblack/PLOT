@@ -52,8 +52,10 @@ import GoPremiumLink from './GoPremiumLink.jsx';
 import SettingsThemeRows from './SettingsThemeRows.jsx';
 import UpgradeSheet from './UpgradeSheet.jsx';
 import PremiumAlertsSettings from './PremiumAlertsSettings.jsx';
-import StreamingAlertsSettings from './StreamingAlertsSettings.jsx';
+import StreamingAlertsSettings, { MutedFilmsSettings } from './StreamingAlertsSettings.jsx';
 import EpisodeAlertsSettings from './EpisodeAlertsSettings.jsx';
+import { SETTINGS_STAGE_B } from '@plot/core/copy/settingsStageB.js';
+import { APP_SHELL } from '@plot/core/copy/appShell.js';
 import ResponsiveDialog from './ResponsiveDialog.jsx';
 import DialogActions from './DialogActions.jsx';
 import ConfirmModal from './ConfirmModal.jsx';
@@ -1806,7 +1808,8 @@ export default function SettingsView() {
           isPremium={isPremiumProfile(profile)}
           onLocked={(id) => setThemeUpgrade(id)}
           onPreview={() => navigate('/settings/themes')}
-          premiumBadge={<PremiumMark className="settings-premium-mark" />}
+          // A small chip that says the word, as on iPhone (Savannah, 30 Dec 2026).
+          premiumBadge={<span className="settings-premium-chip">{APP_SHELL.premium}</span>}
         />
         {themeUpgrade && <UpgradeSheet reason="themes" family={themeUpgrade} onClose={() => setThemeUpgrade(null)} />}
 
@@ -1880,8 +1883,15 @@ export default function SettingsView() {
         </div>
 
       </div>
-      <StreamingAlertsSettings userId={user?.id} />
-      <EpisodeAlertsSettings userId={user?.id} />
+      {/* One Alerts group for the watchlist and episode switches (Savannah, 29 Dec 2026). */}
+      {user?.id ? (
+        <div className="settings-group">
+          <div className="settings-group-title">{SETTINGS_STAGE_B.groups.alerts}</div>
+          <StreamingAlertsSettings userId={user.id} />
+          <EpisodeAlertsSettings userId={user.id} />
+        </div>
+      ) : null}
+      <MutedFilmsSettings userId={user?.id} />
       {/* People you follow opens Your people (FOLLOWS_ENABLED); the shows list is season-ready alerts. Neither is on yet. */}
       {PERSON_ALERTS_ENABLED && (FOLLOWS_ENABLED || SEASON_READY_ALERTS_ENABLED) && <PremiumAlertsSettings userId={user?.id} isPremium={premium.isPremium} />}
         </>}

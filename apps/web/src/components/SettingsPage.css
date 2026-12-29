@@ -142,6 +142,8 @@
 
 /* Premium spark after a row label. */
 .settings-premium-mark { margin-left: 0.35rem; }
+/* "Premium" beside Themes for a Free account: the pale accent tint with charcoal text. */
+.settings-premium-chip { display: inline-block; margin-left: 0.5rem; padding: 0.1rem 0.5rem; border-radius: 999px; background: var(--accent-dim); color: var(--text-primary); font-size: 0.68rem; font-weight: 600; line-height: 1.4; vertical-align: middle; }
 
 /* The membership card (Settings > Billing, Premium members). Rows are
    hairline-separated links to each Premium feature. */

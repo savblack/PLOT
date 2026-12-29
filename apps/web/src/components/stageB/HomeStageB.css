@@ -63,18 +63,19 @@
 .hb-setup {
   box-sizing: border-box;
   display: flex;
-  flex-direction: column;
-  gap: 16px;
-  padding: 20px 16px;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 12px 12px 16px;
   border: 1px solid var(--border);
-  border-radius: 24px;
+  border-radius: 20px;
   background: var(--surface);
 }
-.hb-setup-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.hb-setup-head .hb-eyebrow { margin: 0; }
-.hb-setup-titles { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
-.hb-setup-body { margin: 0; font-size: 15px; line-height: 22px; color: var(--text-secondary); }
-.hb-setup-action { display: flex; }
+.hb-setup-titles { flex: 1; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.hb-setup-title { margin: 0; font-family: var(--font-display); font-weight: 600; font-size: 18px; line-height: 22px; letter-spacing: -0.01em; }
+.hb-setup-body { margin: 0; font-size: 14px; font-weight: 500; line-height: 18px; color: var(--text-secondary); }
+/* The one action: a round accent button with the step's glyph. */
+.hb-setup-go { flex: none; width: 36px; height: 36px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 50%; background: var(--accent-fill); color: var(--on-accent-fill); cursor: pointer; }
+.hb-setup-go:disabled { opacity: 0.6; cursor: default; }
 
 /* ── Shelves ── */
 .hb-shelf { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
@@ -286,14 +287,6 @@
 .hb-foryou-next--wide { display: none; }
 .hb-foryou-stack { grid-area: stack; position: relative; width: 96px; }
 .hb-foryou-stack .hb-cover { position: relative; }
-.hb-foryou-peek {
-  position: absolute;
-  inset: 0;
-  border-radius: var(--radius-md);
-  background: rgba(255, 255, 255, 0.28);
-  transform: translate(8px, -4px);
-}
-.hb-foryou-peek--far { background: rgba(255, 255, 255, 0.14); transform: translate(16px, -8px); }
 @media (max-width: 1023px) {
   /* The reason and buttons run under the cover on phones. */
   .hb-foryou-copy { display: contents; }
@@ -308,7 +301,7 @@
 @media (min-width: 1024px) {
   .hb-page { padding: 56px 0 120px; gap: 48px; }
 
-  .hb-setup { gap: 20px; padding: 24px 32px 28px; border-radius: 28px; }
+  .hb-setup { gap: 16px; padding: 14px 16px 14px 24px; }
 
   .hb-shelf { gap: 20px; }
   .hb-shelf-title { font-size: 24px; line-height: 28px; }
@@ -335,9 +328,8 @@
   .hb-foryou-hint { display: inline; }
   .hb-foryou-next--wide { display: inline; }
   .hb-foryou-next--narrow { display: none; }
-  .hb-foryou-stack { width: 190px; transform: rotate(4deg); margin-right: 24px; }
-  .hb-foryou-peek { transform: translate(-20px, -8px); }
-  .hb-foryou-peek--far { transform: translate(-40px, -16px); }
+  /* One flat poster: no cards behind it and no tilt (Savannah, 30 Dec 2026). */
+  .hb-foryou-stack { width: 190px; margin-right: 24px; }
 }
 
 @media (prefers-reduced-motion: no-preference) {

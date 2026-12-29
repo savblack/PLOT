@@ -53,8 +53,10 @@ export function ShelfHeader({ id, title, sub, seeAll, onSeeAll }) {
   );
 }
 
-// One step at a time, with one button (Savannah, 28 Dec 2026; the same card
-// as the iPhone app's). The next step takes its place when this one is done.
+// One step at a time, in one row (Savannah, 30 Dec 2026: the same card as the
+// iPhone app's): what and why, then a round pink button with the step's
+// glyph, and a close. No step count. The next step takes its place when this
+// one is done.
 function SetupNext({ setup }) {
   const step = setup.steps.find(s => s.current);
   if (!step) return null;
@@ -63,21 +65,16 @@ function SetupNext({ setup }) {
   const sub = step.id === 'titles' ? S.subOpenSearch : failed ? S.error : S.sub;
   return (
     <section className="hb-setup" aria-labelledby="hb-setup-title">
-      <div className="hb-setup-head">
-        <p className="hb-eyebrow hb-eyebrow--accent">{H.setup.stepOf(step.number, setup.total)}</p>
-        <button type="button" className="hb-icon-btn" onClick={setup.onDismiss} aria-label={H.setup.dismiss}>
-          <Icon name="close" size={16} />
-        </button>
-      </div>
       <div className="hb-setup-titles">
-        <h2 id="hb-setup-title" className="hb-shelf-title">{S.title}</h2>
+        <h2 id="hb-setup-title" className="hb-setup-title">{S.title}</h2>
         <p className="hb-setup-body" role={failed ? 'alert' : undefined}>{sub}</p>
       </div>
-      <div className="hb-setup-action">
-        <button type="button" className="btn btn-primary" onClick={() => setup.onStep(step.id)} disabled={step.id === 'alerts' && setup.alertsBusy}>
-          {S.action}
-        </button>
-      </div>
+      <button type="button" className="hb-setup-go" onClick={() => setup.onStep(step.id)} disabled={step.id === 'alerts' && setup.alertsBusy} aria-label={S.action} title={S.action}>
+        <Icon name={step.id === 'alerts' ? 'bell' : 'plus'} size={18} />
+      </button>
+      <button type="button" className="hb-icon-btn" onClick={setup.onDismiss} aria-label={H.setup.dismiss}>
+        <Icon name="close" size={16} />
+      </button>
     </section>
   );
 }
@@ -167,8 +164,6 @@ function ForYouCard({ forYou, kinds }) {
         </div>
       </div>
       <div className="hb-foryou-stack" aria-hidden="true">
-        {forYou.hasNext && <span className="hb-foryou-peek hb-foryou-peek--far" />}
-        {forYou.hasNext && <span className="hb-foryou-peek" />}
         <Cover path={item.poster_path} src={item.coverUrl} title={item.title} kind={forYou.kindLabel ?? kinds[forYou.kindOf(item)]} />
       </div>
     </section>

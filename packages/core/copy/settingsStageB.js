@@ -41,6 +41,13 @@ export const SETTINGS_STAGE_B = {
     export: 'Export',
     more: APP_SHELL.more,
     danger: 'Danger zone',
+    // One heading over the watchlist and episode alert switches, both apps
+    // (Savannah, 29 Dec 2026). Push notifications keeps its own group.
+    alerts: 'Alerts',
+    // iPhone's single-list Settings (28 Dec 2026): Appearance with Customize
+    // Home, and the one row that holds the legal pages and credits.
+    look: 'Look and layout',
+    legal: 'Terms, privacy and credits',
   },
 
   rows: {

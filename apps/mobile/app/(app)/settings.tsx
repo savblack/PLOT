@@ -1,5 +1,7 @@
 import { STAGE_B_ENABLED } from '../../lib/stageB';
-import SettingsStageB from '../../components/stageB/SettingsStageB';
+import { CustomizeHomeHost } from '../../components/stageB/CustomizeHomeSheet';
+import SettingsStageB, { type LiveSettingsProps, type SettingsView } from '../../components/stageB/SettingsStageB';
+import { SETTINGS_STAGE_B } from '@plot/core/copy/settingsStageB.js';
 import SettingsSources from '../../components/SettingsSources';
 import { PUBLIC_PROFILE_PAGE } from '@plot/core/copy/publicProfilePage.js';
 import { buildProfileShareUrl } from '@plot/core/sharing.js';
@@ -254,40 +256,45 @@ function PeopleFollowSettings({ userId, isPremium }: { userId: string | null; is
 function StreamingAlertsSettings({ userId }: { userId: string | null }) {
   const S = STREAMING_ALERTS.settings;
   const all = useStreamingAlertsSwitch(userId);
+  if (!userId || all.loading) return null;
+  return (
+    <>
+      <SettingsRow
+        icon={null}
+        label={S.switchLabel}
+        description={S.switchHint}
+        trailing={<Toggle value={all.on} onValueChange={(next) => { void all.setOn(next); }} disabled={all.busy} accessibilityLabel={S.switchLabel} />}
+      />
+      {all.error ? <SettingsRow icon={null} label={STREAMING_ALERTS.error} /> : null}
+    </>
+  );
+}
+
+// The films someone has muted, each with a way to turn it back on. Its own
+// group, under the one Alerts group that holds the switches.
+function MutedFilmsSettings({ userId }: { userId: string | null }) {
+  const S = STREAMING_ALERTS.settings;
   const { films, loading, unmute } = useMutedFilms(userId);
   const [busy, setBusy] = useState(false);
-  if (!userId || all.loading || loading) return null;
+  if (!userId || loading || films.length === 0) return null;
   const turnOn = async (id: number) => {
     setBusy(true);
     await unmute(id);
     setBusy(false);
   };
   return (
-    <>
-      <SettingsGroup title={S.groupTitle}>
+    <SettingsGroup title={S.muted}>
+      {films.map(film => (
         <SettingsRow
+          key={film.tmdb_id}
           icon={null}
-          label={S.switchLabel}
-          description={S.switchHint}
-          trailing={<Toggle value={all.on} onValueChange={(next) => { void all.setOn(next); }} disabled={all.busy} accessibilityLabel={S.switchLabel} />}
+          label={film.title}
+          accessibilityLabel={S.unmuteLabel(film.title)}
+          trailing={<RowAction label={S.unmute} />}
+          onPress={busy ? undefined : () => { void turnOn(film.tmdb_id); }}
         />
-        {all.error ? <SettingsRow icon={null} label={STREAMING_ALERTS.error} /> : null}
-      </SettingsGroup>
-      {films.length > 0 && (
-        <SettingsGroup title={S.muted}>
-          {films.map(film => (
-            <SettingsRow
-              key={film.tmdb_id}
-              icon={null}
-              label={film.title}
-              accessibilityLabel={S.unmuteLabel(film.title)}
-              trailing={<RowAction label={S.unmute} />}
-              onPress={busy ? undefined : () => { void turnOn(film.tmdb_id); }}
-            />
-          ))}
-        </SettingsGroup>
-      )}
-    </>
+      ))}
+    </SettingsGroup>
   );
 }
 
@@ -297,6 +304,13 @@ function StreamingAlertsSettings({ userId }: { userId: string | null }) {
 function EpisodeAlertsSettings({ userId }: { userId: string | null }) {
   const S = EPISODE_ALERTS.settings;
   const alerts = useEpisodeAlertSettings(userId);
+  // "Episode alerts on my phone" repeats what the first switch and Push
+  // notifications already say (Savannah, 29 Dec 2026), so it is not drawn for
+  // the usual case, where it is on. It stays for anyone who has it off, and for
+  // the rest of this visit once seen, so it can be turned back on and does not
+  // vanish under a finger. The stored choice is untouched.
+  const [phoneRow, setPhoneRow] = useState(false);
+  if (userId && !alerts.loading && !alerts.unread && !alerts.phone && !phoneRow) setPhoneRow(true);
   if (!userId || alerts.loading) return null;
   const change = async (setting: 'in_app' | 'phone', on: boolean) => {
     const ok = await (setting === 'in_app' ? alerts.setInApp(on) : alerts.setPhone(on));
@@ -306,21 +320,22 @@ function EpisodeAlertsSettings({ userId }: { userId: string | null }) {
   // A push follows the in-app notification, so with that off there is nothing to push.
   const phoneBlocked = !alerts.inApp;
   return (
-    <SettingsGroup title={EPISODE_ALERTS.title}>
+    <>
       <SettingsRow
         icon={null}
         label={S.inAppLabel}
-        description={S.inAppHint}
         trailing={<Toggle value={alerts.inApp} onValueChange={(next) => { void change('in_app', next); }} disabled={alerts.busy || alerts.unread} accessibilityLabel={S.inAppLabel} />}
       />
+      {phoneRow ? (
       <SettingsRow
         icon={null}
         label={S.phoneLabel}
-        description={phoneBlocked ? S.phoneNeedsInApp : S.phoneHint}
+        description={phoneBlocked ? S.phoneNeedsInApp : undefined}
         trailing={<Toggle value={alerts.phone && !phoneBlocked} onValueChange={(next) => { void change('phone', next); }} disabled={alerts.busy || alerts.unread || phoneBlocked} accessibilityLabel={S.phoneLabel} />}
       />
+      ) : null}
       {alerts.error ? <SettingsRow icon={null} label={EPISODE_ALERTS.error} /> : null}
-    </SettingsGroup>
+    </>
   );
 }
 
@@ -863,7 +878,31 @@ function FeedbackModal({ userId, userEmail, initialType, onClose }: { userId: st
 }
 
 // ── Main screen ───────────────────────────────────────────────────────
-function LiveSettingsScreen() {
+/** One list under Stage B, and the three small screens one tap in. */
+const VIEW_BLOCKS: Record<SettingsView, string[]> = {
+  front: ['alerts', 'watching', 'look', 'premiumRows', 'dataRow', 'calendar', 'export', 'emails', 'support'],
+  profile: ['profileRows', 'privacy', 'blocked', 'reset'],
+  legal: ['legal'],
+  connections: ['imports'],
+};
+/** The section each block belongs to when the chips choose (Stage B off). */
+const SECTION_OF: Record<string, string> = {
+  profileRows: 'account', look: 'account', emails: 'account',
+  privacy: 'privacy', blocked: 'privacy', export: 'privacy', reset: 'privacy',
+  watching: 'viewing', alerts: 'viewing',
+  calendar: 'connections', imports: 'connections',
+  billing: 'billing', support: 'help', legal: 'help',
+};
+const SETTINGS_VIEW_TITLES: Record<SettingsView, string> = {
+  front: SETTINGS_VIEW.page.title,
+  profile: SETTINGS_VIEW.page.sections.account.title,
+  legal: SETTINGS_STAGE_B.groups.legal,
+  connections: SETTINGS_VIEW.page.sections.connections.title,
+};
+
+function LiveSettingsScreen({ view, onOpen, onDelete, onPremium, premiumRows }: LiveSettingsProps = {}) {
+  // Stage B: the Customize Home sheet, opened by its row under Appearance.
+  const [customizingHome, setCustomizingHome] = useState(false);
   const { colors, mode, family, setMode, setFamily } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const insets = useSafeAreaInsets();
@@ -1225,6 +1264,8 @@ function LiveSettingsScreen() {
   const matches = searchSettingsSections(query);
   const searching = !!query.trim();
   const active = SETTINGS_SECTIONS.find(item => item.id === section) ?? SETTINGS_SECTIONS[0];
+  const largeText = useAccessibilityTextSize();
+  const shows = (block: string): boolean => (view ? VIEW_BLOCKS[view].includes(block) : SECTION_OF[block] === active.id);
   const accountInitial = (displayName || username || '?').trim().charAt(0).toUpperCase();
 
   return (
@@ -1237,6 +1278,9 @@ function LiveSettingsScreen() {
         onScroll={glass.onScroll}
       >
 
+        {/* On the single list the card is the way in to the profile screen. */}
+        {!view || view === 'front' || view === 'profile' ? (
+        <TouchableOpacity activeOpacity={0.7} disabled={view !== 'front'} onPress={() => onOpen?.('profile')} accessibilityRole={view === 'front' ? 'button' : undefined} accessibilityLabel={view === 'front' ? SETTINGS_STAGE_B.openAccount : undefined}>
         <View style={styles.accountCard}>
           <View style={styles.accountIdentity}>
             {profile?.avatar_url ? (
@@ -1254,18 +1298,21 @@ function LiveSettingsScreen() {
             {PUBLIC_PROFILES_ENABLED && username ? (
               <TextLink tone="accent" label={SETTINGS_VIEW.page.viewProfile} onPress={() => router.push(`/(app)/u/${username}` as Href)} />
             ) : null}
+            {view === 'front' ? <RowAction label={COMMON.edit} /> : null}
           </View>
         </View>
+        </TouchableOpacity>
+        ) : null}
 
-        <SearchField
+        {view ? null : <SearchField
           style={styles.searchWrap}
           value={query}
           onChangeText={setQuery}
           placeholder={SETTINGS_VIEW.page.search}
           accessibilityLabel={SETTINGS_VIEW.page.search}
-        />
+        />}
 
-        {searching ? (
+        {searching && !view ? (
           <View style={styles.searchResults}>
             {matches.length === 0 ? <EmptyNote>{SETTINGS_VIEW.page.noResults}</EmptyNote> : matches.map(item => (
               <TouchableOpacity key={item.id} style={styles.searchHit} onPress={() => { setQuery(''); setSection(item.id); }} accessibilityRole="button">
@@ -1276,6 +1323,8 @@ function LiveSettingsScreen() {
           </View>
         ) : (
         <>
+        {/* Each block is shown by shows(): one list under Stage B (`view`), or the section the chips pick. */}
+        {view ? null : <>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips} accessibilityLabel={SETTINGS_VIEW.page.navigation}>
           {SETTINGS_SECTIONS.map(item => (
             <Chip key={item.id} label={item.title} selected={item.id === active.id} onPress={() => setSection(item.id)} />
@@ -1283,158 +1332,23 @@ function LiveSettingsScreen() {
         </ScrollView>
         <Text style={styles.sectionTitle} accessibilityRole="header">{active.title}</Text>
         <Text style={styles.sectionDescription}>{active.description}</Text>
-
-        {active.id === 'account' && <>
-        <SettingsGroup title={SETTINGS_VIEW.page.sections.account.title}>
-          <SettingsRow
-            icon={<Svg width={16} height={16} viewBox="0 0 24 24" fill="none" stroke={colors.textMuted} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><Path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><Circle cx={12} cy={13} r={4}/></Svg>}
-            label={SETTINGS_VIEW.avatar.profilePhoto}
-            description={avatarBusy ? COMMON.saving : profile?.avatar_url ? SETTINGS_VIEW.avatar.shownOnProfile : SETTINGS_VIEW.avatar.sizeHint(AVATAR_MAX_MB)}
-            onPress={avatarBusy ? undefined : () => handleAvatar(false)}
-            trailing={<RowAction label={profile?.avatar_url ? SETTINGS_VIEW.avatar.change : SETTINGS_VIEW.avatar.addPhoto} muted={avatarBusy} />}
-          />
-          {profile?.avatar_url ? (
-            <SettingsRow
-              icon={<Svg width={16} height={16} viewBox="0 0 24 24" fill="none" stroke={colors.danger} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><Path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><Circle cx={12} cy={13} r={4}/></Svg>}
-              label={COMMON.remove}
-              onPress={avatarBusy ? undefined : () => handleAvatar(true)}
-              danger
-            />
-          ) : null}
-          <SettingsRow
-            icon={<Svg width={16} height={16} viewBox="0 0 24 24" fill="none" stroke={colors.textMuted} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><Path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><Circle cx={12} cy={7} r={4}/></Svg>}
-            label={displayName || SETTINGS_VIEW.addYourName}
-            edit
-            onPress={() => setShowName(true)}
-          />
-          <SettingsRow
-            icon={<Svg width={16} height={16} viewBox="0 0 24 24" fill="none" stroke={colors.textMuted} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><Path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><Circle cx={12} cy={7} r={4}/></Svg>}
-            label={user?.email ?? SETTINGS_VIEW.page.noName}
-          />
-          <SettingsRow
-            icon={<Svg width={16} height={16} viewBox="0 0 24 24" fill="none" stroke={colors.textMuted} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><Circle cx={12} cy={12} r={4}/><Path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></Svg>}
-            label={A.label}
-            trailing={
-              // One choice of three, so a radio group (as on web), not tabs.
-              <View style={styles.themeTabs} accessibilityRole="radiogroup">
-                {THEME_MODES.map(t => (
-                  <TouchableOpacity
-                    key={t}
-                    style={[styles.themeTab, mode === t && styles.themeTabActive]}
-                    onPress={() => setMode(t)}
-                    activeOpacity={0.7}
-                    accessibilityRole="radio"
-                    accessibilityState={{ checked: mode === t }}
-                  >
-                    <Text style={[styles.themeTabText, mode === t && styles.themeTabTextActive]}>{A.modes[t]}</Text>
-                  </TouchableOpacity>
-                ))}
-              </View>
-            }
-          />
-          {/* Premium themes and app icons are hidden with CUSTOM_LOOKS_ENABLED.
-              Light, Dark and System above and Customize Home below stay. */}
-          {CUSTOM_LOOKS_ENABLED && <><View style={styles.themeFamily}>
-            <Text style={styles.rowLabel}>{A.themesLabel}{premium ? '' : ` · ${APP_SHELL.premium}`}</Text>
-            <Text style={styles.rowDescription}>{premium ? A.themesHint : A.themesLockedHint}</Text>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.swatches} accessibilityRole="radiogroup" accessibilityLabel={A.themesOptionsLabel}>
-              {THEME_FAMILIES.map(id => {
-                const name = A.families[id as keyof typeof A.families];
-                const locked = isPremiumFamily(id) && !premium;
-                const selected = family === id;
-                return (
-                  <TouchableOpacity
-                    key={id}
-                    style={styles.swatch}
-                    onPress={() => pickTheme(id)}
-                    accessibilityRole="radio"
-                    accessibilityState={{ selected }}
-                    accessibilityLabel={locked ? A.lockedTheme(name) : name}
-                  >
-                    <ThemeChip family={id} selected={selected} />
-                    <Text style={[styles.swatchName, selected && styles.swatchNameSelected]}>{name}</Text>
-                  </TouchableOpacity>
-                );
-              })}
-            </ScrollView>
-            {premium && (
-              <TextLink tone="accent" label={A.preview} onPress={() => router.push('/(app)/themes' as Href)} accessibilityLabel={A.previewLabel} style={{ alignSelf: 'flex-start' }} />
-            )}
-          </View>
-          <SettingsRow
-            icon={<Svg width={16} height={16} viewBox="0 0 24 24" fill="none" stroke={colors.textMuted} strokeWidth={2}><Rect x={3} y={3} width={18} height={18} rx={4} /><Circle cx={9} cy={9} r={1} /><Circle cx={15} cy={9} r={1} /><Circle cx={9} cy={15} r={1} /><Circle cx={15} cy={15} r={1} /></Svg>}
-            label="App icon"
-            description={premium ? 'Choose a color and logo for your Home Screen' : 'Premium colors and logos for your Home Screen'}
-            onPress={() => router.push('/(app)/app-icon' as Href)}
-          /></>}
-          <SettingsRow
-            icon={<Svg width={16} height={16} viewBox="0 0 24 24" fill="none" stroke={colors.textMuted} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><Rect x={3} y={4} width={18} height={4} rx={1} /><Rect x={3} y={11} width={18} height={4} rx={1} /><Rect x={3} y={18} width={18} height={3} rx={1} /></Svg>}
-            label={DISCOVER_VIEW.customize.title}
-            description={DISCOVER_VIEW.customize.settingsHint}
-            onPress={() => router.push('/(app)/home-layout' as Href)}
-          />
-        </SettingsGroup>
-        <SettingsGroup title={SETTINGS_VIEW.page.emailPreferences}>
-          {lifecycleEmails !== null && (
-            <SettingsRow
-              icon={<Svg width={16} height={16} viewBox="0 0 24 24" fill="none" stroke={colors.textMuted} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><Path d="M9 18h6"/><Path d="M10 22h4"/><Path d="M12 2a7 7 0 0 0-4 12.7c.6.5 1 1.3 1 2.3h6c0-1 .4-1.8 1-2.3A7 7 0 0 0 12 2Z"/></Svg>}
-              label={SETTINGS_VIEW.lifecycleEmails.label}
-              description={lifecycleEmails ? SETTINGS_VIEW.lifecycleEmails.onHint : SETTINGS_VIEW.lifecycleEmails.offHint}
-              trailing={<Toggle value={lifecycleEmails} disabled={savingLifecycleEmails} onValueChange={toggleLifecycleEmails} accessibilityLabel={SETTINGS_VIEW.lifecycleEmails.label} />}
-            />
-          )}
-          <SettingsRow
-            icon={<Svg width={16} height={16} viewBox="0 0 24 24" fill="none" stroke={colors.textMuted} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><Rect x={2} y={4} width={20} height={16} rx={2}/><Path d="m2 7 10 6 10-6"/></Svg>}
-            label={SETTINGS_VIEW.marketingEmails.label}
-            description={marketingEmails ? SETTINGS_VIEW.marketingEmails.onHint : SETTINGS_VIEW.marketingEmails.offHint}
-            trailing={<Toggle value={marketingEmails} onValueChange={toggleMarketingEmails} accessibilityLabel={SETTINGS_VIEW.marketingEmails.label} />}
-          />
-        </SettingsGroup>
         </>}
 
-        {active.id === 'privacy' && <>
-        <SettingsGroup title={SETTINGS_VIEW.page.privacyLabel}>
-          {/* The profile page is hidden with PUBLIC_PROFILES_ENABLED, so the two
-              rows that open or share it go. The two visibility rows under them
-              stay: they are privacy controls over data that is still stored. */}
-          {PUBLIC_PROFILES_ENABLED && username && <SettingsRow
-            icon={<Svg width={16} height={16} viewBox="0 0 24 24" fill="none" stroke={colors.textMuted} strokeWidth={2}><Path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M19 8v6M16 11h6"/><Circle cx={9} cy={7} r={4}/></Svg>}
-            label={PUBLIC_PROFILE_PAGE.shareProfile}
-            onPress={() => { void shareLink({
-              url: buildProfileShareUrl({ username }),
-              title: SETTINGS_VIEW.shareTitleWithUsername(username),
-              text: SHARING.profileText(displayName || username),
-              event: EVENTS.PROFILE_SHARED,
-            }); }}
-          />}
-
-          {PUBLIC_PROFILES_ENABLED && <SettingsRow
-            icon={<Svg width={16} height={16} viewBox="0 0 24 24" fill="none" stroke={colors.textMuted} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><Path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><Circle cx={12} cy={7} r={4}/></Svg>}
-            label="My profile"
-            value={username ? `@${username}` : undefined}
-            onPress={username ? () => router.push(`/(app)/u/${username}` as Href) : undefined}
-          />}
-          <SettingsRow
-            icon={<Svg width={16} height={16} viewBox="0 0 24 24" fill="none" stroke={colors.textMuted} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><Circle cx={12} cy={12} r={10}/><Line x1={2} y1={12} x2={22} y2={12}/><Path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></Svg>}
-            label={isPublic ? PROFILE_PRIVACY.publicLabel : PROFILE_PRIVACY.privateLabel}
-            trailing={<Toggle value={isPublic} onValueChange={toggleVisibility} accessibilityLabel={SETTINGS_VIEW.page.privacyLabel} />}
-          />
-          <SettingsRow
-            icon={<Svg width={16} height={16} viewBox="0 0 24 24" fill="none" stroke={colors.textMuted} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><Path d={ICON_PATHS.bookmark}/></Svg>}
-            label={PROFILE_PRIVACY.watchlist.heading}
-            value={PROFILE_PRIVACY.watchlist.option[watchlistVisibility]}
-            onPress={() => router.push('/(app)/watchlist-visibility')}
-          />
-          {FOLLOWS_ENABLED && <SettingsRow
-            icon={<Svg width={16} height={16} viewBox="0 0 24 24" fill="none" stroke={colors.textMuted} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><Path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><Circle cx={9} cy={7} r={4}/><Path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></Svg>}
-            label="Follow requests"
-            value={requestCount > 0 ? String(requestCount) : undefined}
-            onPress={() => router.push('/(app)/requests' as Href)}
-          />}
+        {shows('alerts') && <>
+        {/* One Alerts group for the watchlist and episode switches (Savannah, 29 Dec 2026). */}
+        {userId ? (
+        <SettingsGroup title={SETTINGS_STAGE_B.groups.alerts}>
+          <StreamingAlertsSettings userId={userId} />
+          <EpisodeAlertsSettings userId={userId} />
         </SettingsGroup>
+        ) : null}
+        <MutedFilmsSettings userId={userId} />
+        <PushAlertsSettings userId={userId} />
+        {/* People you follow opens Your people (FOLLOWS_ENABLED); the shows list is season-ready alerts. Neither is on yet. */}
+        {PERSON_ALERTS_ENABLED && (FOLLOWS_ENABLED || SEASON_READY_ALERTS_ENABLED) && <PeopleFollowSettings userId={userId} isPremium={!!profile?.is_premium} />}
         </>}
 
-        {active.id === 'viewing' && <>
+        {shows('watching') && <>
         <SettingsGroup title={SETTINGS_VIEW.page.whereYouWatch}>
           <SettingsRow
             icon={<Svg width={16} height={16} viewBox="0 0 24 24" fill="none" stroke={colors.textMuted} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><Rect x={2} y={3} width={20} height={14} rx={2}/><Path d="M8 21h8M12 17v4"/></Svg>}
@@ -1473,14 +1387,114 @@ function LiveSettingsScreen() {
             trailing={<Toggle value={includeKidsContent} onValueChange={toggleKidsContent} accessibilityLabel={SETTINGS_VIEW.kidsContent.label} />}
           />
         </SettingsGroup>
-        <StreamingAlertsSettings userId={userId} />
-        <EpisodeAlertsSettings userId={userId} />
-        <PushAlertsSettings userId={userId} />
-        {/* People you follow opens Your people (FOLLOWS_ENABLED); the shows list is season-ready alerts. Neither is on yet. */}
-        {PERSON_ALERTS_ENABLED && (FOLLOWS_ENABLED || SEASON_READY_ALERTS_ENABLED) && <PeopleFollowSettings userId={userId} isPremium={!!profile?.is_premium} />}
         </>}
 
-        {active.id === 'connections' && <>
+        {shows('look') && <>
+        <SettingsGroup title={SETTINGS_STAGE_B.groups.look}>
+          <SettingsRow
+            icon={<Svg width={16} height={16} viewBox="0 0 24 24" fill="none" stroke={colors.textMuted} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><Circle cx={12} cy={12} r={4}/><Path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></Svg>}
+            label={A.label}
+            trailing={
+              // One choice of three, so a radio group (as on web), not tabs.
+              // One line at the standard sizes: left to wrap, the third word fell to a second line beside the label (seen 29 Dec 2026).
+              <View style={[styles.themeTabs, !largeText && { flexWrap: 'nowrap' }]} accessibilityRole="radiogroup">
+                {THEME_MODES.map(t => (
+                  <TouchableOpacity
+                    key={t}
+                    style={[styles.themeTab, mode === t && styles.themeTabActive]}
+                    onPress={() => setMode(t)}
+                    activeOpacity={0.7}
+                    accessibilityRole="radio"
+                    accessibilityState={{ checked: mode === t }}
+                  >
+                    <Text style={[styles.themeTabText, mode === t && styles.themeTabTextActive]}>{A.modes[t]}</Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
+            }
+          />
+          {/* Premium themes and app icons are hidden with CUSTOM_LOOKS_ENABLED.
+              Light, Dark and System above and Customize Home below stay. */}
+          {CUSTOM_LOOKS_ENABLED && <><View style={styles.themeFamily}>
+            {/* A small chip, not "· Premium" in the label (Savannah, 29 Dec 2026). */}
+            <View style={styles.labelWithChip}>
+              <Text style={styles.rowLabel}>{A.themesLabel}</Text>
+              {premium ? null : <View style={styles.premiumChip}><Text style={styles.premiumChipText}>{APP_SHELL.premium}</Text></View>}
+            </View>
+            <Text style={styles.rowDescription}>{premium ? A.themesHint : A.themesLockedHint}</Text>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.swatches} accessibilityRole="radiogroup" accessibilityLabel={A.themesOptionsLabel}>
+              {THEME_FAMILIES.map(id => {
+                const name = A.families[id as keyof typeof A.families];
+                const locked = isPremiumFamily(id) && !premium;
+                const selected = family === id;
+                return (
+                  <TouchableOpacity
+                    key={id}
+                    style={styles.swatch}
+                    onPress={() => pickTheme(id)}
+                    accessibilityRole="radio"
+                    accessibilityState={{ selected }}
+                    accessibilityLabel={locked ? A.lockedTheme(name) : name}
+                  >
+                    <ThemeChip family={id} selected={selected} />
+                    <Text style={[styles.swatchName, selected && styles.swatchNameSelected]}>{name}</Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </ScrollView>
+            {premium && (
+              <TextLink tone="accent" label={A.preview} onPress={() => router.push('/(app)/themes' as Href)} accessibilityLabel={A.previewLabel} style={{ alignSelf: 'flex-start' }} />
+            )}
+          </View>
+          <SettingsRow
+            icon={<Svg width={16} height={16} viewBox="0 0 24 24" fill="none" stroke={colors.textMuted} strokeWidth={2}><Rect x={3} y={3} width={18} height={18} rx={4} /><Circle cx={9} cy={9} r={1} /><Circle cx={15} cy={9} r={1} /><Circle cx={9} cy={15} r={1} /><Circle cx={15} cy={15} r={1} /></Svg>}
+            label="App icon"
+            description={premium ? 'Choose a color and logo for your Home Screen' : 'Premium colors and logos for your Home Screen'}
+            onPress={() => router.push('/(app)/app-icon' as Href)}
+          /></>}
+          <SettingsRow
+            icon={<Svg width={16} height={16} viewBox="0 0 24 24" fill="none" stroke={colors.textMuted} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><Rect x={3} y={4} width={18} height={4} rx={1} /><Rect x={3} y={11} width={18} height={4} rx={1} /><Rect x={3} y={18} width={18} height={3} rx={1} /></Svg>}
+            label={DISCOVER_VIEW.customize.title}
+            description={DISCOVER_VIEW.customize.settingsHint}
+            // Stage B's Home has its own shelves, so it opens their sheet, not the older page.
+            onPress={() => (STAGE_B_ENABLED ? setCustomizingHome(true) : router.push('/(app)/home-layout' as Href))}
+          />
+          {STAGE_B_ENABLED ? <CustomizeHomeHost open={customizingHome} onClose={() => setCustomizingHome(false)} /> : null}
+        </SettingsGroup>
+        </>}
+
+        {shows('premiumRows') && <>
+        {premiumRows && premiumRows.length > 0 ? (
+        <SettingsGroup title={SETTINGS_VIEW.premium.groupTitle}>
+          {premiumRows.map(row => (
+            <SettingsRow key={row.id} icon={null} label={row.label} description={row.note} value={row.value} onPress={row.disabled ? undefined : row.onPress} />
+          ))}
+        </SettingsGroup>
+        ) : null}
+        </>}
+
+        {shows('billing') && <>
+        {profile?.is_premium && (
+          <SettingsGroup title={SETTINGS_VIEW.premium.groupTitle}>
+            <SettingsRow
+              icon={<Svg width={16} height={16} viewBox="0 0 24 24" fill={colors.accent} stroke="none"><Path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></Svg>}
+              label={SETTINGS_VIEW.premium.youHavePremium}
+              description={SETTINGS_VIEW.premium.thankYou}
+            />
+          </SettingsGroup>
+        )}
+        <FreePlanSettings userId={userId} isPremium={profile ? profile.is_premium === true : null} />
+        <ManageSubscription userId={userId} />
+        {!profile?.is_premium && <PremiumPreview expanded={premiumExpanded} setExpanded={setPremiumExpanded} />}
+        </>}
+
+        {shows('dataRow') && <>
+        <SettingsGroup title={SETTINGS_STAGE_B.groups.data}>
+          <SettingsRow icon={null} label={SETTINGS_STAGE_B.rows.importFrom} onPress={() => onOpen?.('imports')} />
+        </SettingsGroup>
+        </>}
+
+        {shows('calendar') && <>
         {/* Calendar */}
         <SettingsGroup title={SETTINGS_VIEW.calendarFeed.groupTitle}>
           {profile?.is_premium ? (
@@ -1511,6 +1525,9 @@ function LiveSettingsScreen() {
           />
         </SettingsGroup>
 
+        </>}
+
+        {shows('imports') && <>
         <SettingsGroup title={SETTINGS_VIEW.integrations.importWatchHistoryLabel}>
           {letterboxdPrompt ? (
             <View>
@@ -1535,28 +1552,48 @@ function LiveSettingsScreen() {
         <SettingsSources
           userId={userId}
           isPremium={!!profile?.is_premium}
-          onPremium={() => { setSection('billing'); setPremiumExpanded(true); }}
+          onPremium={() => { if (onPremium) onPremium(); else { setSection('billing'); setPremiumExpanded(true); } }}
           onFinish={setReviewJob}
           initialOpen={openSource}
         />
         </>}
 
-        {active.id === 'billing' && <>
-        {profile?.is_premium && (
-          <SettingsGroup title={SETTINGS_VIEW.premium.groupTitle}>
-            <SettingsRow
-              icon={<Svg width={16} height={16} viewBox="0 0 24 24" fill={colors.accent} stroke="none"><Path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></Svg>}
-              label={SETTINGS_VIEW.premium.youHavePremium}
-              description={SETTINGS_VIEW.premium.thankYou}
-            />
-          </SettingsGroup>
-        )}
-        <FreePlanSettings userId={userId} isPremium={profile ? profile.is_premium === true : null} />
-        <ManageSubscription userId={userId} />
-        {!profile?.is_premium && <PremiumPreview expanded={premiumExpanded} setExpanded={setPremiumExpanded} />}
+        {shows('export') && <>
+        <SettingsGroup title={SETTINGS_VIEW.export.label}>
+          <SettingsRow
+            icon={<Svg width={16} height={16} viewBox="0 0 24 24" fill="none" stroke={colors.textMuted} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><Path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><Polyline points="7 10 12 15 17 10"/><Line x1={12} y1={15} x2={12} y2={3}/></Svg>}
+            label={exportingData === 'json' ? SETTINGS_VIEW.export.preparing : SETTINGS_VIEW.export.downloadJson}
+            description={SETTINGS_VIEW.export.hint}
+            onPress={exportingData ? undefined : () => handleExportData('json')}
+          />
+          <SettingsRow
+            icon={<Svg width={16} height={16} viewBox="0 0 24 24" fill="none" stroke={colors.textMuted} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><Path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><Polyline points="7 10 12 15 17 10"/><Line x1={12} y1={15} x2={12} y2={3}/></Svg>}
+            label={exportingData === 'csv' ? SETTINGS_VIEW.export.preparing : SETTINGS_VIEW.export.downloadCsv}
+            onPress={exportingData ? undefined : () => handleExportData('csv')}
+          />
+        </SettingsGroup>
         </>}
 
-        {active.id === 'help' && <>
+        {shows('emails') && <>
+        <SettingsGroup title={SETTINGS_VIEW.page.emailPreferences}>
+          {lifecycleEmails !== null && (
+            <SettingsRow
+              icon={<Svg width={16} height={16} viewBox="0 0 24 24" fill="none" stroke={colors.textMuted} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><Path d="M9 18h6"/><Path d="M10 22h4"/><Path d="M12 2a7 7 0 0 0-4 12.7c.6.5 1 1.3 1 2.3h6c0-1 .4-1.8 1-2.3A7 7 0 0 0 12 2Z"/></Svg>}
+              label={SETTINGS_VIEW.lifecycleEmails.label}
+              description={lifecycleEmails ? SETTINGS_VIEW.lifecycleEmails.onHint : SETTINGS_VIEW.lifecycleEmails.offHint}
+              trailing={<Toggle value={lifecycleEmails} disabled={savingLifecycleEmails} onValueChange={toggleLifecycleEmails} accessibilityLabel={SETTINGS_VIEW.lifecycleEmails.label} />}
+            />
+          )}
+          <SettingsRow
+            icon={<Svg width={16} height={16} viewBox="0 0 24 24" fill="none" stroke={colors.textMuted} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><Rect x={2} y={4} width={20} height={16} rx={2}/><Path d="m2 7 10 6 10-6"/></Svg>}
+            label={SETTINGS_VIEW.marketingEmails.label}
+            description={marketingEmails ? SETTINGS_VIEW.marketingEmails.onHint : SETTINGS_VIEW.marketingEmails.offHint}
+            trailing={<Toggle value={marketingEmails} onValueChange={toggleMarketingEmails} accessibilityLabel={SETTINGS_VIEW.marketingEmails.label} />}
+          />
+        </SettingsGroup>
+        </>}
+
+        {shows('support') && <>
         <SettingsGroup title={SETTINGS_VIEW.support.groupTitle}>
           <SettingsRow
             icon={<Svg width={16} height={16} viewBox="0 0 24 24" fill="none" stroke={colors.textMuted} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><Path d="M12 9v4"/><Path d="M12 17h.01"/><Path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L14.71 3.86a2 2 0 0 0-3.42 0z"/></Svg>}
@@ -1568,6 +1605,14 @@ function LiveSettingsScreen() {
             label={SETTINGS_VIEW.feedback.leaveFeedback}
             onPress={() => setFeedbackType('feature')}
           />
+          {/* The single list: the legal pages and credits sit one screen in. */}
+          {view === 'front' ? <SettingsRow icon={null} label={SETTINGS_STAGE_B.groups.legal} onPress={() => onOpen?.('legal')} /> : null}
+        </SettingsGroup>
+        </>}
+
+        {shows('legal') && <>
+        {/* On its own screen the header already says what this is. */}
+        <SettingsGroup title={view === 'legal' ? undefined : SETTINGS_STAGE_B.groups.legal}>
           <SettingsRow
             icon={<Svg width={16} height={16} viewBox="0 0 24 24" fill="none" stroke={colors.textMuted} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><Path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><Polyline points="14,2 14,8 20,8"/></Svg>}
             label={COMMON.termsOfService}
@@ -1609,21 +1654,83 @@ function LiveSettingsScreen() {
         </SettingsGroup>
         </>}
 
-        {active.id === 'privacy' && <>
-        <BlockedAccounts viewerId={userId} />
-        <SettingsGroup title={SETTINGS_VIEW.export.label}>
+        {shows('profileRows') && <>
+        <SettingsGroup title={SETTINGS_VIEW.page.sections.account.title}>
           <SettingsRow
-            icon={<Svg width={16} height={16} viewBox="0 0 24 24" fill="none" stroke={colors.textMuted} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><Path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><Polyline points="7 10 12 15 17 10"/><Line x1={12} y1={15} x2={12} y2={3}/></Svg>}
-            label={exportingData === 'json' ? SETTINGS_VIEW.export.preparing : SETTINGS_VIEW.export.downloadJson}
-            description={SETTINGS_VIEW.export.hint}
-            onPress={exportingData ? undefined : () => handleExportData('json')}
+            icon={<Svg width={16} height={16} viewBox="0 0 24 24" fill="none" stroke={colors.textMuted} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><Path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><Circle cx={12} cy={13} r={4}/></Svg>}
+            label={SETTINGS_VIEW.avatar.profilePhoto}
+            description={avatarBusy ? COMMON.saving : profile?.avatar_url ? SETTINGS_VIEW.avatar.shownOnProfile : SETTINGS_VIEW.avatar.sizeHint(AVATAR_MAX_MB)}
+            onPress={avatarBusy ? undefined : () => handleAvatar(false)}
+            trailing={<RowAction label={profile?.avatar_url ? SETTINGS_VIEW.avatar.change : SETTINGS_VIEW.avatar.addPhoto} muted={avatarBusy} />}
+          />
+          {profile?.avatar_url ? (
+            <SettingsRow
+              icon={<Svg width={16} height={16} viewBox="0 0 24 24" fill="none" stroke={colors.danger} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><Path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><Circle cx={12} cy={13} r={4}/></Svg>}
+              label={COMMON.remove}
+              onPress={avatarBusy ? undefined : () => handleAvatar(true)}
+              danger
+            />
+          ) : null}
+          <SettingsRow
+            icon={<Svg width={16} height={16} viewBox="0 0 24 24" fill="none" stroke={colors.textMuted} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><Path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><Circle cx={12} cy={7} r={4}/></Svg>}
+            label={displayName || SETTINGS_VIEW.addYourName}
+            edit
+            onPress={() => setShowName(true)}
           />
           <SettingsRow
-            icon={<Svg width={16} height={16} viewBox="0 0 24 24" fill="none" stroke={colors.textMuted} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><Path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><Polyline points="7 10 12 15 17 10"/><Line x1={12} y1={15} x2={12} y2={3}/></Svg>}
-            label={exportingData === 'csv' ? SETTINGS_VIEW.export.preparing : SETTINGS_VIEW.export.downloadCsv}
-            onPress={exportingData ? undefined : () => handleExportData('csv')}
+            icon={<Svg width={16} height={16} viewBox="0 0 24 24" fill="none" stroke={colors.textMuted} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><Path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><Circle cx={12} cy={7} r={4}/></Svg>}
+            label={user?.email ?? SETTINGS_VIEW.page.noName}
           />
         </SettingsGroup>
+        </>}
+
+        {shows('privacy') && <>
+        <SettingsGroup title={SETTINGS_VIEW.page.privacyLabel}>
+          {/* The profile page is hidden with PUBLIC_PROFILES_ENABLED, so the two
+              rows that open or share it go. The two visibility rows under them
+              stay: they are privacy controls over data that is still stored. */}
+          {PUBLIC_PROFILES_ENABLED && username && <SettingsRow
+            icon={<Svg width={16} height={16} viewBox="0 0 24 24" fill="none" stroke={colors.textMuted} strokeWidth={2}><Path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M19 8v6M16 11h6"/><Circle cx={9} cy={7} r={4}/></Svg>}
+            label={PUBLIC_PROFILE_PAGE.shareProfile}
+            onPress={() => { void shareLink({
+              url: buildProfileShareUrl({ username }),
+              title: SETTINGS_VIEW.shareTitleWithUsername(username),
+              text: SHARING.profileText(displayName || username),
+              event: EVENTS.PROFILE_SHARED,
+            }); }}
+          />}
+
+          {PUBLIC_PROFILES_ENABLED && <SettingsRow
+            icon={<Svg width={16} height={16} viewBox="0 0 24 24" fill="none" stroke={colors.textMuted} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><Path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><Circle cx={12} cy={7} r={4}/></Svg>}
+            label="My profile"
+            value={username ? `@${username}` : undefined}
+            onPress={username ? () => router.push(`/(app)/u/${username}` as Href) : undefined}
+          />}
+          <SettingsRow
+            icon={<Svg width={16} height={16} viewBox="0 0 24 24" fill="none" stroke={colors.textMuted} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><Circle cx={12} cy={12} r={10}/><Line x1={2} y1={12} x2={22} y2={12}/><Path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></Svg>}
+            label={isPublic ? PROFILE_PRIVACY.publicLabel : PROFILE_PRIVACY.privateLabel}
+            trailing={<Toggle value={isPublic} onValueChange={toggleVisibility} accessibilityLabel={SETTINGS_VIEW.page.privacyLabel} />}
+          />
+          <SettingsRow
+            icon={<Svg width={16} height={16} viewBox="0 0 24 24" fill="none" stroke={colors.textMuted} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><Path d={ICON_PATHS.bookmark}/></Svg>}
+            label={PROFILE_PRIVACY.watchlist.heading}
+            value={PROFILE_PRIVACY.watchlist.option[watchlistVisibility]}
+            onPress={() => router.push('/(app)/watchlist-visibility')}
+          />
+          {FOLLOWS_ENABLED && <SettingsRow
+            icon={<Svg width={16} height={16} viewBox="0 0 24 24" fill="none" stroke={colors.textMuted} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><Path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><Circle cx={9} cy={7} r={4}/><Path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></Svg>}
+            label="Follow requests"
+            value={requestCount > 0 ? String(requestCount) : undefined}
+            onPress={() => router.push('/(app)/requests' as Href)}
+          />}
+        </SettingsGroup>
+        </>}
+
+        {shows('blocked') && <>
+        <BlockedAccounts viewerId={userId} />
+        </>}
+
+        {shows('reset') && <>
         <SettingsGroup title={SETTINGS_VIEW.page.resetData}>
           <SettingsRow
             icon={<Svg width={16} height={16} viewBox="0 0 24 24" fill="none" stroke={colors.danger} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><Path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><Path d="M3 3v5h5"/><Path d="M12 7v5l4 2"/></Svg>}
@@ -1640,13 +1747,13 @@ function LiveSettingsScreen() {
           <SettingsRow
             icon={<Svg width={16} height={16} viewBox="0 0 24 24" fill="none" stroke={colors.danger} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><Polyline points="3,6 5,6 21,6"/><Path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><Path d="M10 11v6M14 11v6"/><Path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></Svg>}
             label={SETTINGS_VIEW.dangerZone.deleteAccountLabel}
-            onPress={handleDeleteAccount}
+            onPress={onDelete ?? handleDeleteAccount}
             danger
           />
         </SettingsGroup>
         </>}
 
-        <TextLink tone="danger" label={SETTINGS_VIEW.signOut} onPress={() => { void handleSignOut(); }} style={styles.signOut} />
+        {!view || view === 'front' ? <TextLink tone="danger" label={SETTINGS_VIEW.signOut} onPress={() => { void handleSignOut(); }} style={styles.signOut} /> : null}
         </>)}
 
       </ScrollView>
@@ -1656,7 +1763,7 @@ function LiveSettingsScreen() {
         reason="themes"
         family={themeUpgrade ?? undefined}
         onClose={() => setThemeUpgrade(null)}
-        onCompare={() => { setSection('billing'); setPremiumExpanded(true); }}
+        onCompare={() => { if (onPremium) onPremium(); else { setSection('billing'); setPremiumExpanded(true); } }}
       />
 
       {/* Fixed blurred header */}
@@ -1665,7 +1772,7 @@ function LiveSettingsScreen() {
             Back button in the header's left slot. Stage B's header puts the bell
             there too, so the two sat on top of each other (seen on an iPhone,
             22 Dec 2026). The bell is left out while hosted. */}
-        <ScreenHeaderBar title="Settings" showSearch={false} showNotifications={!STAGE_B_ENABLED} />
+        <ScreenHeaderBar title={view && view !== 'front' ? SETTINGS_VIEW_TITLES[view] : "Settings"} showSearch={false} showNotifications={!STAGE_B_ENABLED} />
       </GlassHeader>
 
       {/* Modals */}
@@ -1824,6 +1931,9 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
   rowRightUnderLabel: { paddingLeft: 28 + spacing.md },
   rowValueStacked: { flexShrink: 1, maxWidth: '100%' },
   rowDescription: { fontFamily: fontFamily.sans, fontSize: fontSize.xs, color: colors.textMuted, marginTop: 2 },
+  labelWithChip: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  premiumChip: { paddingHorizontal: 8, paddingVertical: 2, borderRadius: 999, backgroundColor: colors.accentDim },
+  premiumChipText: { fontFamily: fontFamily.sansMedium, fontSize: fontSize.xs, lineHeight: 14, color: colors.textPrimary },
   rowValue: { fontFamily: fontFamily.sans, fontSize: fontSize.xs, color: colors.textMuted, maxWidth: 160 },
   // Appearance segmented rail — mirrors web .settings-theme-tabs
   themeTabs: {
@@ -1834,7 +1944,8 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
     borderWidth: StyleSheet.hairlineWidth, borderColor: colors.border,
     borderRadius: radii.badge,
   },
-  themeTab: { paddingVertical: 6, paddingHorizontal: spacing.md, borderRadius: 7 },
+  // 9pt at the sides: at 12 the third word fell to a second line beside the label (seen 29 Dec 2026).
+  themeTab: { paddingVertical: 6, paddingHorizontal: 9, borderRadius: 7 },
   themeTabActive: {
     backgroundColor: colors.surface,
     shadowColor: '#000', shadowOpacity: 0.06, shadowRadius: 2, shadowOffset: { width: 0, height: 1 },
