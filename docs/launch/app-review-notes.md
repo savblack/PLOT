@@ -211,13 +211,23 @@ the next build is submitted:
   never signs in as it. Before submitting, check with a read-only query that
   the follow is still there, because a block or an unfollow during testing
   removes it.
-- Read on production on 29 Dec 2026 (read-only): `@plotreview` is public, on
-  the Free plan, has one follower (`@plotreader`) and no blocks; the
-  `OPENAI_API_KEY` secret is set. Still not done on production: signing in as
-  `@plotreview` in the app, and a photo that the check removes. A medical
-  image the checker flags (`violence/graphic`) was found by calling the
-  checker directly, so the removal can be proven once Savannah says yes to
-  the upload.
+- Done on production on 29 Dec 2026 (Savannah said yes):
+  - `@plotreview` is public, on the Free plan, has one follower
+    (`@plotreader`) and no blocks; the `OPENAI_API_KEY` secret is set.
+  - The photo check removes a photo for real. A medical image that the
+    checker flags (`violence/graphic`) was uploaded as `@plotreader`'s photo:
+    within 5 seconds the file was gone, `avatar_url` was empty and
+    `avatar_removals` held the record. The record was deleted afterwards.
+  - Signed in as `@plotreview` with a one-time link, against the server, not
+    in the app: the Followers list returns `@plotreader`; saving the name
+    "Admin" is refused (`PLT01`) and the name stays "Plot Review"; Block
+    removes the follow and lists `@plotreader` as blocked; Unblock empties
+    the list and leaves the follow gone. The follow was put back and the
+    extra "new follower" notice removed.
+  - Not done: the same steps tapped through in the app on production. The
+    simulator's sign-in there sits behind the "Verify you are human" box. The
+    screens were walked on Staging; tap through once on the build being
+    submitted.
 - `pnpm run staging:test -- unblock` proves the block rule the notes rely on:
   a block removes the follows both ways and Unblock does not restore them.
 - The filtering paragraph is true for text since 28 Dec 2026
