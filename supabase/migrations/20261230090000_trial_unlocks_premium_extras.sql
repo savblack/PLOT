@@ -70,11 +70,13 @@
 --   * can_create_custom_list from 20260916140000, its only definition;
 --   * enforce_custom_list_creation_cap from 20260916180000, its only definition
 --     (also gains the 1000-list ceiling);
---   * import_saved_list from 20261221100100, its newest.
+--   import_saved_list is not retyped: it is rebuilt from its live body with
+--   the one check swapped (see below), as 20261228100000 does.
 -- Policies are changed with ALTER POLICY, which keeps their role and command;
 -- only WITH CHECK is restated, from the live text with is_premium() swapped.
 --
--- Undo: restore the three bodies above and my_free_plan from 20261221110000,
+-- Undo: restore the two bodies above and my_free_plan from 20261221110000,
+-- swap premium_extras_on(owner) back to is_premium(owner) in import_saved_list,
 -- alter the four policies back to is_premium(), and set starts_at back to
 -- 2026-12-18 08:27:13+00. The two new functions can stay; nothing else calls them.
 
@@ -186,58 +188,29 @@ begin
 end;
 $$;
 
--- redefines: import_saved_list (Premium's extras lift the five-list stop; ON CONFLICT targets unchanged from 20261221100100)
-create or replace function public.import_saved_list(p_list jsonb, p_records jsonb)
-returns jsonb
-language plpgsql
-security definer
-set search_path = public
-as $$
-declare owner uuid := auth.uid(); destination uuid; prior public.imported_lists;
-  item jsonb; summary jsonb; inserted_id uuid; added integer := 0; duplicates integer := 0;
+-- redefines: import_saved_list (five-list stop only; body taken from the live function)
+-- Not retyped: 20261226100000, 20261226110000 and 20261228100000 each rebuilt
+-- it from its live body (the watchlist's list name, its insert), so a fixed
+-- copy here would undo them. Rebuilt the same way: the live body with its one
+-- is_premium(owner) swapped for premium_extras_on(owner). It stops, changing
+-- nothing, unless the body holds that check exactly once. Its ON CONFLICT
+-- targets and grants are untouched (CREATE OR REPLACE keeps the grants).
+do $$
+declare
+  fn constant regprocedure := 'public.import_saved_list(jsonb,jsonb)'::regprocedure;
+  def text;
+  found integer;
 begin
-  if owner is null then raise exception 'Sign in first' using errcode='42501'; end if;
-  if coalesce(p_list->>'kind','') not in ('custom','watchlist') or coalesce(p_list->>'key','') = '' or
-    coalesce(trim(p_list->>'name'),'') = '' or jsonb_typeof(p_records) is distinct from 'array' or jsonb_array_length(p_records)>50 then raise exception 'Invalid list import'; end if;
-  perform pg_advisory_xact_lock(hashtextextended(owner::text,2));
-  if p_list->>'kind'='custom' then
-    select * into prior from public.imported_lists where user_id=owner and source_key=p_list->>'key';
-    if found then
-      destination := prior.list_id;
-      if destination is null then return jsonb_build_object('inserted',0,'duplicates',0,'not_imported','deleted_in_plot'); end if;
-    else
-      -- NEW: premium_extras_on(owner) in place of is_premium(owner).
-      if not public.premium_extras_on(owner) and (select count(*) from public.user_custom_lists where user_id=owner)>=5 then
-        return jsonb_build_object('inserted',0,'duplicates',0,'not_imported','free_list_limit');
-      end if;
-      insert into public.user_custom_lists(user_id,name) values(owner,left(trim(p_list->>'name'),200)) returning id into destination;
-      insert into public.imported_lists(user_id,source_key,list_id,metadata) values(owner,p_list->>'key',destination,p_list);
-    end if;
-  else
-    insert into public.lists(user_id,name) values(owner,'__watchlist__') on conflict(user_id,name) do nothing;
-    select id into destination from public.lists where user_id=owner and name='__watchlist__';
+  def := pg_get_functiondef(fn);
+  found := (length(def) - length(replace(def, 'public.is_premium(owner)', ''))) / length('public.is_premium(owner)');
+  if found <> 1 then
+    raise exception '% holds public.is_premium(owner) % times, expected 1. Read the live body before changing this migration.', fn, found;
   end if;
-  for item in select value from jsonb_array_elements(p_records) loop
-    summary := item->'summary';
-    if coalesce(item->>'source_key','')='' or coalesce((summary->>'tmdb_id')::integer,0)<=0 or
-      coalesce(summary->>'media_type','') not in ('movie','tv') or coalesce(summary->>'title','')='' then raise exception 'Invalid confirmed title'; end if;
-    inserted_id := null;
-    insert into public.imported_list_entries(user_id,source_key,payload) values(owner,item->>'source_key',item)
-      on conflict(user_id,source_key) do nothing returning id into inserted_id;
-    if inserted_id is null then duplicates:=duplicates+1; continue; end if;
-    inserted_id:=null;
-    if p_list->>'kind'='custom' then
-      insert into public.user_custom_list_items(list_id,user_id,tmdb_id,media_type,title,poster_path)
-        values(destination,owner,(summary->>'tmdb_id')::integer,summary->>'media_type',summary->>'title',summary->>'poster_path')
-        on conflict do nothing returning id into inserted_id;
-    else
-      insert into public.list_items(list_id,user_id,tmdb_id,media_type,title,poster_path)
-        values(destination,owner,(summary->>'tmdb_id')::integer,summary->>'media_type',summary->>'title',summary->>'poster_path')
-        on conflict(list_id,tmdb_id) do nothing returning id into inserted_id;
-    end if;
-    if inserted_id is null then duplicates:=duplicates+1; else added:=added+1; end if;
-  end loop;
-  return jsonb_build_object('inserted',added,'duplicates',duplicates);
+  execute replace(def, 'public.is_premium(owner)', 'public.premium_extras_on(owner)');
+  def := pg_get_functiondef(fn);
+  if def like '%public.is_premium(owner)%' or def not like '%public.premium_extras_on(owner)%' then
+    raise exception '% was not changed as expected', fn;
+  end if;
 end $$;
 
 -- Following actors and directors, and the (hidden) season-ready alerts: the
