@@ -893,7 +893,7 @@ const SECTION_OF: Record<string, string> = {
   calendar: 'connections', imports: 'connections',
   billing: 'billing', support: 'help', legal: 'help',
 };
-const VIEW_TITLES: Record<SettingsView, string> = {
+const SETTINGS_VIEW_TITLES: Record<SettingsView, string> = {
   front: SETTINGS_VIEW.page.title,
   profile: SETTINGS_VIEW.page.sections.account.title,
   legal: SETTINGS_STAGE_B.groups.legal,
@@ -1772,7 +1772,7 @@ function LiveSettingsScreen({ view, onOpen, onDelete, onPremium, premiumRows }: 
             Back button in the header's left slot. Stage B's header puts the bell
             there too, so the two sat on top of each other (seen on an iPhone,
             22 Dec 2026). The bell is left out while hosted. */}
-        <ScreenHeaderBar title={view && view !== 'front' ? VIEW_TITLES[view] : "Settings"} showSearch={false} showNotifications={!STAGE_B_ENABLED} />
+        <ScreenHeaderBar title={view && view !== 'front' ? SETTINGS_VIEW_TITLES[view] : "Settings"} showSearch={false} showNotifications={!STAGE_B_ENABLED} />
       </GlassHeader>
 
       {/* Modals */}
