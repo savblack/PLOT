@@ -358,3 +358,10 @@ Savannah: Settings had too many layers (row, then a second screen, then a tab, t
 Front list order: account card, alerts (streaming, episodes, push), where you watch, what you watch, look and layout, Plot Premium, your data (import row), calendar, export, emails, support (bug, feedback, legal row), Sign out.
 
 Checks: mobile `tsc` clean; `pnpm run check` exit 0 (126 warnings, baseline); `copy:check` pass (1617); `test:unit` 836 + 2378 + 159 pass (run before the last picker tweak). Seen on the simulator as the free test account: the whole front list, the legal screen, back, the profile screen with reset and delete, the picker on one line. NOT exercised: any switch or save, Import your history from the new row, delete account, the paywall row, a Premium account, deep links, Dark theme, large text.
+
+## Setup card is one row with a pink round button; shorter switch lines (29 Dec, about 15:30)
+
+- `apps/mobile/components/stageB/HomeStageB.tsx` `SetupNext`: no "Step n of N"; title and sub, then a 36pt pink circle (bell for alerts, plus for the other steps, a spinner while alerts turn on), then the cross. Same circle as the plus under the Top 10 chart. Web's card still shows the step count (`H.setup.stepOf` stays for it).
+- `packages/core/copy/streamingAlerts.js`, `episodeAlerts.js`, `settingsView.js`: one short line under each Settings switch (`b683cc483`), shared with web.
+
+Checks: mobile `tsc` clean; `pnpm run check` exit 0 (126 warnings, baseline). Card seen on the simulator at step 2 (alerts). Not seen: step 1, the spinner, a tap on the bell.
