@@ -125,8 +125,8 @@ export default function HomeShelvesStageB({ todayStr, events, kinds, hideKids, w
     onOpenTitle: () => openPanel(post.tmdb_id, post.media_type, 'home_news'),
     // The publication's own link and headline, nothing of Plot's added.
     onShare: () => share({ url: post.url, title: post.headline, event: EVENTS.NEWS_POST_SHARED, eventProps: newsOpenedProps(post) }),
-    saved: watchlist.isInList(post.tmdb_id),
-    onToggleSave: canSave ? () => watchlist.toggle({ id: post.tmdb_id, media_type: post.media_type, title: post.media_title, poster_path: post.poster_path }, { source: 'home_shelf', undo: true }) : null,
+    // No onToggleSave yet: a story is to be saved to a reading list, not the
+    // watchlist (Savannah, 29 Dec 2026), and the reading list is not built.
   }));
 
   const pinnedShelves = pinned.shelves.filter(shelf => shelf.kind !== 'person').map(shelf => ({

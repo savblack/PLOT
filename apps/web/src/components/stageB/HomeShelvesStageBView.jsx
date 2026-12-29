@@ -129,7 +129,7 @@ function NewsShelf({ posts }) {
       <ul className="hb-rail">
         {posts.map(post => (
           <li key={post.key} className="hs-news-post">
-            {/* Save and Share sit on the artwork, an icon over its word (Savannah, 29 Dec
+            {/* Save, Share and Read sit on the artwork, an icon over its word (Savannah, 29 Dec
                 2026). Beside the artwork's own button, not inside it. */}
             <div className="hs-news-frame">
               <button type="button" className="hs-news-art" onClick={post.onOpenTitle} aria-label={HOME_STAGE_B.feed.open(post.title)}>
@@ -143,29 +143,27 @@ function NewsShelf({ posts }) {
               <span className="hs-news-rail">
                 {post.onToggleSave && (
                   <button type="button" className="hs-news-act" onClick={post.onToggleSave} aria-pressed={!!post.saved} aria-label={post.saved ? HOME_STAGE_B.unsave(post.title) : HOME_STAGE_B.save(post.title)}>
-                    <Icon name="bookmark" size={24} strokeWidth={1.75} filled={!!post.saved} />
+                    <Icon name="bookmark" size={18} strokeWidth={1.9} filled={!!post.saved} />
                     <span>{post.saved ? HOME_STAGE_B.feed.saved : HOME_STAGE_B.feed.save}</span>
                   </button>
                 )}
                 {post.onShare && (
                   <button type="button" className="hs-news-act" onClick={post.onShare} aria-label={NEWS.share(post.headline)}>
-                    <Icon name="upload" size={24} strokeWidth={1.75} />
+                    <Icon name="upload" size={18} strokeWidth={1.9} />
                     <span>{HOME_STAGE_B.feed.share}</span>
                   </button>
                 )}
+                {/* Read, with an arrow out of Plot. A real link, in a new tab so Home stays where it was.
+                    No noreferrer: the publication may see that the reader came from Plot. */}
+                <a className="hs-news-act" href={post.url} target="_blank" rel="noopener" onClick={post.onRead} aria-label={NEWS.opens(post.headline, post.source)}>
+                  <Icon name="arrowUpRight" size={18} strokeWidth={1.9} />
+                  <span>{NEWS.read}</span>
+                </a>
               </span>
             </div>
             <p className="hb-eyebrow">{post.source}</p>
             <h3 className="hs-news-headline">{post.headline}</h3>
             <p className="hs-news-meta">{post.meta}</p>
-            {/* Read, with an arrow out of Plot (Savannah, 29 Dec 2026). */}
-            <div className="hs-news-actions">
-              {/* No noreferrer: the publication may see that the reader came from Plot. */}
-              <a className="hs-news-link" href={post.url} target="_blank" rel="noopener" onClick={post.onRead} aria-label={NEWS.opens(post.headline, post.source)}>
-                {NEWS.read}
-                <Icon name="arrowUpRight" size={16} strokeWidth={2.25} />
-              </a>
-            </div>
           </li>
         ))}
       </ul>

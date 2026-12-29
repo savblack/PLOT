@@ -419,3 +419,10 @@ Savannah sent a picture of the Save and Share stack from Home's picture cards (a
 - Web: `.hs-news-frame`, `.hs-news-rail`, `.hs-news-act` in `HomeShelvesStageBView.jsx` and `HomeShelvesStageB.css`; the scrim is `.hs-news-art::after`.
 
 Checks: mobile `tsc` clean; `pnpm run check` exit 0 (127 warnings); `copy:check` pass; `HomeStageB.stories.jsx` 14 of 14. Web seen in Storybook (`mockups/news-actions-2.html`). On the simulator the shelf was half under the tab bar in the one picture taken, so the iPhone rail is NOT seen yet. Unit tests not rerun after this commit.
+
+## News cards: Read on the artwork too, smaller; Save waits for a reading list (29 Dec, about 20:40)
+
+- Savannah: Read belongs on the artwork with the others, and all of them smaller. Done on both apps: 18px icons, 11px labels, the stack centred on the trailing side. The Read row under the text is gone (`newsAction`, `newsActionLabel` on iPhone; `.hs-news-act` on web, where Read is still a real link in a new tab).
+- Savannah, same turn: "saves on articles should be added to a reading list not a watchlist". There is no reading list. The watchlist Save is therefore OFF the news cards on both apps (the web view still accepts `onToggleSave`/`saved`; nothing passes them). OPEN, waiting for her answer: build a reading list (needs a new table, so a production migration on merge, and a place to show it).
+
+Checks: mobile `tsc` clean; `pnpm run check` exit 0 (127 warnings); `copy:check` pass; `HomeStageB.stories.jsx` 14 of 14. Web seen in Storybook (`mockups/news-actions-3.html`). iPhone NOT seen. Unit tests not rerun.

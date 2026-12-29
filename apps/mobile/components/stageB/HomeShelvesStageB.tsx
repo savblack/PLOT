@@ -127,12 +127,8 @@ export default function HomeShelvesStageB({
     onOpenTitle: () => open(post.tmdb_id, post.media_type),
     // The publication's own link and headline, nothing of Plot's added.
     actions: [
-      // Not on a read-only account, unless it is there to be taken off.
-      ...(screenReadOnly && !watchlist.isInList(post.tmdb_id) ? [] : [{
-        icon: 'bookmark' as const, label: watchlist.isInList(post.tmdb_id) ? HOME_STAGE_B.feed.saved : P.save, filled: watchlist.isInList(post.tmdb_id),
-        spoken: watchlist.isInList(post.tmdb_id) ? HOME_STAGE_B.unsave(post.media_title) : HOME_STAGE_B.save(post.media_title),
-        onPress: () => { void watchlist.toggle({ id: post.tmdb_id, media_type: post.media_type, title: post.media_title, poster_path: post.poster_path }, { source: 'home_shelf' }); },
-      }]),
+      // No Save yet: a story is to be saved to a reading list, not the watchlist
+      // (Savannah, 29 Dec 2026), and the reading list is not built.
       {
         icon: 'upload' as const, label: P.share, spoken: NEWS.share(post.headline),
         onPress: () => { void shareLink({ url: post.url, title: post.headline, event: EVENTS.NEWS_POST_SHARED, eventProps: newsOpenedProps(post) }); },

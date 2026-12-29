@@ -763,8 +763,6 @@ same shape:
 | `news_post_opened` | A post's "Read" link was opened | `source_id` (the publication, such as `deadline`), `tmdb_id`, `media_type` |
 | `news_post_shared` | A post's Share button sent or copied the link to the publication's article | the same three, plus `method` (`share` or `copy`) |
 
-A post's bookmark saves the title the story is about. It is an ordinary watchlist save with the `home_shelf` source, not a news event.
-
 On web it fires on the click of the link, which opens the article in a new
 tab. On iPhone it fires after the in-app browser has opened. The headline and
 the link are never sent. Opening the title from a post's picture is the usual
