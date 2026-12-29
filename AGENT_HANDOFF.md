@@ -344,3 +344,17 @@ Savannah: "yes remove from bottom of home". Also settled: the JustWatch line sta
 Checks: mobile `tsc` clean; `pnpm run check` exit 0 (126 warnings, baseline); `copy:check` pass; `test:unit` 836 + 2378 + 159 pass. NOT seen on the simulator: the live server stopped at 22:15 on 28 Dec and has not been restarted. Owed a look: the Settings row opening the sheet, Home with no link, the tighter Up next rows, the enhanced search gone.
 
 Two threads write here (`thr_d8aek5989c` and `thr_karxq2dp89`). Run `git pull --rebase` on this branch before every commit.
+
+## iPhone Settings is one list (29 Dec, about 14:15)
+
+Savannah: Settings had too many layers (row, then a second screen, then a tab, then a row). She approved the single-list mock-up (`mockups/settings-rethink.html` in thread storage) with two changes: the risky rows move off the front page, and Sign out is last.
+
+- `apps/mobile/app/(app)/settings.tsx`: `LiveSettingsScreen` takes `view` (`front` | `profile` | `legal` | `connections`), `onOpen`, `onDelete`, `onPremium`, `premiumRows`. Its groups are now blocks shown by `shows(block)`: `VIEW_BLOCKS[view]` under Stage B, `SECTION_OF[block] === active.id` when the chips choose (Stage B off, unchanged behaviour, block order within a section differs slightly). Under a view there are no chips, no search field and no section heading. The account card opens `profile`. The account group was split into profile rows and a "Look and layout" group; Support was split into its two actions and a legal group. The Light, Dark, System picker no longer wraps at standard text sizes.
+- `apps/mobile/components/stageB/SettingsStageB.tsx`: no card list of its own any more. It hosts `Live` at one view, draws the back chevron, builds the Premium rows (See what you get, Manage subscription, What you track, People you follow) and owns the paywall, FreePlanChangeSheet, DeleteAccountStageB, the follow offer and Import your history. Old links: `?section=connections` opens Import your history, `account` and `privacy` open the profile screen, `?premium=1` opens the paywall, `?source=` opens the import controls, anything else is the list.
+- `packages/core/copy/settingsStageB.js`: `groups.look`, `groups.legal`.
+- `packages/core/settingsStageB.js` is unchanged; web still reads `settingsStageBGroups`. The iPhone no longer calls it (only the data groups under Import your history).
+- Web Settings untouched (Savannah did not answer; my recommendation was to leave it).
+
+Front list order: account card, alerts (streaming, episodes, push), where you watch, what you watch, look and layout, Plot Premium, your data (import row), calendar, export, emails, support (bug, feedback, legal row), Sign out.
+
+Checks: mobile `tsc` clean; `pnpm run check` exit 0 (126 warnings, baseline); `copy:check` pass (1617); `test:unit` 836 + 2378 + 159 pass (run before the last picker tweak). Seen on the simulator as the free test account: the whole front list, the legal screen, back, the profile screen with reset and delete, the picker on one line. NOT exercised: any switch or save, Import your history from the new row, delete account, the paywall row, a Premium account, deep links, Dark theme, large text.
