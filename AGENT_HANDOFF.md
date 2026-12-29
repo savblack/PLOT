@@ -464,3 +464,15 @@ Savannah: "do all of these" (the five follow-ups).
 Checks on the merged tree: mobile `tsc` clean; `pnpm run check` exit 0 (127 warnings); `copy:check` pass; `test:unit` 865 + 2402 + 159; `edge:check` clean; `migrations:check` and `migrations:contract` pass; `staging:test -- news-saves` passes. Full Storybook run 172 of 173: `SmartLists > Free At Five Lists` failed (third time on a full run today), in files identical to `main`; alone it passed twice (9 of 9). Treat as a flake under load, but it is not explained.
 
 Not seen after this merge: the simulator (code copied to the simulator worktree, app not reopened), the website in a browser.
+
+## Settings tidy from the simulator (29 Dec, about 23:00)
+
+Savannah, four notes while using Settings on the simulator:
+
+- No line under the two episode alert switches (`2c2dd0588`): `inAppHint` and `phoneHint` removed from `packages/core/copy/episodeAlerts.js`; both apps. `phoneNeedsInApp` stays, it says why a switch is disabled.
+- "Episode alerts on my phone" is redundant beside the first switch and Push notifications. It is now drawn only for someone who has it OFF (and for the rest of that visit), so it can be turned back on. `episode_push` in the database is untouched and still honored. `apps/mobile/app/(app)/settings.tsx` `EpisodeAlertsSettings`, `apps/web/src/components/EpisodeAlertsSettings.jsx`. My reading of "kinda redundant": she did not say "remove it" in so many words.
+- Themes heading: a small "Premium" chip (accent-dim pill) in place of "· Premium" in the label, iPhone only (`labelWithChip`, `premiumChip`). Web already shows its Premium mark there.
+- App icons: only the four wordmark icons, labeled Charcoal, Cream, Pink, Sage (`apps/mobile/lib/appIcons.ts`). The four "mark" icons stay in `app.json` and the assets, so an installed app using one keeps it; none shows as Selected for that person until they pick another.
+- She asked why the episode alert is a day late: explained (TMDB gives a date, not a time; the exact-time job was removed on 18 Dec in #2014). Offered same-day alerts for streaming shows as new work; no answer yet.
+
+Checks: mobile `tsc` clean; `pnpm run check` exit 0 (127 warnings); `copy:check` pass (1620). Unit tests passed on the first of these commits, not rerun after the last three. NOT seen on the simulator (she was using it).

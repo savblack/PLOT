@@ -299,6 +299,13 @@ function StreamingAlertsSettings({ userId }: { userId: string | null }) {
 function EpisodeAlertsSettings({ userId }: { userId: string | null }) {
   const S = EPISODE_ALERTS.settings;
   const alerts = useEpisodeAlertSettings(userId);
+  // "Episode alerts on my phone" repeats what the first switch and Push
+  // notifications already say (Savannah, 29 Dec 2026), so it is not drawn for
+  // the usual case, where it is on. It stays for anyone who has it off, and for
+  // the rest of this visit once seen, so it can be turned back on and does not
+  // vanish under a finger. The stored choice is untouched.
+  const [phoneRow, setPhoneRow] = useState(false);
+  if (userId && !alerts.loading && !alerts.unread && !alerts.phone && !phoneRow) setPhoneRow(true);
   if (!userId || alerts.loading) return null;
   const change = async (setting: 'in_app' | 'phone', on: boolean) => {
     const ok = await (setting === 'in_app' ? alerts.setInApp(on) : alerts.setPhone(on));
@@ -314,12 +321,14 @@ function EpisodeAlertsSettings({ userId }: { userId: string | null }) {
         label={S.inAppLabel}
         trailing={<Toggle value={alerts.inApp} onValueChange={(next) => { void change('in_app', next); }} disabled={alerts.busy || alerts.unread} accessibilityLabel={S.inAppLabel} />}
       />
+      {phoneRow ? (
       <SettingsRow
         icon={null}
         label={S.phoneLabel}
         description={phoneBlocked ? S.phoneNeedsInApp : undefined}
         trailing={<Toggle value={alerts.phone && !phoneBlocked} onValueChange={(next) => { void change('phone', next); }} disabled={alerts.busy || alerts.unread || phoneBlocked} accessibilityLabel={S.phoneLabel} />}
       />
+      ) : null}
       {alerts.error ? <SettingsRow icon={null} label={EPISODE_ALERTS.error} /> : null}
     </SettingsGroup>
   );
@@ -1396,7 +1405,11 @@ function LiveSettingsScreen({ view, onOpen, onDelete, onPremium, premiumRows }: 
           {/* Premium themes and app icons are hidden with CUSTOM_LOOKS_ENABLED.
               Light, Dark and System above and Customize Home below stay. */}
           {CUSTOM_LOOKS_ENABLED && <><View style={styles.themeFamily}>
-            <Text style={styles.rowLabel}>{A.themesLabel}{premium ? '' : ` · ${APP_SHELL.premium}`}</Text>
+            {/* A small chip, not "· Premium" in the label (Savannah, 29 Dec 2026). */}
+            <View style={styles.labelWithChip}>
+              <Text style={styles.rowLabel}>{A.themesLabel}</Text>
+              {premium ? null : <View style={styles.premiumChip}><Text style={styles.premiumChipText}>{APP_SHELL.premium}</Text></View>}
+            </View>
             <Text style={styles.rowDescription}>{premium ? A.themesHint : A.themesLockedHint}</Text>
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.swatches} accessibilityRole="radiogroup" accessibilityLabel={A.themesOptionsLabel}>
               {THEME_FAMILIES.map(id => {
@@ -1907,6 +1920,9 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
   rowRightUnderLabel: { paddingLeft: 28 + spacing.md },
   rowValueStacked: { flexShrink: 1, maxWidth: '100%' },
   rowDescription: { fontFamily: fontFamily.sans, fontSize: fontSize.xs, color: colors.textMuted, marginTop: 2 },
+  labelWithChip: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  premiumChip: { paddingHorizontal: 8, paddingVertical: 2, borderRadius: 999, backgroundColor: colors.accentDim },
+  premiumChipText: { fontFamily: fontFamily.sansMedium, fontSize: fontSize.xs, lineHeight: 14, color: colors.textPrimary },
   rowValue: { fontFamily: fontFamily.sans, fontSize: fontSize.xs, color: colors.textMuted, maxWidth: 160 },
   // Appearance segmented rail — mirrors web .settings-theme-tabs
   themeTabs: {
