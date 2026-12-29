@@ -143,6 +143,12 @@ not play video, and it does not sell or deliver books or games.
 - If a menu path above changes (Settings rows), update this text in the same
   pull request.
 - Send a test email to reports@theplot.tv and confirm it arrives.
+- Once the build has profiles and follows: check with a read-only query on
+  production that `@plotreader` still follows `@plotreview` (accepted). A
+  reviewer who tested Block in the last submission removed that follow, and
+  Unblock does not put it back, so the Followers button the notes point to
+  would be missing. Putting the follow back is a production write and needs
+  Savannah's yes.
 - There is no Android build. Mobile is iPhone only.
 
 ## Before the first build with profiles and follows
@@ -151,15 +157,24 @@ not play video, and it does not sell or deliver books or games.
 28 Dec 2026. The build with Apple now (1.10.0, build 20) has them off. Before
 the next build is submitted:
 
-- Replace the USER-GENERATED CONTENT paragraph in the block above, and in App
-  Store Connect, with the draft below. It was written on 28 Dec 2026 from the
-  code on `main` (the labels are the app's own: `MODERATION.reportAction`,
-  `MODERATION.blockAction`, `MODERATION.blockedTitle`). **It has not been
-  followed on a simulator yet.** Follow it on the build being submitted first
-  and correct any step that differs.
+- Replace the FINDING SETTINGS and USER-GENERATED CONTENT paragraphs in the
+  block above, and in App Store Connect, with the draft below. Every step was
+  followed on 29 Dec 2026 on a simulator running that day's `main` against
+  Staging, with a test account that had one follower. Three things differed
+  from the first draft and are corrected here: the fourth tab is now Profile,
+  not Library; Blocked accounts is under Settings > Data & privacy; and Block
+  did nothing at all until the menu fix in the same pull request as this
+  note, so **the build submitted must include that fix**. Not followed: the
+  photo check (its function is not deployed on Staging) and the production
+  demo accounts themselves. Follow the steps once more on the build being
+  submitted, signed in as `@plotreview`.
 
   ```
   A second account, @plotreader, already follows the demo account.
+
+  FINDING SETTINGS
+  Tap the Profile tab at the bottom right, then the gear at the top right.
+  The Settings paths below start from there.
 
   USER-GENERATED CONTENT (Guideline 1.2)
   People can make their profile public and follow each other. A profile shows a
@@ -168,21 +183,28 @@ the next build is submitted:
 
   Filtering: the server screens usernames, names, bios, profile links and
   list names when they are saved and refuses objectionable text. To see it,
-  open your profile, tap Edit profile, change the name to "Admin" and save.
-  Profile photos are checked automatically on upload and removed if they show
-  sexual content, graphic violence or self-harm.
+  tap the Profile tab, then your picture at the top left to open your profile.
+  Tap Edit profile, change the name to "Admin" and tap Save. The app answers
+  "That isn’t allowed on Plot. Please change it and try again." Profile photos
+  are checked automatically on upload and removed if they show sexual content,
+  graphic violence or self-harm.
 
-  Reporting and blocking: tap the Library tab, then your picture at the top
+  Reporting and blocking: tap the Profile tab, then your picture at the top
   left to open your profile. Tap Followers, then the "..." button next to
-  @plotreader, or tap @plotreader and use the "..." button at the top of that
-  profile. The menu offers Report and Block. Reports reach the team by email
-  and are actioned within 24 hours. Blocked accounts are listed under
-  Settings > Blocked accounts, where a block can be undone.
+  @plotreader, or tap @plotreader and use the "..." button at the top right of
+  that profile. The menu offers Report and Block. Report asks for a reason and
+  can block the account at the same time. Reports reach the team by email and
+  are actioned within 24 hours. Blocked accounts are listed under Settings >
+  Data & privacy > Blocked accounts, where a block can be undone with Unblock.
 
   Community rules: Settings > Help & about > Community Standards, or
   https://theplot.tv/community
   ```
 
+- Blocking removes the follow between the two accounts, and Unblock does not
+  put it back. A reviewer who blocks `@plotreader` leaves `@plotreview` with no
+  followers, so the Followers button disappears for the next reviewer. The
+  submission checklist above has the check for this.
 - `@plotreader` exists on production since 29 Dec 2026 (Savannah said yes):
   `savannah+appreview2@theplot.tv`, name "Plot Reader", public, and it follows
   `@plotreview` (accepted). Its password was random and not kept; the reviewer
