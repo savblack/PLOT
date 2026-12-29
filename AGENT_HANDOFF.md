@@ -496,3 +496,7 @@ Savannah: "apply all of this to the website" (the four iPhone-only items I had l
 Note for review: AGENTS.md says the two apps share behavior, not screens. This is the owner asking for the website's layout to follow iPhone's, so it was done; the Figma "Web / Settings" frame with the left menu no longer matches the code.
 
 Checks: `pnpm run check` exit 0 (127 warnings); `copy:check` pass; unit tests 865 + 2402 + 159 pass (three `settingsStageB.test.js` expectations updated for the new row); mobile `tsc` clean; Storybook `SettingsStageB` and `HomeStageB` stories 18 of 18. Seen in Storybook pictures: Settings list at 1280px, setup card at 1280px and 390px. NOT seen: the real website signed in, the Customize Home row actually opening the sheet on Home, the Premium chip (no story draws the live Themes rows), Dark theme. The full Storybook run was not repeated.
+
+## For You poster: no cards behind it (30 Dec, about 01:25)
+
+Savannah: "remove this layered effect entirely". Web only (iPhone's For You card never had it): the two `.hb-foryou-peek` cards behind the poster are gone from `HomeStageBView.jsx` and `HomeStageB.css`, and so is the 4 degree tilt on desktop, which only made sense as part of the stack (my call; she named the layers, not the tilt). Checks: `pnpm run check` exit 0; `HomeStageB` stories 14 of 14. Not seen in a picture.

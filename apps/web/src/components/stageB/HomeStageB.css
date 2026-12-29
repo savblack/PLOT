@@ -287,14 +287,6 @@
 .hb-foryou-next--wide { display: none; }
 .hb-foryou-stack { grid-area: stack; position: relative; width: 96px; }
 .hb-foryou-stack .hb-cover { position: relative; }
-.hb-foryou-peek {
-  position: absolute;
-  inset: 0;
-  border-radius: var(--radius-md);
-  background: rgba(255, 255, 255, 0.28);
-  transform: translate(8px, -4px);
-}
-.hb-foryou-peek--far { background: rgba(255, 255, 255, 0.14); transform: translate(16px, -8px); }
 @media (max-width: 1023px) {
   /* The reason and buttons run under the cover on phones. */
   .hb-foryou-copy { display: contents; }
@@ -336,9 +328,8 @@
   .hb-foryou-hint { display: inline; }
   .hb-foryou-next--wide { display: inline; }
   .hb-foryou-next--narrow { display: none; }
-  .hb-foryou-stack { width: 190px; transform: rotate(4deg); margin-right: 24px; }
-  .hb-foryou-peek { transform: translate(-20px, -8px); }
-  .hb-foryou-peek--far { transform: translate(-40px, -16px); }
+  /* One flat poster: no cards behind it and no tilt (Savannah, 30 Dec 2026). */
+  .hb-foryou-stack { width: 190px; margin-right: 24px; }
 }
 
 @media (prefers-reduced-motion: no-preference) {

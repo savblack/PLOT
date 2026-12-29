@@ -164,8 +164,6 @@ function ForYouCard({ forYou, kinds }) {
         </div>
       </div>
       <div className="hb-foryou-stack" aria-hidden="true">
-        {forYou.hasNext && <span className="hb-foryou-peek hb-foryou-peek--far" />}
-        {forYou.hasNext && <span className="hb-foryou-peek" />}
         <Cover path={item.poster_path} src={item.coverUrl} title={item.title} kind={forYou.kindLabel ?? kinds[forYou.kindOf(item)]} />
       </div>
     </section>
