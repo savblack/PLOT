@@ -6,8 +6,8 @@
  * decides which of them to show and hands each its data and its actions; this
  * file only draws them, so every card on the page looks like its neighbours.
  */
-import { ReactNode, useMemo, useState } from 'react';
-import { Image, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Animated, Dimensions, Image, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { HOME_STAGE_B } from '@plot/core/copy/homeStageB.js';
 import { NEWS } from '@plot/core/copy/news.js';
@@ -274,12 +274,47 @@ export type NewsTile = {
  * One post per card: Plot's artwork for the title (opens the title), then the
  * publication's name, its headline in full and the link to its article.
  */
-export function NewsShelf({ posts }: { posts: NewsTile[] }) {
+// How often, at most, the shelf's place on screen is measured while Home scrolls.
+const NEWS_SEEN_CHECK_MS = 200;
+
+/**
+ * `onSeen` is called once, when half the shelf is on screen. `scrollY` is
+ * Home's scroll position: the shelf sits well down the page, so it is measured
+ * as the page moves (and once when it is laid out).
+ */
+export function NewsShelf({ posts, scrollY, onSeen }: { posts: NewsTile[]; scrollY?: Animated.Value; onSeen?: () => void }) {
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
-  if (posts.length === 0) return null;
+  const shelfRef = useRef<View>(null);
+  const seen = useRef(false);
+  const onSeenRef = useRef(onSeen);
+  useEffect(() => { onSeenRef.current = onSeen; }, [onSeen]);
+  const check = useCallback(() => {
+    if (seen.current) return;
+    shelfRef.current?.measureInWindow((_x, y, _width, height) => {
+      if (seen.current || !(height > 0)) return;
+      const middle = y + height / 2;
+      if (middle <= 0 || middle >= Dimensions.get('window').height) return;
+      seen.current = true;
+      onSeenRef.current?.();
+    });
+  }, []);
+  const shown = posts.length > 0;
+  useEffect(() => {
+    if (!shown || !scrollY) return undefined;
+    let last = 0;
+    const id = scrollY.addListener(() => {
+      if (seen.current) return;
+      const now = Date.now();
+      if (now - last < NEWS_SEEN_CHECK_MS) return;
+      last = now;
+      check();
+    });
+    return () => scrollY.removeListener(id);
+  }, [shown, scrollY, check]);
+  if (!shown) return null;
   return (
-    <View style={styles.shelf}>
+    <View ref={shelfRef} style={styles.shelf} onLayout={check} collapsable={false}>
       <View style={styles.shelfHead}>
         <View style={styles.shelfTitles}>
           <Text style={styles.shelfTitle} accessibilityRole="header" numberOfLines={2}>{NEWS.title}</Text>

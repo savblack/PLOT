@@ -16,7 +16,7 @@
  * Customize link at the foot of the page opens CustomizeHomeSheet.
  */
 import { ReactNode, useMemo, useState } from 'react';
-import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { type Animated, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { useRouter, type Href } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
 import { stageBShelfSlots } from '@plot/core/homeLayout.js';
@@ -29,7 +29,7 @@ import { useDiscover } from '@plot/core/useDiscover.js';
 import { chartsForServices, usePlatformCharts } from '@plot/core/usePlatformCharts.js';
 import { shortDayMonth } from '@plot/core/date.js';
 import { useNews } from '@plot/core/useNews.js';
-import { newsMetaLine, newsOpenedProps } from '@plot/core/news.js';
+import { countNewsShelfSeen, newsMetaLine, newsOpenedProps } from '@plot/core/news.js';
 import { outThisWeek, weekdayShort } from '@plot/core/homeStageB.js';
 import { HOME_STAGE_B } from '@plot/core/copy/homeStageB.js';
 import { SHARING } from '@plot/core/copy/sharing.js';
@@ -67,8 +67,10 @@ function weekDays(todayStr: string, eventDates: Set<string>) {
 }
 
 export default function HomeShelvesStageB({
-  hideKids, todayStr, events, upNextRows, forYou, outThisWeekShelf, reminders, onPickServices,
+  hideKids, todayStr, events, upNextRows, forYou, outThisWeekShelf, reminders, onPickServices, scrollY,
 }: {
+  /** Home's scroll position, so the news shelf can tell when it has come on screen. */
+  scrollY?: Animated.Value;
   /** Opens the services picker, from the Top 10 chart's banner. */
   onPickServices: () => void;
   hideKids: boolean;
@@ -242,7 +244,7 @@ export default function HomeShelvesStageB({
         />
       ) : null}
 
-      <NewsShelf posts={news} />
+      <NewsShelf posts={news} scrollY={scrollY} onSeen={() => countNewsShelfSeen({ userId, posts: newsPosts, track })} />
       {at(0)}
       {at(1)}
 

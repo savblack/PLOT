@@ -7,7 +7,7 @@
 //
 // Mobile: apps/mobile/components/stageB/HomeShelvesStageB.tsx (the same
 // sections and the same words from @plot/core/copy/homeStageB.js).
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { HOME_STAGE_B } from '@plot/core/copy/homeStageB.js';
 import { DISCOVER_VIEW } from '@plot/core/copy/discoverView.js';
 import { HOME_STAGE_B_SHELVES } from '@plot/core/homeLayout.js';
@@ -121,10 +121,25 @@ function OnThisDayPanel({ day }) {
 // In the news: the publication's own headline and a link straight to its
 // article, which opens in a new tab so Home stays where it was. The artwork
 // is Plot's, for the title the story is about, and opens that title here.
-function NewsShelf({ posts }) {
-  if (!posts.length) return null;
+// `onSeen` is called once, when half the shelf has scrolled on screen.
+function NewsShelf({ posts, onSeen }) {
+  const shelfRef = useRef(null);
+  const shown = posts.length > 0;
+  useEffect(() => {
+    const shelf = shelfRef.current;
+    if (!shown || !onSeen || !shelf || typeof IntersectionObserver === 'undefined') return undefined;
+    const observer = new IntersectionObserver((entries) => {
+      if (!entries.some(entry => entry.isIntersecting)) return;
+      observer.disconnect();
+      onSeen();
+    }, { threshold: 0.5 });
+    observer.observe(shelf);
+    return () => observer.disconnect();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- onSeen is a new function each render; the shelf is watched once
+  }, [shown]);
+  if (!shown) return null;
   return (
-    <section className="hb-shelf" aria-labelledby="hs-news">
+    <section ref={shelfRef} className="hb-shelf" aria-labelledby="hs-news">
       <ShelfHeader id="hs-news" title={NEWS.title} sub={NEWS.sub} />
       <ul className="hb-rail">
         {posts.map(post => (
@@ -254,11 +269,12 @@ function ChartPanel({ platforms, onOpen, onPickServices }) {
  *   pinned?: { key: string, label: string, empty: string, items: any[] }[],
  *   news?: { key: string, source: string, headline: string, meta: string, url: string, title: string,
  *     backdropPath: string | null, posterPath: string | null, onRead: () => void, onOpenTitle: () => void }[],
+ *   onNewsSeen?: () => void,
  * }} props  Each shelf item is `{ item, kind, meta }`. `slots` says which movable
  *   shelf (weekly, streaming, anticipated, platforms) fills each movable place
  *   in order, null for a hidden one (@plot/core/homeLayout.js stageBShelfSlots).
  */
-export default function HomeShelvesStageBView({ library, shelves, onThisDay, week, platforms, cards, onOpenTitle, slots = DEFAULT_SLOTS, pinned = [], news = [], onCustomize, onPickServices = undefined }) {
+export default function HomeShelvesStageBView({ library, shelves, onThisDay, week, platforms, cards, onOpenTitle, slots = DEFAULT_SLOTS, pinned = [], news = [], onNewsSeen = undefined, onCustomize, onPickServices = undefined }) {
   const movable = {
     weekly: <PosterShelf key="weekly" id="hs-weekly" title={P.weekly.title} sub={P.weekly.sub} items={shelves.weekly} cards={cards} />,
     streaming: <PosterShelf key="streaming" id="hs-streaming" title={P.streaming.title} sub={P.streaming.sub} items={shelves.streaming} cards={cards} />,
@@ -279,7 +295,7 @@ export default function HomeShelvesStageBView({ library, shelves, onThisDay, wee
       {library && <LibraryPanel library={library} />}
       <PosterShelf id="hs-top-tv" title={P.topTv.title} sub={P.topTv.sub} items={shelves.topTv} cards={cards} />
       {onThisDay && <OnThisDayPanel day={onThisDay} />}
-      <NewsShelf posts={news} />
+      <NewsShelf posts={news} onSeen={onNewsSeen} />
       <PosterShelf id="hs-cinema" title={P.cinema.title} sub={P.cinema.sub} items={shelves.cinema} cards={cards} />
       {at(0)}
       {at(1)}
