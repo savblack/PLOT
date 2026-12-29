@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {
   MIN_VOTES_CATEGORY, MIN_VOTES_QUOTED, NEWS_SOURCES,
   NEWS_HEADLINE_MAX, NEWS_URL_MAX,
-  decodeEntities, headlineCandidates, isSourceUrl, parseFeed, plainText, selectNewsMatch, skipReason, storedHeadline,
+  decodeEntities, headlineCandidates, isSourceUrl, parseFeed, plainText, preferCurrentMatch, selectNewsMatch, skipReason, storedHeadline,
 } from '../../../../supabase/functions/_shared/newsFeed.js';
 
 // News on Home. The bar is that a headline shown with the wrong title's artwork
@@ -211,4 +211,51 @@ test('a current one-word label still counts once it is established', () => {
 test('between two titles of the same name the more popular one wins', () => {
   const results = [hit({ id: 1, popularity: 5 }), hit({ id: 2, media_type: 'movie', name: undefined, title: 'Harbor', release_date: '2026-06-01', popularity: 80 })];
   assert.equal(selectNewsMatch(results, QUOTED, NOW)?.id, 2);
+});
+
+// The three below pin what the first production run (2026-12-28) got wrong.
+// Ids are small made-up numbers, not TMDB ids.
+test('a headline naming a season prefers the show that could be on that season', () => {
+  const [candidate] = headlineCandidates({ headline: 'Everything We Know About \u2018Night Ferry\u2019 Season 3 So Far', categories: [] });
+  assert.equal(candidate.season, 3);
+  assert.equal(headlineCandidates({ headline: '\u2018Night Ferry\u2019 Season Two Sets a Date', categories: [] })[0].season, 2);
+  assert.equal(headlineCandidates({ headline: '\u2018Night Ferry\u2019 Sets a Date', categories: [] })[0].season, null);
+  const longRunning = hit({ name: 'Night Ferry', id: 1, first_air_date: '1999-10-20', vote_count: 5000, popularity: 90 });
+  const newer = hit({ name: 'Night Ferry', id: 2, first_air_date: '2023-08-31', vote_count: 2000, popularity: 30 });
+  assert.equal(selectNewsMatch([longRunning, newer], candidate, NOW)?.id, 2);
+  // With no season named, the more popular one still wins.
+  assert.equal(selectNewsMatch([longRunning, newer], { ...candidate, season: null }, NOW)?.id, 1);
+  // A season that only the long-running show could be on leaves it in.
+  assert.equal(selectNewsMatch([longRunning], candidate, NOW)?.id, 1);
+});
+
+test('several little-known current titles of one name settle nothing', () => {
+  const candidate = { text: 'Lantern Road', quoted: true, labelled: false };
+  const unknown = (id, date) => ({ id, media_type: 'movie', title: 'Lantern Road', release_date: date, vote_count: 0, popularity: 0.2 });
+  assert.equal(selectNewsMatch([unknown(1, '2026-07-11')], candidate, NOW)?.id, 1);
+  assert.equal(selectNewsMatch([unknown(1, '2026-07-11'), unknown(2, ''), unknown(3, '2026-09-20')], candidate, NOW), null);
+  // One that stands well clear of its namesakes is believed; a small lead is not.
+  const led = (id, popularity) => ({ ...unknown(id, '2026-12-25'), popularity });
+  assert.equal(selectNewsMatch([led(1, 2.8), led(2, 22)], candidate, NOW)?.id, 2);
+  assert.equal(selectNewsMatch([led(1, 9), led(2, 22)], candidate, NOW), null);
+  assert.equal(selectNewsMatch([led(1, 0.02), led(2, 0.2)], candidate, NOW), null);
+  // Old ones of the same name do not count against the one current title.
+  assert.equal(selectNewsMatch([unknown(1, '2026-07-11'), unknown(2, '2019-01-01')], candidate, NOW)?.id, 1);
+  // An established one is still believed among little-known namesakes.
+  const known = { ...unknown(4, '2026-03-01'), vote_count: MIN_VOTES_QUOTED };
+  assert.equal(selectNewsMatch([unknown(1, '2026-07-11'), unknown(2, ''), known], candidate, NOW)?.id, 4);
+});
+
+test('a shortened name found as an old title under its label yields to a current title of the name as written', () => {
+  const candidates = headlineCandidates({ headline: '\u2018Lantern\u2019 Premiere Sets a Ratings Record', categories: ['Lantern and the Long Road'] });
+  assert.deepEqual(candidates.map(c => [c.text, c.expanded, c.short]), [['Lantern and the Long Road', true, false], ['Lantern', false, true]]);
+  const oldFilm = { id: 1, media_type: 'movie', title: 'Lantern and the Long Road', release_date: '2001-11-16', vote_count: 30000 };
+  const newShow = { id: 2, media_type: 'tv', name: 'Lantern', first_air_date: '2026-12-25', vote_count: 300 };
+  const newFilm = { id: 3, media_type: 'movie', title: 'Lantern and the Long Road', release_date: '2026-12-16', vote_count: 900 };
+  assert.equal(preferCurrentMatch(oldFilm, newShow, NOW)?.id, 2);
+  assert.equal(preferCurrentMatch(newFilm, newShow, NOW)?.id, 3);
+  assert.equal(preferCurrentMatch(oldFilm, null, NOW)?.id, 1);
+  assert.equal(preferCurrentMatch(oldFilm, { ...newShow, first_air_date: '1996-01-01' }, NOW)?.id, 1);
+  assert.equal(preferCurrentMatch(null, newShow, NOW)?.id, 2);
+  assert.equal(preferCurrentMatch(null, null, NOW), null);
 });

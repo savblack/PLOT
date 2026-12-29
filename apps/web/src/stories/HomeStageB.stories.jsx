@@ -11,6 +11,7 @@ import { tmdb } from '@plot/core/tmdb.js';
 import { ONBOARDING_FLOW } from '../copy/onboardingFlow.js';
 import { HOME_STAGE_B } from '@plot/core/copy/homeStageB.js';
 import { FOR_YOU } from '@plot/core/copy/forYou.js';
+import { NEWS } from '@plot/core/copy/news.js';
 import { STATE_STAGE_B } from '@plot/core/copy/stateStageB.js';
 import { deriveHomeSetup } from '@plot/core/homeStageB.js';
 import { pickKind } from '@plot/core/onboardingPick5.js';
@@ -73,7 +74,7 @@ const PICKS = [
   { item: show(52, 'Open Water'), reason: H.forYou.popular, detail: '' },
 ];
 
-function Preview({ mode, titlesCount = 0, servicesCount = 0, alertsOn = false, slots = undefined, look = null, pinned = undefined, readOnly = false, withMedia = false, lockedPick = null }) {
+function Preview({ mode, titlesCount = 0, servicesCount = 0, alertsOn = false, slots = undefined, look = null, pinned = undefined, readOnly = false, withMedia = false, lockedPick = null, news = undefined }) {
   const [saved, setSaved] = useState(() => new Set());
   const [count, setCount] = useState(titlesCount);
   const [services, setServices] = useState(servicesCount);
@@ -135,6 +136,7 @@ function Preview({ mode, titlesCount = 0, servicesCount = 0, alertsOn = false, s
             onPickServices={services === 0 ? () => setServices(2) : undefined}
             slots={slots}
             pinned={pinned}
+            news={news}
             onCustomize={noop}
           />
         )}
@@ -318,6 +320,52 @@ export const ReturningCompactPinned = {
 };
 export const ReturningListStyle = {
   render: () => <Preview mode="returning" titlesCount={12} servicesCount={3} look={{ density: 'comfy', cardStyle: 'list' }} />,
+};
+
+// "In the news": a publication's headline and link beside Plot's own artwork.
+// Made-up headlines and titles; example.com stands in for the publication.
+const newsPost = (key, source, headline, title, meta, handlers = {}) => ({
+  key, source, headline, title, meta, url: `https://example.com/story-${key}`,
+  backdropPath: null, posterPath: null, onRead: noop, onOpenTitle: noop, ...handlers,
+});
+export const ReturningWithNews = {
+  tags: ['interaction-test'],
+  args: { onRead: fn(), onOpenTitle: fn() },
+  render: (args) => (
+    <Preview
+      mode="returning" titlesCount={12} servicesCount={3}
+      news={[
+        newsPost('1', 'Example Trade', 'Quiet Days is renewed for a third season before its second has aired', 'Quiet Days', 'Quiet Days · 2026 · TV', { onRead: args.onRead, onOpenTitle: args.onOpenTitle }),
+        newsPost('2', 'Example Daily', 'Harbor Lights moves its release up two weeks to open in March', 'Harbor Lights', 'Harbor Lights · 2027 · Movie'),
+        newsPost('3', 'Example Trade', 'Night Shift adds three to its cast as filming begins', 'Night Shift', 'Night Shift · 2027 · TV'),
+      ]}
+    />
+  ),
+  play: async ({ canvasElement, args }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByRole('heading', { name: NEWS.title })).toBeInTheDocument();
+    // The story opens at the publication in a new tab, so Home keeps its place.
+    const link = canvas.getByRole('link', { name: NEWS.opens('Harbor Lights moves its release up two weeks to open in March', 'Example Daily') });
+    await expect(link).toHaveTextContent(NEWS.readAt('Example Daily'));
+    await expect(link).toHaveAttribute('href', 'https://example.com/story-2');
+    await expect(link).toHaveAttribute('target', '_blank');
+    await userEvent.click(canvas.getByRole('link', { name: NEWS.opens('Quiet Days is renewed for a third season before its second has aired', 'Example Trade') }));
+    await expect(args.onRead).toHaveBeenCalledTimes(1);
+    // The artwork opens the title in Plot, not the story.
+    // (Other shelves have a card for the same title, so look inside this one.)
+    const shelf = within(canvas.getByRole('region', { name: NEWS.title }));
+    await userEvent.click(shelf.getByRole('button', { name: H.feed.open('Quiet Days') }));
+    await expect(args.onOpenTitle).toHaveBeenCalledTimes(1);
+  },
+};
+
+// With no stories the shelf is not drawn at all.
+export const ReturningNoNews = {
+  tags: ['interaction-test'],
+  render: () => <Preview mode="returning" titlesCount={12} servicesCount={3} news={[]} />,
+  play: async ({ canvasElement }) => {
+    await expect(within(canvasElement).queryByRole('heading', { name: NEWS.title })).toBeNull();
+  },
 };
 
 // The viewer's Customize Home choices: Top 10 by platform first, Top 20 hidden.

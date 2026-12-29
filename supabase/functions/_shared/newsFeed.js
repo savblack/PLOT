@@ -211,8 +211,12 @@ function wordsOf(value) {
  * Then any feed label that appears word for word in the headline.
  * Double quotes are speech in these publications and are not read as titles.
  *
+ * `expanded` marks a label standing in for a shortened quoted name (1), and
+ * `short` the quoted name that follows it (2): see preferCurrentMatch. `season`
+ * is the season number the headline names ("Season 3", "Season Two"), or null.
+ *
  * @param {{ headline: string, categories: string[] }} item
- * @returns {{ text: string, quoted: boolean, labelled: boolean }[]}
+ * @returns {{ text: string, quoted: boolean, labelled: boolean, expanded: boolean, short: boolean, season: number | null }[]}
  */
 export function headlineCandidates(item) {
   const headline = String(item.headline ?? '');
@@ -238,18 +242,20 @@ export function headlineCandidates(item) {
 
   const out = [];
   const seen = new Set();
-  const add = (text, isQuoted, labelled) => {
+  const season = seasonNamed(headline);
+  const add = (text, isQuoted, labelled, expanded = false, short = false) => {
     const key = normalizeTitle(text);
-    if (!key || seen.has(key)) return;
+    if (!key || seen.has(key)) return false;
     seen.add(key);
-    out.push({ text, quoted: isQuoted, labelled });
+    out.push({ text, quoted: isQuoted, labelled, expanded, short, season });
+    return true;
   };
   for (const q of quoted) {
     const key = normalizeTitle(q.text);
     const longer = [...labelKeys].filter(([labelKey]) => labelKey !== key && ` ${labelKey} `.includes(` ${key} `));
     // Two labels containing it (a film and its sequel, say) settle nothing.
-    if (longer.length === 1) add(longer[0][1], true, true);
-    add(q.text, true, labelKeys.has(key));
+    const expanded = longer.length === 1 && add(longer[0][1], true, true, true);
+    add(q.text, true, labelKeys.has(key), false, expanded);
   }
   // normalizeTitle drops a leading article, so the headline is folded with
   // every word kept: a label is matched as whole words anywhere in it.
@@ -258,6 +264,36 @@ export function headlineCandidates(item) {
     if (words.includes(` ${key} `)) add(label, false, true);
   }
   return out;
+}
+
+// Among little-known current titles sharing a name, the most popular is
+// believed only when it has some popularity of its own and several times the
+// next one's. Measured on 2026-12-28: 22.3 against 2.8 and 6.1 against 1.3 for
+// two right answers; 0.18 against 0.02 for a wrong one.
+const LEAD_MIN_POPULARITY = 3;
+const LEAD_FACTOR = 4;
+
+const SEASON_WORDS = ['one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'];
+
+/** The season number a headline names ("Season 3", "Season Two"), or null. */
+function seasonNamed(headline) {
+  const found = /\bseason\s+(\d{1,2}|one|two|three|four|five|six|seven|eight|nine|ten)\b/i.exec(String(headline ?? ''));
+  if (!found) return null;
+  const word = found[1].toLowerCase();
+  const number = /^\d+$/.test(word) ? Number(word) : SEASON_WORDS.indexOf(word) + 1;
+  return number >= 1 ? number : null;
+}
+
+/**
+ * Whether a show could be the one whose season `season` is in the news. A
+ * series rarely takes more than three years a season, so one that began long
+ * before that is a different show of the same name: "'One Piece' Season 3" is
+ * the 2023 series, not the anime that began in 1999.
+ */
+function fitsSeason(result, season, now) {
+  if (result?.media_type !== 'tv') return false;
+  const year = yearFrom(result.first_air_date);
+  return year === null || year >= now.getUTCFullYear() - (season * 3 + 2);
 }
 
 function isRecent(result, now) {
@@ -276,10 +312,16 @@ function isRecent(result, now) {
  *   - one quoted word the feed does not also label may be a scare quote
  *     ('Relentless' scrutiny) or a shortened title ('Jumanji' for this year's
  *     sequel), so the title has to be current, and an old one is not believed.
- * Between several that qualify, the most popular wins.
+ * A current title with too few votes to be established is believed only when
+ * it is the one such title of that name, or plainly the one people are looking
+ * at (LEAD_MIN_POPULARITY, LEAD_FACTOR): seven little-known films called
+ * 'Thoughts and Prayers' cannot say which one a headline means, while this
+ * month's 'Artificial' stands well clear of a namesake.
+ * When the headline names a season, a show that fits it (fitsSeason) is
+ * preferred. Between several that qualify, the most popular wins.
  *
  * @param {any[]} results
- * @param {{ text: string, quoted: boolean, labelled?: boolean }} candidate
+ * @param {{ text: string, quoted: boolean, labelled?: boolean, season?: number | null }} candidate
  * @param {Date} now
  * @returns {any | null}
  */
@@ -290,15 +332,45 @@ export function selectNewsMatch(results, candidate, now) {
   const oneWord = !wanted.includes(' ');
   const currentCounts = candidate.quoted || !oneWord;
   const oldCounts = !(oneWord && candidate.quoted && !candidate.labelled);
-  const accepted = (results ?? []).filter((result) => {
+  const isEstablished = (result) => (Number(result.vote_count) || 0) >= minVotes;
+  const named = (results ?? []).filter((result) => {
     if (result?.media_type !== 'movie' && result?.media_type !== 'tv') return false;
     if (result.adult || !Number.isInteger(result.id) || result.id <= 0) return false;
     const names = [titleFrom(result), result.original_title, result.original_name].map(normalizeTitle);
-    if (!names.includes(wanted)) return false;
-    const established = (Number(result.vote_count) || 0) >= minVotes;
-    return isRecent(result, now) ? (currentCounts || established) : (oldCounts && established);
+    return names.includes(wanted);
   });
+  const popularityOf = (result) => Number(result.popularity) || 0;
+  const littleKnown = named.filter((result) => isRecent(result, now) && !isEstablished(result))
+    .sort((a, b) => popularityOf(b) - popularityOf(a));
+  const leads = littleKnown.length === 1 || (littleKnown.length > 1
+    && popularityOf(littleKnown[0]) >= LEAD_MIN_POPULARITY
+    && popularityOf(littleKnown[0]) >= LEAD_FACTOR * popularityOf(littleKnown[1]));
+  const qualifying = named.filter((result) => {
+    if (isEstablished(result)) return isRecent(result, now) ? true : oldCounts;
+    return currentCounts && leads && result === littleKnown[0];
+  });
+  const fitting = candidate.season ? qualifying.filter((result) => fitsSeason(result, candidate.season, now)) : [];
+  const accepted = fitting.length ? fitting : qualifying;
   if (!accepted.length) return null;
   return accepted.reduce((best, result) =>
     ((Number(result.popularity) || 0) > (Number(best.popularity) || 0) ? result : best));
+}
+
+/**
+ * Which match to believe when a quoted name was shortened: the one found under
+ * the longer feed label (`expandedMatch`), or the one found under the name as
+ * the headline wrote it (`shortMatch`). The label wins, except when it found
+ * an old title and the name as written is a current one: the feed labels this
+ * year's 'Harry Potter' series with its first season's name, which is also
+ * the 2001 film.
+ *
+ * @param {any | null} expandedMatch
+ * @param {any | null} shortMatch
+ * @param {Date} now
+ * @returns {any | null}
+ */
+export function preferCurrentMatch(expandedMatch, shortMatch, now) {
+  if (!expandedMatch) return shortMatch ?? null;
+  if (shortMatch && !isRecent(expandedMatch, now) && isRecent(shortMatch, now)) return shortMatch;
+  return expandedMatch;
 }

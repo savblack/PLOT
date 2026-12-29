@@ -48,7 +48,7 @@ import { reportError } from '../_shared/posthogLog.ts';
 import { adultTitleReason, tmdbKeywordNames } from '../_shared/adultTitles.js';
 import {
   headlineCandidates, isSourceUrl, NEWS_KEEP_DAYS, NEWS_SOURCES, NEWS_USER_AGENT, parseFeed,
-  selectNewsMatch, skipReason, storedHeadline,
+  preferCurrentMatch, selectNewsMatch, skipReason, storedHeadline,
 } from '../_shared/newsFeed.js';
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!;
@@ -131,9 +131,19 @@ async function rowFor(story: Story, tmdbKey: string, now: Date): Promise<NewsPos
     published_at: story.publishedAt,
     tmdb_id: null, media_type: null, media_title: null, poster_path: null, backdrop_path: null, release_date: null,
   };
-  for (const candidate of headlineCandidates(story).slice(0, MAX_CANDIDATES)) {
+  const candidates = headlineCandidates(story).slice(0, MAX_CANDIDATES);
+  const matchFor = async (candidate: (typeof candidates)[number]) => {
     const found = await tmdbGetWithRetry(`/search/multi?query=${encodeURIComponent(candidate.text)}&include_adult=false&page=1`, tmdbKey);
-    const match = selectNewsMatch(found?.results, candidate, now);
+    return selectNewsMatch(found?.results, candidate, now);
+  };
+  for (let i = 0; i < candidates.length; i++) {
+    let match = await matchFor(candidates[i]);
+    // A label stood in for a shortened name: the name as written is next, and
+    // is looked up here so it is not looked up twice.
+    if (candidates[i].expanded && candidates[i + 1]?.short) {
+      match = preferCurrentMatch(match, await matchFor(candidates[i + 1]), now);
+      i++;
+    }
     if (!match) continue;
     const mediaType = match.media_type as 'movie' | 'tv';
     const details = await tmdbGetWithRetry(`/${mediaType}/${match.id}?append_to_response=keywords`, tmdbKey);

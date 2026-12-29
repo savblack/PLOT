@@ -57,12 +57,25 @@ Rules and their tests: `supabase/functions/_shared/newsFeed.js`,
 - A label the feed itself puts on the story is a candidate when the headline says it word for word.
 - A shortened quoted name ('Doomsday') is tried as the feed's fuller label first ("Avengers: Doomsday").
 - The name must equal a TMDB title exactly, and that title must be current or well known. One quoted word the feed does not label only counts for a current title.
+- When that fuller label finds only an old title and the name as written is a current one, the current one wins.
+- A current title too new to be well known counts only when it is the one such title of that name, or stands well clear of its namesakes in popularity.
+- A headline that names a season ("Season 3") prefers a show that could be on that season.
 - Politics, music, sport and similar sections, and death notices, are left out.
 - A title Plot treats as adult is never shown.
 
 On the feeds of 2026-12-28 this gave 19 posts from 34 stories, all 19 on the
 right title. The earlier rules put three stories on the wrong title; the
 rules above are what fixed them.
+
+The first production run (2026-12-28, 21:50 UTC) stored 21 posts and three
+were on the wrong title: a 'Harry Potter' story about the 2026 series on the
+2001 film (the feed labels the series with its first season's name), 'One
+Piece' Season 3 on the 1999 anime instead of the 2023 series, and a newly
+announced 'Thoughts and Prayers' on one of seven little-known films of that
+name. The last three rules above were added for these on 2026-12-29 and are
+pinned by tests. The same feeds read again with them: 19 posts, all on the
+right title. A story already stored is not looked up again, so a wrong row
+stays until it is deleted or ages out after 30 days.
 
 ## Where things are
 
@@ -80,11 +93,22 @@ rules above are what fixed them.
 
 - **A few sentences under each headline.** These need either each
   publication's permission to show its own description, or a writer. An AI
-  writer needs a paid key, which nothing in production has today, and Savannah
-  has not decided on one.
+  writer needs a paid key, which nothing in production has today. Savannah
+  decided on 2026-12-28 to leave posts as the headline and the link.
 - **Books, games and anime.** Each needs its own title matching (Open Library,
   IGDB, AniList) and its own publications. Anime News Network is the one
   outlet found so far whose terms allow it.
 - **The shelf in Customize Home.** It has a fixed place just above "Movies of the
-  moment" and cannot be hidden or moved.
-- **A Storybook page.** The shelf has no story yet.
+  moment" and cannot be hidden or moved, like Top TV, On this day and Movies
+  of the moment around it. Customize Home moves four shelves between four
+  places (`HOME_STAGE_B_SHELVES` in `packages/core/homeLayout.js`); a shelf
+  that can be hidden but not moved would be a new kind of choice in that
+  sheet on both apps.
+- **News in the generated database types.** `pnpm run gen:db-types` on
+  2026-12-29 produced a file that fails `edge:check` in seven other functions
+  (the committed file is far behind production and the current CLI types
+  `Json` differently), so it was not committed. `news-refresh` types its table
+  by hand.
+
+Storybook: "Home/Home (Stage B)", stories "Returning With News" and
+"Returning No News".
