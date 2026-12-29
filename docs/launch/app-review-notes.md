@@ -211,6 +211,15 @@ the next build is submitted:
   never signs in as it. Before submitting, check with a read-only query that
   the follow is still there, because a block or an unfollow during testing
   removes it.
+- Read on production on 29 Dec 2026 (read-only): `@plotreview` is public, on
+  the Free plan, has one follower (`@plotreader`) and no blocks; the
+  `OPENAI_API_KEY` secret is set. Still not done on production: signing in as
+  `@plotreview` in the app, and a photo that the check removes. A medical
+  image the checker flags (`violence/graphic`) was found by calling the
+  checker directly, so the removal can be proven once Savannah says yes to
+  the upload.
+- `pnpm run staging:test -- unblock` proves the block rule the notes rely on:
+  a block removes the follows both ways and Unblock does not restore them.
 - The filtering paragraph is true for text since 28 Dec 2026
   (`20261228140000_screen_profile_text.sql` is on production), and for list
   names and photos once `20261229100000_screen_list_names.sql` and
