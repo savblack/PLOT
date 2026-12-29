@@ -764,6 +764,7 @@ same shape:
 | `news_post_shared` | A post's Share button sent or copied the link to the publication's article | the same three, plus `method` (`share` or `copy`) |
 | `news_post_saved` | A post was saved to the reading list and the server kept it (`useReadingList.js`, through the `onNewsSave` seam) | the same three |
 | `news_post_unsaved` | A post was taken off the reading list and the server kept it | the same three |
+| `news_shelf_viewed` | The shelf came on screen: half of it scrolled into view, not merely loaded with Home. Once per session, from `countNewsShelfSeen` in `packages/core/news.js` | `post_count` (stories on the shelf) |
 
 A save or removal that fails sends `action_failed` with `action` `news_post_save` or `news_post_unsave`.
 
@@ -771,6 +772,11 @@ On web it fires on the click of the link, which opens the article in a new
 tab. On iPhone it fires after the in-app browser has opened. The headline and
 the link are never sent. Opening the title from a post's picture is the usual
 `title_viewed`.
+
+The share of people who open a story is `news_post_opened` users over
+`news_shelf_viewed` users. `news_shelf_viewed` started on 2026-12-29, a day
+after `news_post_opened` could first fire, and iPhone sends neither until the
+build that carries the shelf.
 
 ## Title awards
 

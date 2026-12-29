@@ -24,7 +24,16 @@ export const EXPORT_STEPS = Object.freeze([
   { table: 'user_favourites', match: { type: 'eq', column: 'user_id' } },
   // The reading list: which news stories were saved, and when. `optional`: the
   // table arrives with 20261229200000 and this function can deploy first.
-  { table: 'news_saves', match: { type: 'eq', column: 'user_id' }, order: ['post_id'], optional: true },
+  {
+    table: 'news_saves',
+    match: { type: 'eq', column: 'user_id' },
+    // The story's headline, link and publication are read through the row, so
+    // the file says what was saved and not only a number (Savannah, 29 Dec 2026).
+    // `post` is null for a story the person can no longer read.
+    columns: ['post_id', 'created_at', 'post:news_posts(headline,url,source_name)'],
+    order: ['post_id'],
+    optional: true,
+  },
   { table: 'user_top_lists', match: { type: 'eq', column: 'user_id' } },
   { table: 'user_custom_lists', match: { type: 'eq', column: 'user_id' } },
   { table: 'user_custom_list_items', match: { type: 'eq', column: 'user_id' } },
@@ -77,6 +86,11 @@ export const EXPORT_STEPS = Object.freeze([
   // policy returns only their rows, and none older than the 90 days they are
   // kept. Optional so the export keeps working if this deploys before the table exists.
   { table: 'search_requests', match: { type: 'eq', column: 'user_id' }, optional: true },
+  // Profile photos the automatic check took down (20261229110000): when, and
+  // which categories matched. Readable by its owner since 20261229120000.
+  // The row id is left out: it counts every removal Plot has made, which is
+  // not this person's information.
+  { table: 'avatar_removals', match: { type: 'eq', column: 'user_id' }, optional: true, omit: ['id'] },
   { table: 'feedback', match: { type: 'eq', column: 'user_id' } },
 ]);
 

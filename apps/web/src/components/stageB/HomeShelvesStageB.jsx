@@ -16,8 +16,9 @@ import { HOME_STAGE_B } from '@plot/core/copy/homeStageB.js';
 import { pickKind } from '@plot/core/onboardingPick5.js';
 import { titleForView } from '@plot/core/navigation.js';
 import { useNews } from '@plot/core/useNews.js';
+import { countNewsShelfSeen } from '@plot/core/news.js';
 import { shortDayMonth } from '@plot/core/date.js';
-import { EVENTS } from '../../lib/analytics.js';
+import { track, EVENTS } from '../../lib/analytics.js';
 import { useApp } from '../../hooks/useApp.js';
 import { usePremium } from '../../hooks/usePremium.js';
 import { useDiscover } from '../../hooks/useDiscover.js';
@@ -194,6 +195,7 @@ export default function HomeShelvesStageB({ todayStr, events, kinds, hideKids, w
       slots={stageBShelfSlots(homeLayout.layout)}
       pinned={pinnedShelves}
       news={news}
+      onNewsSeen={() => countNewsShelfSeen({ userId: user?.id, posts: newsPosts, track })}
       onCustomize={user ? () => setCustomizing(true) : undefined}
     />
     {customizing && (

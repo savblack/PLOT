@@ -11,8 +11,8 @@
  * click-catcher: tapping anywhere else closes the menu without also triggering
  * whatever is underneath.
  */
-import { useMemo, useState } from 'react';
-import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
+import { useMemo, useRef, useState } from 'react';
+import { View, Text, TouchableOpacity, StyleSheet, Platform } from 'react-native';
 import AppModal from './AppModal';
 import { useTheme } from '../contexts/ThemeContext';
 import { Palette, fontFamily, fontSize, spacing, radii } from '../lib/tokens';
@@ -36,6 +36,21 @@ export default function KebabMenu({
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const [open, setOpen] = useState(false);
+  // The chosen item's action, held until the menu has finished closing. On iOS
+  // an alert or sheet presented while this modal is still on screen is
+  // presented from it and goes away with it: Block's confirmation never
+  // appeared, and the menu would not open again afterwards.
+  const pending = useRef<(() => void) | null>(null);
+  const runPending = () => {
+    const action = pending.current;
+    pending.current = null;
+    action?.();
+  };
+  const choose = (item: KebabMenuItem) => {
+    if (Platform.OS !== 'ios') { setOpen(false); item.onPress?.(); return; }
+    pending.current = item.onPress ?? null;
+    setOpen(false);
+  };
 
   if (!items.length) return null;
 
@@ -52,7 +67,7 @@ export default function KebabMenu({
         <Text style={styles.triggerText}>···</Text>
       </TouchableOpacity>
 
-      <AppModal visible={open} transparent animationType="fade" onRequestClose={() => setOpen(false)}>
+      <AppModal visible={open} transparent animationType="fade" onRequestClose={() => setOpen(false)} onDismiss={runPending}>
         {/* Dismiss catcher — mirrors web's full-screen click-catcher. */}
         {/* Not one VoiceOver element: as a single element it would swallow the
             menu items inside it. The two-finger scrub closes the menu instead. */}
@@ -66,7 +81,7 @@ export default function KebabMenu({
               <TouchableOpacity
                 key={item.label}
                 style={styles.item}
-                onPress={() => { setOpen(false); item.onPress?.(); }}
+                onPress={() => choose(item)}
                 activeOpacity={0.7}
                 accessibilityRole={item.checked === undefined ? 'button' : 'radio'}
                 accessibilityState={item.checked === undefined ? undefined : { checked: item.checked }}

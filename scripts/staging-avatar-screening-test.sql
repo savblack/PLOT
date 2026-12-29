@@ -1,7 +1,8 @@
 -- Profile photo check (20261229110000_screen_avatars.sql).
 -- The edge function itself is tested in supabase/functions/_shared/avatarScreening.test.ts;
 -- this proves the database half: the trigger is on the bucket, an upload still
--- succeeds with it there, and the removal record is private.
+-- succeeds with it there, and a person can read their own removal record and
+-- nobody else's (20261229120000).
 -- The staging runner rolls back all fixture changes, and a rolled-back
 -- transaction sends nothing: pg_net only posts on commit.
 begin;
@@ -14,6 +15,10 @@ begin
   if n <> 2 then raise exception 'FAIL  the photo check triggers are not on storage.objects'; end if;
   raise notice 'PASS  the photo check is attached to storage';
 end $$;
+
+insert into public.avatar_removals (user_id, categories) values
+  ('467ce784-39eb-480e-8593-4632667fc9c3', '{sexual}'),
+  ('e4e955fb-19f0-4e7d-b234-29c8eafa88fb', '{violence/graphic}');
 
 set local role authenticated;
 set local request.jwt.claims = '{"sub":"467ce784-39eb-480e-8593-4632667fc9c3","role":"authenticated"}';
@@ -28,12 +33,28 @@ begin
   if n <> 1 then raise exception 'FAIL  a signed-in person could not upload their own photo'; end if;
   raise notice 'PASS  a signed-in person can still upload their own photo with the check in place';
 
+  select count(*) into n from public.avatar_removals;
+  if n < 1 then raise exception 'FAIL  a person cannot read their own removal record'; end if;
+  select count(*) into n from public.avatar_removals where user_id <> '467ce784-39eb-480e-8593-4632667fc9c3';
+  if n <> 0 then raise exception 'FAIL  a person can read someone else''s removal record'; end if;
+  raise notice 'PASS  a person reads their own removal record and nobody else''s';
+
   begin
-    perform 1 from public.avatar_removals limit 1;
-    raise exception 'FAIL  a signed-in person can read the removal record';
-  exception when insufficient_privilege then
-    raise notice 'PASS  a signed-in person cannot read the removal record';
+    insert into public.avatar_removals (user_id, categories) values ('467ce784-39eb-480e-8593-4632667fc9c3', '{sexual}');
+    raise exception 'FAIL  a signed-in person can write a removal record';
+  exception when insufficient_privilege then null;
   end;
+  begin
+    update public.avatar_removals set categories = '{}' where user_id = '467ce784-39eb-480e-8593-4632667fc9c3';
+    raise exception 'FAIL  a signed-in person can change a removal record';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    delete from public.avatar_removals where user_id = '467ce784-39eb-480e-8593-4632667fc9c3';
+    raise exception 'FAIL  a signed-in person can delete a removal record';
+  exception when insufficient_privilege then null;
+  end;
+  raise notice 'PASS  a signed-in person cannot write, change or delete a removal record';
 end $$;
 
 do $$
@@ -56,6 +77,16 @@ begin
   exception when sqlstate '22023' then null;
   end;
   raise notice 'PASS  a photo address outside the person''s own folder is refused';
+end $$;
+
+set local role anon;
+set local request.jwt.claims = '{"role":"anon"}';
+do $$
+begin
+  perform 1 from public.avatar_removals limit 1;
+  raise exception 'FAIL  someone signed out can read removal records';
+exception when insufficient_privilege then
+  raise notice 'PASS  someone signed out cannot read removal records';
 end $$;
 
 reset role;

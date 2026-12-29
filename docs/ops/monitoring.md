@@ -50,7 +50,9 @@ secret on each project. Without the key, or when OpenAI is down, it removes
 nothing and logs an error to PostHog under the service name `screen-avatar`:
 that error is the only sign the check is not running. A photo it takes down
 leaves one row in `public.avatar_removals` (who, when, which categories; never
-the image). It sends no email.
+the image). The person can read their own rows, and they are in their data
+export (`20261229120000`); only the service role can write them. It sends no
+email.
 
 Nothing opens, comments on or closes a GitHub issue any more. The tracker is Linear
 (see `docs/agents/issue-tracker.md`).

@@ -16,7 +16,7 @@
  * Customize Home is opened from Settings (Savannah, 28 Dec 2026: off the foot of Home).
  */
 import { ReactNode, useMemo, useState } from 'react';
-import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { type Animated, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { useRouter, type Href } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
 import { stageBShelfSlots } from '@plot/core/homeLayout.js';
@@ -29,13 +29,14 @@ import { useDiscover } from '@plot/core/useDiscover.js';
 import { chartsForServices, usePlatformCharts } from '@plot/core/usePlatformCharts.js';
 import { shortDayMonth } from '@plot/core/date.js';
 import { useNews } from '@plot/core/useNews.js';
+import { countNewsShelfSeen } from '@plot/core/news.js';
 import { useNewsTiles } from './newsTiles';
 import { outThisWeek, weekdayShort } from '@plot/core/homeStageB.js';
 import { HOME_STAGE_B } from '@plot/core/copy/homeStageB.js';
 import { SHARING } from '@plot/core/copy/sharing.js';
 import { buildTitleShareUrl } from '@plot/core/sharing.js';
 import { shareLink } from '../../lib/share';
-import { EVENTS } from '../../lib/analytics';
+import { EVENTS, track } from '../../lib/analytics';
 import { useMediaPanel } from '../../contexts/MediaPanelContext';
 import { useAppData } from '../../contexts/AppDataContext';
 import { useTheme } from '../../contexts/ThemeContext';
@@ -64,8 +65,10 @@ function weekDays(todayStr: string, eventDates: Set<string>) {
 }
 
 export default function HomeShelvesStageB({
-  hideKids, todayStr, events, upNextRows, forYou, outThisWeekShelf, reminders, onPickServices,
+  hideKids, todayStr, events, upNextRows, forYou, outThisWeekShelf, reminders, onPickServices, scrollY,
 }: {
+  /** Home's scroll position, so the news shelf can tell when it has come on screen. */
+  scrollY?: Animated.Value;
   /** Opens the services picker, from the Top 10 chart's banner. */
   onPickServices: () => void;
   hideKids: boolean;
@@ -221,7 +224,7 @@ export default function HomeShelvesStageB({
         />
       ) : null}
 
-      <NewsShelf posts={news} />
+      <NewsShelf posts={news} scrollY={scrollY} onSeen={() => countNewsShelfSeen({ userId, posts: newsPosts, track })} />
       {at(0)}
       {at(1)}
 

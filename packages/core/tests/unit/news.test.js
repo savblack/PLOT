@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { NEWS_HOME_LIMIT, newsForHome, newsMetaLine, newsOpenedProps } from '../../news.js';
+import { NEWS_HOME_LIMIT, newsForHome, newsMetaLine, newsOpenedProps, countNewsShelfSeen } from '../../news.js';
 
 // Ids are small made-up numbers: they are not TMDB ids (AGENTS.md: never guess
 // one) and nothing here looks them up.
@@ -54,4 +54,17 @@ test('the line under a headline names the title, its year and its kind', () => {
 
 test('the open event says which publication and title, never the headline or link', () => {
   assert.deepEqual(newsOpenedProps(post()), { source_id: 'example', tmdb_id: 1, media_type: 'tv' });
+});
+
+test('the shelf being seen is counted once per session, per viewer, and not when empty', () => {
+  const sent = [];
+  const track = (event, props) => sent.push([event, props]);
+  const posts = [{ id: 1 }, { id: 2 }, { id: 3 }];
+  const viewer = `viewer-${Math.random()}`;
+  assert.equal(countNewsShelfSeen({ userId: viewer, posts: [], track }), false);
+  assert.equal(countNewsShelfSeen({ userId: null, posts, track }), false);
+  assert.equal(countNewsShelfSeen({ userId: viewer, posts, track }), true);
+  assert.equal(countNewsShelfSeen({ userId: viewer, posts, track }), false);
+  assert.equal(countNewsShelfSeen({ userId: `${viewer}-other`, posts: posts.slice(0, 1), track }), true);
+  assert.deepEqual(sent, [['news_shelf_viewed', { post_count: 3 }], ['news_shelf_viewed', { post_count: 1 }]]);
 });

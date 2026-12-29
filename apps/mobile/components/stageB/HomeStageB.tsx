@@ -466,6 +466,7 @@ export default function HomeStageB() {
           outThisWeekShelf={outShelf}
           reminders={{ on: alerts.on, busy: alerts.busy, turnOn: alerts.turnOn, notify }}
           onPickServices={() => setServicesOpen(true)}
+          scrollY={glass.scrollY}
         />
       </ScrollView>
 

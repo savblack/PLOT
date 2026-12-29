@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { MemoryRouter } from 'react-router-dom';
-import { expect, fn, userEvent, within } from 'storybook/test';
+import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
 import HomeStageBView from '../components/stageB/HomeStageBView.jsx';
 import HomeShelvesStageBView from '../components/stageB/HomeShelvesStageBView.jsx';
 import ReleasesDayDialog from '../components/stageB/ReleasesDayDialog.jsx';
@@ -74,7 +74,7 @@ const PICKS = [
   { item: show(52, 'Open Water'), reason: H.forYou.popular, detail: '' },
 ];
 
-function Preview({ mode, titlesCount = 0, servicesCount = 0, alertsOn = false, slots = undefined, look = null, pinned = undefined, readOnly = false, withMedia = false, lockedPick = null, news = undefined }) {
+function Preview({ mode, titlesCount = 0, servicesCount = 0, alertsOn = false, slots = undefined, look = null, pinned = undefined, readOnly = false, withMedia = false, lockedPick = null, news = undefined, onNewsSeen = undefined }) {
   const [saved, setSaved] = useState(() => new Set());
   const [count, setCount] = useState(titlesCount);
   const [services, setServices] = useState(servicesCount);
@@ -137,6 +137,7 @@ function Preview({ mode, titlesCount = 0, servicesCount = 0, alertsOn = false, s
             slots={slots}
             pinned={pinned}
             news={news}
+            onNewsSeen={onNewsSeen}
             onCustomize={noop}
           />
         )}
@@ -330,10 +331,10 @@ const newsPost = (key, source, headline, title, meta, handlers = {}) => ({
 });
 export const ReturningWithNews = {
   tags: ['interaction-test'],
-  args: { onRead: fn(), onOpenTitle: fn(), onShare: fn(), onToggleSave: fn() },
+  args: { onRead: fn(), onOpenTitle: fn(), onShare: fn(), onToggleSave: fn(), onNewsSeen: fn() },
   render: (args) => (
     <Preview
-      mode="returning" titlesCount={12} servicesCount={3}
+      mode="returning" titlesCount={12} servicesCount={3} onNewsSeen={args.onNewsSeen}
       news={[
         newsPost('1', 'Example Trade', 'Quiet Days is renewed for a third season before its second has aired', 'Quiet Days', 'Quiet Days · 2026 · TV', { onRead: args.onRead, onOpenTitle: args.onOpenTitle, onShare: args.onShare, onToggleSave: args.onToggleSave }),
         newsPost('2', 'Example Daily', 'Harbor Lights moves its release up two weeks to open in March', 'Harbor Lights', 'Harbor Lights · 2027 · Movie'),
@@ -362,6 +363,13 @@ export const ReturningWithNews = {
     const shelf = within(canvas.getByRole('region', { name: NEWS.title }));
     await userEvent.click(shelf.getByRole('button', { name: H.feed.open('Quiet Days') }));
     await expect(args.onOpenTitle).toHaveBeenCalledTimes(1);
+    // Scrolled on screen, the shelf says it was seen, once.
+    canvas.getByRole('region', { name: NEWS.title }).scrollIntoView();
+    await waitFor(() => expect(args.onNewsSeen).toHaveBeenCalledTimes(1));
+    window.scrollTo(0, 0);
+    canvas.getByRole('region', { name: NEWS.title }).scrollIntoView();
+    await new Promise(resolve => setTimeout(resolve, 150));
+    await expect(args.onNewsSeen).toHaveBeenCalledTimes(1);
   },
 };
 

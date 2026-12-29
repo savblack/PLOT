@@ -105,6 +105,10 @@ export const EVENTS = Object.freeze({
   // as NEWS_POST_OPENED.
   NEWS_POST_SAVED: 'news_post_saved',
   NEWS_POST_UNSAVED: 'news_post_unsaved',
+  // Home's news shelf came on screen (scrolled to, not merely loaded), once
+  // per session. Carries { post_count }. Fired by countNewsShelfSeen in
+  // news.js from both apps, so opens can be read against people who saw it.
+  NEWS_SHELF_VIEWED: 'news_shelf_viewed',
   // A genre or keyword chip on a title page was tapped to browse more like it.
   // Carries { kind: 'genre' | 'keyword', id, name, media_type, source }, built
   // by browseTapProps in browse.js so both apps send the same shape. Fires on

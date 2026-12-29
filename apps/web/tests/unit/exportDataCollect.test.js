@@ -196,3 +196,11 @@ test('a missing table that is not optional still fails the export', async () => 
   const result = await runDataExport(client, 'user-123');
   assert.equal(result.table, 'history');
 });
+
+test('the reading list exports each saved story with its headline and link', () => {
+  const step = EXPORT_STEPS.find(step => step.table === 'news_saves');
+  assert.deepEqual(step.match, { type: 'eq', column: 'user_id' });
+  assert.deepEqual(step.columns, ['post_id', 'created_at', 'post:news_posts(headline,url,source_name)']);
+  // The table arrives with its migration; the export must not fail before it.
+  assert.equal(step.optional, true);
+});

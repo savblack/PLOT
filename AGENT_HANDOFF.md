@@ -451,3 +451,16 @@ NOT done: the migration is NOT applied to Staging for real (dry run lists it as 
 Checks: `pnpm run check` exit 0 (127 warnings); `test:unit` passes; `staging:test -- news-saves` 13 of 13.
 
 Still owed before merge: `pnpm run db:migration-test` (needs a production copy, so Savannah's go-ahead for a production read), merge `origin/main` (it has `20261229120000`), unsave and Share not tapped on the simulator, the real website signed in, Dark theme.
+
+## Main brought in a third time; export readable; production-copy trial passed (29 Dec, about 22:40)
+
+Savannah: "do all of these" (the five follow-ups).
+
+- Merged `origin/main` at `c562ebd65` (#2191 to #2195: news shelf seen count, photo-removal record in the export, Block fix on iPhone, a Staging unblock test, App Review notes). Seven overlaps, all "keep both": `NewsShelf` takes `title`/`sub` AND `scrollY`/`onSeen` (iPhone) or `id`/`title`/`sub` AND `onSeen` (web); events and the analytics table list ours plus `news_shelf_viewed`; `track` re-imported in both `HomeShelvesStageB` files for `countNewsShelfSeen`.
+- Export: the `news_saves` step now reads `post_id, created_at, post:news_posts(headline,url,source_name)` (`supabase/functions/export-user-data/collect.js`, test in `apps/web/tests/unit/exportDataCollect.test.js`). Redeployed to Staging.
+- `pnpm run db:migration-test` (Savannah's go-ahead for the production read): 1 pending migration, `20261229200000_news_saves.sql`, PASS on a copy of production.
+- Staging drift: nothing to do from here. Staging holds `20261229200000` ahead of `main` until this branch merges.
+
+Checks on the merged tree: mobile `tsc` clean; `pnpm run check` exit 0 (127 warnings); `copy:check` pass; `test:unit` 865 + 2402 + 159; `edge:check` clean; `migrations:check` and `migrations:contract` pass; `staging:test -- news-saves` passes. Full Storybook run 172 of 173: `SmartLists > Free At Five Lists` failed (third time on a full run today), in files identical to `main`; alone it passed twice (9 of 9). Treat as a flake under load, but it is not explained.
+
+Not seen after this merge: the simulator (code copied to the simulator worktree, app not reopened), the website in a browser.
