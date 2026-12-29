@@ -85,6 +85,23 @@ export function normaliseUsername(value) {
   return String(value ?? '').trim().toLowerCase();
 }
 
+/**
+ * SQLSTATE the database raises when a username, display name, bio or link
+ * matches a screened term (trigger `trg_screen_profile_text`, migration
+ * 20261228140000). The check lives in the database because a client check can
+ * be bypassed; the apps only turn the refusal into words.
+ */
+export const SCREENED_TEXT_ERROR_CODE = 'PLT01';
+
+/**
+ * Did this write fail because the text is not allowed on a profile?
+ * Show `MODERATION.textNotAllowed`, not the server's message.
+ * @param {{ code?: string } | null | undefined} error
+ */
+export function isScreenedTextError(error) {
+  return error?.code === SCREENED_TEXT_ERROR_CODE;
+}
+
 /* ── Writing a profile ──────────────────────────────────────────────────────
  *
  * Every profile write was open-coded at its call site: set a per-field saving

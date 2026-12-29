@@ -25,7 +25,7 @@ import { clearWatchHistory, clearSavedAndWatching } from '@plot/core/userMedia.j
 import { updateProfile } from '@plot/core/profile.js';
 import { loadLifecycleEmails, setLifecycleEmails } from '@plot/core/lifecycleEmailsStore.js';
 import {
-  AVATAR_MAX_MB, validateAvatarFile, isDuplicateUsernameError,
+  AVATAR_MAX_MB, validateAvatarFile, isDuplicateUsernameError, isScreenedTextError,
 } from '@plot/core/profileFields.js';
 import { fetchUserDataExport, downloadDataExport, downloadCsvExport } from '../utils/exportData.js';
 import { FEEDBACK_MAX, submitFeedback } from '@plot/core/feedback.js';
@@ -1480,7 +1480,7 @@ export default function SettingsView() {
     if (chkErr) { setUsernameStatus('error'); return; }
     if (!free) { setUsernameStatus('taken'); return; }
     const { error } = await updateProfile({ userId: user.id, patch: { username: candidate } });
-    if (error) { setUsernameStatus(isDuplicateUsernameError(error) ? 'taken' : 'error'); return; }
+    if (error) { setUsernameStatus(isScreenedTextError(error) ? 'notAllowed' : isDuplicateUsernameError(error) ? 'taken' : 'error'); return; }
     setUsernameDraft(null);
     setUsernameStatus('saved');
     setTimeout(() => setUsernameStatus(null), 2000);
@@ -1504,7 +1504,7 @@ export default function SettingsView() {
     setNameError(null);
     const { error } = await updateProfile({ userId: user.id, patch: { display_name: next } });
     setSavingName(false);
-    if (error) { setNameError(error.message || SETTINGS_VIEW.errors.couldNotUpdateName); return; }
+    if (error) { setNameError(isScreenedTextError(error) ? MODERATION.textNotAllowed : (error.message || SETTINGS_VIEW.errors.couldNotUpdateName)); return; }
     setNameDraft(null);
     refreshProfile();
   };
@@ -1639,12 +1639,13 @@ export default function SettingsView() {
                   <div style={{
                     fontSize: '0.72rem', marginTop: '0.3rem', minHeight: '1rem',
                     color: usernameStatus === 'available' || usernameStatus === 'saved' ? 'var(--accent)'
-                      : usernameStatus === 'taken' || usernameStatus === 'invalid' || usernameStatus === 'error' ? 'var(--danger)'
+                      : usernameStatus === 'taken' || usernameStatus === 'notAllowed' || usernameStatus === 'invalid' || usernameStatus === 'error' ? 'var(--danger)'
                       : 'var(--text-muted)',
                   }}>
                     {usernameStatus === 'checking' && SETTINGS_VIEW.username.checkingAvailability}
                     {usernameStatus === 'available' && SETTINGS_VIEW.username.available}
                     {usernameStatus === 'taken' && SETTINGS_VIEW.username.taken}
+                    {usernameStatus === 'notAllowed' && MODERATION.textNotAllowed}
                     {usernameStatus === 'invalid' && SETTINGS_VIEW.username.formatHint}
                     {usernameStatus === 'saving' && COMMON.saving}
                     {usernameStatus === 'saved' && COMMON.saved}

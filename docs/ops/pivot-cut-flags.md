@@ -209,6 +209,13 @@ She also had the Blocking section deleted from both files, for the same
 reason. If profiles come back, it has to be written again; the two Blocking
 sentences listed above only make sense inside it.
 
+**Done on 28 Dec 2026, when follows came back:** the Reporting section
+describes the in-app Report option again (on a profile and in followers and
+following lists, which is where the menu really is; it is not on search
+results, so that sentence did not return) and keeps the email address. The
+Blocking section is back. A sentence under "What we do about it" says some
+words are not saved at all (`20261228140000_screen_profile_text.sql`).
+
 Also check before the next App Store submission: the review notes in
 `docs/launch/app-review-notes.md` tell the reviewer to reach Report and Block
 through Followers on a profile, which is hidden while `PUBLIC_PROFILES_ENABLED`

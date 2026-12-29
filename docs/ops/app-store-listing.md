@@ -198,8 +198,10 @@ Order and content:
 5. Discover ▸ New Releases with the Type and Genre filters.
 6. A public profile with stats and the Favourites rail.
 
-Items 5 and 6 are out of date since 2026-12-04: the New Releases page and
-public profiles are hidden. Do not shoot them. Since 2026-12-05 (#1892) My
+Item 5 is out of date since 2026-12-04: the New Releases page is hidden. Do
+not shoot it. Public profiles (item 6) were hidden from 2026-12-04 and are back
+since 2026-12-28, with Favorites; shoot the profile from a build made after
+that date. Since 2026-12-05 (#1892) My
 Lists and History are one screen, Library, with History in its Show menu, so
 shoot History from there and caption both as Library.
 

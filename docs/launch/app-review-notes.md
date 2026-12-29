@@ -152,31 +152,46 @@ not play video, and it does not sell or deliver books or games.
 the next build is submitted:
 
 - Replace the USER-GENERATED CONTENT paragraph in the block above, and in App
-  Store Connect. The earlier wording (before 2026-12-18, in git history at
-  `24cf6a331^`) was:
+  Store Connect, with the draft below. It was written on 28 Dec 2026 from the
+  code on `main` (the labels are the app's own: `MODERATION.reportAction`,
+  `MODERATION.blockAction`, `MODERATION.blockedTitle`). **It has not been
+  followed on a simulator yet.** Follow it on the build being submitted first
+  and correct any step that differs.
 
   ```
-  A second account, @plotreader, already follows it.
+  A second account, @plotreader, already follows the demo account.
 
   USER-GENERATED CONTENT (Guideline 1.2)
-  Open your profile, tap Followers, then tap @plotreader. The "..." menu at the
-  top right of that profile offers Report and Block. Reports are emailed to the
-  team and actioned within 24 hours.
-  Community rules: https://theplot.tv/community
+  People can make their profile public and follow each other. A profile shows a
+  username, a name, a short bio, a photo, links, and what the person has
+  watched. There is no feed, no comments and no messaging.
+
+  Filtering: the server screens usernames, names, bios and profile links when
+  they are saved and refuses objectionable text. To see it, open your profile,
+  tap Edit profile, change the name to "Admin" and save.
+
+  Reporting and blocking: tap the Library tab, then your picture at the top
+  left to open your profile. Tap Followers, then the "..." button next to
+  @plotreader, or tap @plotreader and use the "..." button at the top of that
+  profile. The menu offers Report and Block. Reports reach the team by email
+  and are actioned within 24 hours. Blocked accounts are listed under
+  Settings > Blocked accounts, where a block can be undone.
+
+  Community rules: Settings > Help & about > Community Standards, or
+  https://theplot.tv/community
   ```
 
-  Do not paste it unchecked. The app was redesigned since it was written:
-  follow the path on a simulator running that build first, and keep the
-  Settings path to Community Standards from the current block.
-- Check that @plotreader still exists on production and still follows
-  @plotreview, so the reviewer has someone to report and block.
-- Say where the blocked accounts list is (the Privacy section of Settings; check its name in that build).
-- Put Reporting and Blocking back in the community guidelines
-  (`apps/website/community.html` and `apps/web/src/pages/CommunityPage.jsx`):
-  they say reports go by email only and have no Blocking section.
-  `docs/ops/pivot-cut-flags.md`, "Wording that changed while follows are hidden".
-- Re-read `docs/research/app-store-guideline-1-2.md` section 6. Nothing screens
-  a username, display name, bio or photo for objectionable content before it
-  is public, which is the first of Apple's four requirements.
+- **@plotreader does not exist on production** (checked 28 Dec 2026, read
+  only: `plotreview` is there and public, `plotreader` is not, so nothing
+  follows the demo account). The reviewer needs someone to report and block.
+  Creating that account and its follow is a write to production and waits for
+  Savannah's yes. Until it exists, the first line of the draft is untrue.
+- The filtering paragraph depends on `20261228140000_screen_profile_text.sql`
+  being on production. It covers text only. **Profile photos are not screened**;
+  that needs an image service and is not decided. Do not tell Apple photos are
+  screened.
+- The community guidelines (`apps/website/community.html`) describe Reporting
+  and Blocking again since 28 Dec 2026.
 - Confirm the age rating questionnaire declares user-generated content.
-
+- Re-read Guideline 1.2 itself before submitting
+  (`docs/research/app-store-guideline-1-2.md` quotes it as of August 2026).

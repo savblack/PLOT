@@ -26,10 +26,11 @@ import { useAppData } from '../contexts/AppDataContext';
 import { favoriteWords } from '../lib/spelling';
 import { Palette, fontFamily, fontSize, spacing, radii } from '../lib/tokens';
 import { PUBLIC_PROFILE_PAGE } from '@plot/core/copy/publicProfilePage.js';
+import { MODERATION } from '@plot/core/copy/moderation.js';
 import { PROFILE_PRIVACY } from '@plot/core/copy/profilePrivacy.js';
 import {
   SOCIAL_LINKS, PROFILE_SECTIONS, ALL_SECTION_KEYS, USERNAME_RE, normaliseUsername,
-  isDuplicateUsernameError,
+  isDuplicateUsernameError, isScreenedTextError,
 } from '@plot/core/profileFields.js';
 import { updateProfile } from '@plot/core/profile.js';
 
@@ -97,7 +98,7 @@ export default function EditProfileModal({
     const { error: e } = await updateProfile({ userId, patch });
     if (e) {
       setSaving(false);
-      setError(isDuplicateUsernameError(e) ? PUBLIC_PROFILE_PAGE.usernameTaken : PUBLIC_PROFILE_PAGE.saveFailed);
+      setError(isScreenedTextError(e) ? MODERATION.textNotAllowed : isDuplicateUsernameError(e) ? PUBLIC_PROFILE_PAGE.usernameTaken : PUBLIC_PROFILE_PAGE.saveFailed);
       return;
     }
 
