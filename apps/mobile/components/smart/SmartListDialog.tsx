@@ -9,7 +9,7 @@ import {
 } from 'react-native';
 import { TextInput } from '../TextInput';
 import { findDuplicateCustomList } from '@plot/core/customLists.js';
-import { isCustomListLimitError, isSmartListPremiumError } from '@plot/core/customListCreation.js';
+import { customListCreationError, isCustomListLimitError, isSmartListPremiumError } from '@plot/core/customListCreation.js';
 import { defaultSmartListRules } from '@plot/core/smartLists.js';
 import { pickerProviderIds } from '@plot/core/tonightPicker.js';
 import { useSmartListPreview } from '@plot/core/useSmartListPreview.js';
@@ -95,7 +95,7 @@ export default function SmartListDialog({
     } catch (failure) {
       if (isSmartListPremiumError(failure)) { onPremium(); return; }
       if (onLimit && isCustomListLimitError(failure)) { onLimit(); return; }
-      setError(SMART_LISTS.couldNotSave);
+      setError(customListCreationError(failure, SMART_LISTS.couldNotSave));
     } finally {
       setSubmitting(false);
     }

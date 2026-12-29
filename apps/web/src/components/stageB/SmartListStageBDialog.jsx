@@ -6,7 +6,7 @@
 import { useMemo, useState } from 'react';
 import { displayPosterPath } from '@plot/core/artwork.js';
 import { SMART_LIST_STAGE_B } from '@plot/core/copy/smartListStageB.js';
-import { isCustomListLimitError, isSmartListPremiumError } from '@plot/core/customListCreation.js';
+import { customListCreationError, isCustomListLimitError, isSmartListPremiumError } from '@plot/core/customListCreation.js';
 import { findDuplicateCustomList } from '@plot/core/customLists.js';
 import { DEFAULT_REGION } from '@plot/core/regions.js';
 import { defaultSmartListRules, normalizeSmartListRules, smartListGenres, suggestSmartListName } from '@plot/core/smartLists.js';
@@ -75,7 +75,7 @@ export default function SmartListStageBDialog({ initialRules = null, initialName
     } catch (failure) {
       if (isSmartListPremiumError(failure)) { onPremium(); return; }
       if (isCustomListLimitError(failure)) { onLimit(); return; }
-      setError(S.couldNotSave);
+      setError(customListCreationError(failure, S.couldNotSave));
     } finally {
       setBusy(false);
     }

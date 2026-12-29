@@ -91,4 +91,8 @@ export const CUSTOM_LISTS = Object.freeze({
   // The undo toast after creating a list (copy/undo.js adds the full stop).
   created: 'List created',
   limitMessage: `You can create up to ${FREE_CUSTOM_LIST_CAP} custom lists for free. Plot Premium has unlimited custom lists.`,
+  // The ceiling every account shares, Premium included (trigger
+  // enforce_custom_list_creation_cap, migration 20261230090000). No Premium
+  // offer: Premium does not lift it.
+  ceilingMessage: 'You have reached 1,000 lists, the most Plot can hold.',
 });
