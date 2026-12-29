@@ -326,16 +326,16 @@ export const ReturningListStyle = {
 // Made-up headlines and titles; example.com stands in for the publication.
 const newsPost = (key, source, headline, title, meta, handlers = {}) => ({
   key, source, headline, title, meta, url: `https://example.com/story-${key}`,
-  backdropPath: null, posterPath: null, onRead: noop, onOpenTitle: noop, ...handlers,
+  backdropPath: null, posterPath: null, onRead: noop, onOpenTitle: noop, onShare: noop, onToggleSave: noop, saved: false, ...handlers,
 });
 export const ReturningWithNews = {
   tags: ['interaction-test'],
-  args: { onRead: fn(), onOpenTitle: fn() },
+  args: { onRead: fn(), onOpenTitle: fn(), onShare: fn(), onToggleSave: fn() },
   render: (args) => (
     <Preview
       mode="returning" titlesCount={12} servicesCount={3}
       news={[
-        newsPost('1', 'Example Trade', 'Quiet Days is renewed for a third season before its second has aired', 'Quiet Days', 'Quiet Days · 2026 · TV', { onRead: args.onRead, onOpenTitle: args.onOpenTitle }),
+        newsPost('1', 'Example Trade', 'Quiet Days is renewed for a third season before its second has aired', 'Quiet Days', 'Quiet Days · 2026 · TV', { onRead: args.onRead, onOpenTitle: args.onOpenTitle, onShare: args.onShare, onToggleSave: args.onToggleSave }),
         newsPost('2', 'Example Daily', 'Harbor Lights moves its release up two weeks to open in March', 'Harbor Lights', 'Harbor Lights · 2027 · Movie'),
         newsPost('3', 'Example Trade', 'Night Shift adds three to its cast as filming begins', 'Night Shift', 'Night Shift · 2027 · TV'),
       ]}
@@ -346,11 +346,14 @@ export const ReturningWithNews = {
     await expect(canvas.getByRole('heading', { name: NEWS.title })).toBeInTheDocument();
     // The story opens at the publication in a new tab, so Home keeps its place.
     const link = canvas.getByRole('link', { name: NEWS.opens('Harbor Lights moves its release up two weeks to open in March', 'Example Daily') });
-    await expect(link).toHaveTextContent(NEWS.readAt('Example Daily'));
+    await expect(link).toHaveTextContent(NEWS.read);
     await expect(link).toHaveAttribute('href', 'https://example.com/story-2');
     await expect(link).toHaveAttribute('target', '_blank');
     await userEvent.click(canvas.getByRole('link', { name: NEWS.opens('Quiet Days is renewed for a third season before its second has aired', 'Example Trade') }));
     await expect(args.onRead).toHaveBeenCalledTimes(1);
+    // Share sends the story; the bookmark saves the title it is about.
+    await userEvent.click(canvas.getByRole('button', { name: NEWS.share('Quiet Days is renewed for a third season before its second has aired') }));
+    await expect(args.onShare).toHaveBeenCalledTimes(1);
     // The artwork opens the title in Plot, not the story.
     // (Other shelves have a card for the same title, so look inside this one.)
     const shelf = within(canvas.getByRole('region', { name: NEWS.title }));

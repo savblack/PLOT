@@ -24,6 +24,7 @@ import { usePremium } from '../../hooks/usePremium.js';
 import { useDiscover } from '../../hooks/useDiscover.js';
 import { chartsForServices, usePlatformCharts } from '../../hooks/usePlatformCharts.js';
 import { useShareTitle } from '../../hooks/useShareTitle.js';
+import { useShare } from '../../hooks/useShare.js';
 import HomeShelvesStageBView from './HomeShelvesStageBView.jsx';
 import ReleasesDayDialog from './ReleasesDayDialog.jsx';
 import HomeLayoutSheet from '../HomeLayoutSheet.jsx';
@@ -90,6 +91,7 @@ export default function HomeShelvesStageB({ todayStr, events, kinds, hideKids, w
   // In the news (off until NEWS_ENABLED: useNews returns nothing).
   const newsPosts = useNews({ userId: user?.id });
   const { shareTitle } = useShareTitle();
+  const { share } = useShare();
   const [status, setStatus] = useState('');
   const [dayOpen, setDayOpen] = useState(/** @type {{ key: string, label: string } | null} */ (null));
 
@@ -121,6 +123,10 @@ export default function HomeShelvesStageB({ todayStr, events, kinds, hideKids, w
     // The link is a real link and opens by itself; this only counts the open.
     onRead: () => track(EVENTS.NEWS_POST_OPENED, newsOpenedProps(post)),
     onOpenTitle: () => openPanel(post.tmdb_id, post.media_type, 'home_news'),
+    // The publication's own link and headline, nothing of Plot's added.
+    onShare: () => share({ url: post.url, title: post.headline, event: EVENTS.NEWS_POST_SHARED, eventProps: newsOpenedProps(post) }),
+    saved: watchlist.isInList(post.tmdb_id),
+    onToggleSave: canSave ? () => watchlist.toggle({ id: post.tmdb_id, media_type: post.media_type, title: post.media_title, poster_path: post.poster_path }, { source: 'home_shelf', undo: true }) : null,
   }));
 
   const pinnedShelves = pinned.shelves.filter(shelf => shelf.kind !== 'person').map(shelf => ({

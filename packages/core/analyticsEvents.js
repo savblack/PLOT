@@ -95,6 +95,10 @@ export const EVENTS = Object.freeze({
   // { source_id, tmdb_id, media_type }, built by newsOpenedProps in news.js so
   // both apps send the same shape. Never the headline or the link.
   NEWS_POST_OPENED: 'news_post_opened',
+  // A post's link to the publication's article was shared (the system share
+  // sheet, or copied on web). Same props as NEWS_POST_OPENED plus the share
+  // helper's `method`.
+  NEWS_POST_SHARED: 'news_post_shared',
   // A genre or keyword chip on a title page was tapped to browse more like it.
   // Carries { kind: 'genre' | 'keyword', id, name, media_type, source }, built
   // by browseTapProps in browse.js so both apps send the same shape. Fires on

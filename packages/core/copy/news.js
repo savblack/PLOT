@@ -6,7 +6,11 @@
 export const NEWS = {
   title: 'In the news',
   sub: 'Daily entertainment headlines',
-  // The link under a headline, and what a screen reader says for the whole post.
-  readAt: (source) => `Read at ${source}`,
+  // The link on a post, beside an arrow that points out of Plot (Savannah, 29 Dec
+  // 2026: the publication's name is already over the headline). Not the "Read"
+  // of a finished book in onboardingFlow: this one is an instruction.
+  read: 'Read',
+  // What a screen reader says for the link, and for the share button.
   opens: (headline, source) => `${headline}. Opens the story at ${source}.`,
+  share: (headline) => `Share the story: ${headline}`,
 };

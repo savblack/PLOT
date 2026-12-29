@@ -124,6 +124,10 @@ export default function HomeShelvesStageB({
       );
     },
     onOpenTitle: () => open(post.tmdb_id, post.media_type),
+    // The publication's own link and headline, nothing of Plot's added.
+    onShare: () => { void shareLink({ url: post.url, title: post.headline, event: EVENTS.NEWS_POST_SHARED, eventProps: newsOpenedProps(post) }); },
+    saved: watchlist.isInList(post.tmdb_id),
+    onToggleSave: screenReadOnly ? undefined : () => { void watchlist.toggle({ id: post.tmdb_id, media_type: post.media_type, title: post.media_title, poster_path: post.poster_path }, { source: 'home_shelf' }); },
   }));
   const share = (id: number, mediaType: string, name: string) => shareLink({
     url: buildTitleShareUrl({ tmdbId: id, mediaType, source: 'home' }),

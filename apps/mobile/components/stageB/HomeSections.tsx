@@ -268,6 +268,11 @@ export type NewsTile = {
   onRead: () => void;
   /** Opens the title the story is about, in Plot. */
   onOpenTitle: () => void;
+  /** Sends the link to the publication's article. */
+  onShare: () => void;
+  /** The title the story is about, on the watchlist. No onToggleSave: no bookmark (a read-only account). */
+  saved?: boolean;
+  onToggleSave?: () => void;
 };
 
 /**
@@ -292,14 +297,27 @@ export function NewsShelf({ posts }: { posts: NewsTile[] }) {
           return (
             <View key={post.key} style={styles.news}>
               <TouchableOpacity style={styles.newsArt} activeOpacity={0.85} onPress={post.onOpenTitle} accessibilityRole="button" accessibilityLabel={HOME_STAGE_B.feed.open(post.title)}>
-                {uri ? <Image source={{ uri }} style={StyleSheet.absoluteFill} resizeMode="cover" /> : null}
+                {/* TMDB has no picture for some titles that are only announced: the title's name stands in. */}
+                {uri ? <Image source={{ uri }} style={StyleSheet.absoluteFill} resizeMode="cover" /> : <Text style={styles.newsNoArt} numberOfLines={3}>{post.title}</Text>}
               </TouchableOpacity>
               <TouchableOpacity style={styles.newsCopy} activeOpacity={0.7} onPress={post.onRead} accessibilityRole="link" accessibilityLabel={NEWS.opens(post.headline, post.source)}>
                 <Text style={styles.newsSource} numberOfLines={1}>{post.source.toUpperCase()}</Text>
                 <Text style={styles.newsHeadline}>{post.headline}</Text>
                 <Text style={styles.tileCaption} numberOfLines={1}>{post.meta}</Text>
-                <Text style={styles.newsLink} numberOfLines={1}>{NEWS.readAt(post.source)}</Text>
               </TouchableOpacity>
+              {/* Read with an arrow out of Plot, then save the title and share the story (Savannah, 29 Dec 2026). */}
+              <View style={styles.newsActions}>
+                <TouchableOpacity style={styles.newsRead} activeOpacity={0.7} onPress={post.onRead} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }} accessibilityRole="link" accessibilityLabel={NEWS.opens(post.headline, post.source)}>
+                  <Text style={styles.newsLink}>{NEWS.read}</Text>
+                  <Icon name="arrowUpRight" size={16} color={colors.textPrimary} strokeWidth={2.25} />
+                </TouchableOpacity>
+                <View style={styles.newsButtons}>
+                  {post.onToggleSave ? <SaveDot saved={!!post.saved} title={post.title} onPress={post.onToggleSave} onImage={false} /> : null}
+                  <TouchableOpacity style={styles.newsButton} activeOpacity={0.75} onPress={post.onShare} hitSlop={{ top: 8, bottom: 8, left: 4, right: 8 }} accessibilityRole="button" accessibilityLabel={NEWS.share(post.headline)}>
+                    <Icon name="upload" size={18} color={colors.textPrimary} />
+                  </TouchableOpacity>
+                </View>
+              </View>
             </View>
           );
         })}
@@ -458,7 +476,12 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
   newsCopy: { gap: 4 },
   newsSource: { fontFamily: fontFamily.sansBold, fontSize: fontSize.xs, lineHeight: 16, letterSpacing: 0.6, color: colors.textMuted },
   newsHeadline: { fontFamily: fontFamily.sansBold, fontSize: fontSize.md, lineHeight: 22, color: colors.textPrimary },
-  newsLink: { fontFamily: fontFamily.sansBold, fontSize: fontSize.sm, lineHeight: 18, color: colors.textPrimary, textDecorationLine: 'underline' },
+  newsLink: { fontFamily: fontFamily.sansBold, fontSize: fontSize.sm, lineHeight: 18, color: colors.textPrimary },
+  newsNoArt: { position: 'absolute', left: spacing.lg, right: spacing.lg, bottom: spacing.lg, fontFamily: fontFamily.displaySemi, fontSize: 20, lineHeight: 24, color: colors.imageTextPrimary },
+  newsActions: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  newsRead: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  newsButtons: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
+  newsButton: { width: 32, height: 32, alignItems: 'center', justifyContent: 'center' },
 
   // Top 10 by platform
   chartFoot: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingTop: spacing.md, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },

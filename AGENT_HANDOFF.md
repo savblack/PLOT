@@ -400,3 +400,13 @@ Checks: `pnpm run check` exit 0 (127 warnings); `copy:check` pass (1621); Storyb
 Savannah asked for the pink circle heart from the title page in the empty Favorites line, in place of the plain heart. `79803ad24`: `.lb-favorites-heart` (28px, accent fill) in `apps/web/src/components/stageB/LibraryStageB.css` and `LibraryStageBView.jsx`; `favoritesHeart` in `apps/mobile/components/stageB/LibraryStageB.tsx`.
 
 Checks: mobile `tsc` clean; `pnpm run check` exit 0 (127 warnings); `LibraryStageB.stories.jsx` 10 of 10. Seen in Storybook. Not seen on the simulator. Full Storybook run and unit tests not rerun after this commit.
+
+## News cards: Read with an arrow, save, share, and a stand-in for no picture (29 Dec, about 20:15)
+
+Savannah: one card had no picture; add save and share; "Read" with a diagonal arrow; drop "Read at Deadline".
+
+- `packages/core/copy/news.js`: `readAt` removed, `read` and `share(headline)` added. `packages/core/icons.js`: `arrowUpRight`. `packages/core/analyticsEvents.js`: `NEWS_POST_SHARED` (`news_post_shared`, props from `newsOpenedProps` plus the helper's `method`); documented in `docs/analytics/README.md` under "News on Home".
+- iPhone `HomeSections.tsx` `NewsShelf` and `HomeShelvesStageB.tsx`; web `HomeShelvesStageBView.jsx`, `HomeShelvesStageB.jsx`, `HomeShelvesStageB.css`: an action row under each post. Read (still a direct link to the article; the publication's name stays over the headline, and the screen-reader label still says where it opens), a bookmark that saves the title the story is about (`home_shelf` source, hidden on read-only accounts), and Share, which sends the publication's link with its headline.
+- No picture: the title's name on the dark card, on both apps. Cause: TMDB has no artwork for that title (1 of 17 published rows on Staging has neither backdrop nor poster).
+
+Checks: mobile `tsc` clean; `pnpm run check` exit 0 (127 warnings); `copy:check` pass; `test:unit` 864 + 2394 + 159; `HomeStageB.stories.jsx` 14 of 14. Web seen in Storybook (`mockups/news-actions.html`). iPhone not seen on the simulator.
