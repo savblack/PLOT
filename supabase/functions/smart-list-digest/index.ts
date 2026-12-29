@@ -8,8 +8,9 @@
  * 20261002180000_smart_list_digest.sql).
  *
  * For each smart list whose source is new discoveries, owned by someone who
- * is Premium right now (premium_user_ids() asks is_premium() on every run, so
- * a lapsed subscription simply stops getting the roll-up):
+ * has Premium's extras right now: Premium, or inside their 14 days
+ * (premium_extras_user_ids() asks premium_extras_on() on every run, so a
+ * lapsed subscription, or 14 days over, simply stops getting the roll-up):
  *   - fetch page 1 of TMDB discover per media type, the same query the app
  *     opens the list with (_shared/smartListDigest.js, kept in step with
  *     @plot/core by apps/web/tests/unit/smartListDigest.test.js)
@@ -94,8 +95,8 @@ async function readSmartLists(db: Db, onlyUser: string | null): Promise<ListRow[
 async function premiumPeople(db: Db, userIds: string[]): Promise<Map<string, Person>> {
   const premium: string[] = [];
   for (const ids of chunks(userIds, ID_CHUNK)) {
-    const { data, error } = await db.rpc('premium_user_ids', { p_users: ids });
-    if (error) throw new Error(`premium_user_ids failed: ${error.message}`);
+    const { data, error } = await db.rpc('premium_extras_user_ids', { p_users: ids });
+    if (error) throw new Error(`premium_extras_user_ids failed: ${error.message}`);
     premium.push(...((data ?? []) as string[]));
   }
   const people = new Map<string, Person>();

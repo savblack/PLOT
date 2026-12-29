@@ -9,7 +9,6 @@ import { Redirect, useRouter, type Href } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { PERSON_ALERTS_ENABLED, TALENT_PAGES_ENABLED } from '@plot/core/features.js';
 import { followingList, useFollowedPhotos, usePeopleFollows } from '@plot/core/usePeopleFollows.js';
-import { isPremiumProfile } from '@plot/core/premium.js';
 import { useUserArtwork } from '@plot/core/useUserArtwork.js';
 import { PEOPLE as P } from '@plot/core/copy/people.js';
 import { COMMON } from '@plot/core/copy/common.js';
@@ -26,7 +25,7 @@ const COLUMNS = 3;
 const GAP = 12;
 
 function PeopleYouFollowScreen() {
-  const { userId, profile } = useAppData();
+  const { userId, premiumExtras } = useAppData();
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const insets = useSafeAreaInsets();
@@ -35,7 +34,8 @@ function PeopleYouFollowScreen() {
   const people = usePeopleFollows(userId);
   const [busyId, setBusyId] = useState<number | null>(null);
   const [failedId, setFailedId] = useState<number | null>(null);
-  const lapsed = profile ? !isPremiumProfile(profile) : false;
+  // Follows send alerts while Premium's extras are on (members and the 14 days).
+  const lapsed = premiumExtras === false;
   // Each person's photo: the one they chose, the one saved with the follow,
   // or TMDB's, looked up once (core useFollowedPhotos).
   const list = useFollowedPhotos(followingList(people.follows))

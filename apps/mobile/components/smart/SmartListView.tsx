@@ -24,7 +24,6 @@ import { isSmartListPremiumError } from '@plot/core/customListCreation.js';
 import { pickerProviderIds } from '@plot/core/tonightPicker.js';
 import { smartListInRollUp, smartListRollUpEligible } from '@plot/core/smartLists.js';
 import { dateToLocalStr, shortDayMonth } from '@plot/core/date.js';
-import { isPremiumProfile } from '@plot/core/premium.js';
 import { DEFAULT_REGION } from '@plot/core/regions.js';
 import { SMART_LISTS } from '@plot/core/copy/smartLists.js';
 import { COMMON } from '@plot/core/copy/common.js';
@@ -81,7 +80,7 @@ export default function SmartListView({ listId }: { listId: string }) {
   const { width } = useWindowDimensions();
   const posterW = posterColumnWidth(width);
   const { open } = useMediaPanel();
-  const { userId, profile, watchlist, watching, history, customLists, privateNotes } = useAppData();
+  const { userId, profile, watchlist, watching, history, customLists, privateNotes, premiumExtras } = useAppData();
   const catalogRaw = useGenreCatalog();
   const catalog = useMemo(() => asCatalog(catalogRaw), [catalogRaw]);
   const list = useMemo(
@@ -91,7 +90,8 @@ export default function SmartListView({ listId }: { listId: string }) {
     })[0] ?? null,
     [customLists.smartLists, listId],
   );
-  const premium = isPremiumProfile(profile);
+  // The weekly roll-up is a Premium extra: members and the 14 days (core premiumExtrasOn).
+  const premium = premiumExtras === true;
   const savedRules = asRules(list?.rules);
   const [draftRules, setDraftRules] = useState<SmartRules | null>(null);
   const rules = draftRules ?? savedRules;

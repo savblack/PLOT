@@ -19,7 +19,6 @@ import { useAppData } from '../../contexts/AppDataContext';
 import { useHomeLayout } from '@plot/core/useHomeLayout.js';
 import { useUiPrefs } from '@plot/core/useUiPrefs.js';
 import { usePeopleFollows } from '@plot/core/usePeopleFollows.js';
-import { isPremiumProfile } from '@plot/core/premium.js';
 import { MAX_HOME_PINS, homeSectionAvailable } from '@plot/core/homeLayout.js';
 import { CUSTOM_LOOKS_ENABLED } from '@plot/core/features.js';
 import { pinLabel, pinOptions } from '@plot/core/homePins.js';
@@ -39,10 +38,11 @@ export default function HomeLayoutScreen() {
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const insets = useSafeAreaInsets();
   const router = useRouter();
-  const { userId, profile, refreshProfile, customLists } = useAppData();
+  const { userId, profile, refreshProfile, customLists, premiumExtras } = useAppData();
   const { layout, isDefault, error, nudge, setVisible, reset, pin, unpin, nudgePin } = useHomeLayout({ userId, saved: profile?.home_layout, onPersisted: refreshProfile });
   const ui = useUiPrefs({ userId, saved: profile?.ui_prefs, onPersisted: refreshProfile });
-  const premium = profile != null && isPremiumProfile(profile);
+  // Pins are a Premium extra: members and the 14 days (core premiumExtrasOn).
+  const premium = premiumExtras === true;
   // Follows only label pinned shelves, so they are not read while pins are hidden.
   const people = usePeopleFollows(premium && CUSTOM_LOOKS_ENABLED ? userId : null);
   const lists = customLists?.lists ?? [];

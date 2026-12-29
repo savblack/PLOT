@@ -78,7 +78,7 @@ export function CollectionRun({ items, watched, total, compact = false }: {
 export default function CollectionFilms({ stub, parts, items }: { stub: { id: number; name: string }; parts: any[]; items: any[] }) {
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
-  const { user, profile, customLists, screenReadOnly } = useAppData();
+  const { user, premiumExtras, customLists, screenReadOnly } = useAppData();
   const { open: openTitle } = useMediaPanel();
   const [saveState, setSaveState] = useState<SaveState>({ status: 'idle', message: '' });
   const [showUpgrade, setShowUpgrade] = useState(false);
@@ -88,7 +88,7 @@ export default function CollectionFilms({ stub, parts, items }: { stub: { id: nu
   const saveAsList = async () => {
     if (!user || saveState.status === 'saving') return;
     const lists = customLists?.lists || [];
-    if (!existingList && !canCreateCustomList(lists.length, profile)) {
+    if (!existingList && !canCreateCustomList(lists.length, premiumExtras)) {
       track(EVENTS.PREMIUM_GATE_HIT, { feature: 'custom_lists' });
       setShowUpgrade(true);
       return;

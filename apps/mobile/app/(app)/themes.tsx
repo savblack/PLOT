@@ -19,15 +19,16 @@ const A = SETTINGS_VIEW.appearance;
 
 function ThemesScreenBody() {
   const { colors, family, setFamily } = useTheme();
-  const { premiumExtras, userId } = useAppData();
+  const { premiumLooks, userId } = useAppData();
   // Opening Themes, from anywhere, puts Home's "Make Plot yours" hint away on
   // this phone (core appHints.js).
   useEffect(() => { noteAppHintDone(userId, 'make-plot-yours'); }, [userId]);
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const styles = useMemo(() => makeStyles(colors), [colors]);
-  // Members and every account's first 14 days (core premiumExtrasOn).
-  const premium = premiumExtras === true;
+  // Members and every account's first 14 days, and before 1 Jan 2027 by the
+  // rule themes already followed (core premiumLooksOn).
+  const premium = premiumLooks === true;
   const [locked, setLocked] = useState<string | null>(null);
 
   const pick = (id: ThemeFamily) => {

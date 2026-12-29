@@ -255,7 +255,7 @@ function planSetup(answer) {
 test('the plan is read once per person and shared', async () => {
   const { calls } = planSetup(() => ({ data: { free_type: 'books', trial_ends_at: '2027-01-01T00:00:00+00:00', trial_ended: true, can_change: true, can_change_at: '2027-02-14T00:00:00+00:00', premium: false }, error: null }));
   const [a, b] = await Promise.all([loadFreePlan('user-a'), loadFreePlan('user-a')]);
-  assert.deepEqual(a, { freeType: 'books', trialEndsAt: '2027-01-01T00:00:00+00:00', trialEnded: true, canChange: true, canChangeAt: '2027-02-14T00:00:00+00:00', premium: false, picked: true, error: null });
+  assert.deepEqual(a, { freeType: 'books', trialStartsAt: null, trialStarted: false, trialEndsAt: '2027-01-01T00:00:00+00:00', trialEnded: true, canChange: true, canChangeAt: '2027-02-14T00:00:00+00:00', premium: false, picked: true, error: null });
   assert.equal(a, b);
   assert.equal(calls(), 1);
   // Somebody else signs in: their own read.
@@ -265,9 +265,9 @@ test('the plan is read once per person and shared', async () => {
 
 test('an answer that is not a plan is read as no plan', async () => {
   planSetup(() => ({ data: { free_type: 'podcasts', trial_ends_at: 12, trial_ended: 'yes', can_change: 1, can_change_at: 3 }, error: null }));
-  assert.deepEqual(await loadFreePlan('user-a'), { freeType: null, trialEndsAt: null, trialEnded: false, canChange: false, canChangeAt: null, premium: false, picked: true, error: null });
+  assert.deepEqual(await loadFreePlan('user-a'), { freeType: null, trialStartsAt: null, trialStarted: false, trialEndsAt: null, trialEnded: false, canChange: false, canChangeAt: null, premium: false, picked: true, error: null });
   planSetup(() => ({ data: null, error: null }));
-  assert.deepEqual(await loadFreePlan('user-a'), { freeType: null, trialEndsAt: null, trialEnded: false, canChange: false, canChangeAt: null, premium: false, picked: true, error: null });
+  assert.deepEqual(await loadFreePlan('user-a'), { freeType: null, trialStartsAt: null, trialStarted: false, trialEndsAt: null, trialEnded: false, canChange: false, canChangeAt: null, premium: false, picked: true, error: null });
 });
 
 test('a failed read is reported, not kept, and asked again next time', async () => {
@@ -399,7 +399,9 @@ test('save controls hide for every kind the free plan does not keep, and only th
 
 test('Premium extras are on for members and inside the 14 days, and off quietly after', async () => {
   const { canUseFamily, effectiveFamily } = await import('../../themes.js');
-  const trial = { freeType: null, trialEndsAt: '2099-01-01T00:00:00Z', trialEnded: false, premium: false, picked: false };
+  const trial = { freeType: null, trialStarted: true, trialEndsAt: '2099-01-01T00:00:00Z', trialEnded: false, premium: false, picked: false };
+  // Before the window opens (1 Jan 2027 for anyone who signed up before then).
+  const notYet = { ...trial, trialStarted: false };
   const over = { freeType: null, trialEndsAt: '2000-01-01T00:00:00Z', trialEnded: true, premium: false, picked: false };
   const picked = { ...over, freeType: 'books', picked: true };
   const ruleOff = { freeType: null, trialEndsAt: null, trialEnded: false, premium: false, picked: true };
@@ -409,6 +411,9 @@ test('Premium extras are on for members and inside the 14 days, and off quietly 
   // "Premium is on for 14 days": the trial opens them.
   assert.equal(premiumExtrasOn(false, trial), true);
   assert.equal(premiumExtrasOn(null, trial), true);
+  // Not before the 14 days begin: locked, and not unknown.
+  assert.equal(premiumExtrasOn(false, notYet), false);
+  assert.equal(premiumExtrasOn(false, { ...trial, trialStarted: undefined }), false);
   // After the 14 days without Premium, picked or not, and with the rule off: off.
   assert.equal(premiumExtrasOn(false, over), false);
   assert.equal(premiumExtrasOn(false, picked), false);
@@ -428,13 +433,15 @@ test('Premium extras are on for members and inside the 14 days, and off quietly 
 });
 
 test('premiumExtrasStatus: "ended" only when the database says the 14 days are over and nobody says Premium', () => {
-  const trial = { freeType: null, trialEndsAt: '2027-01-01T00:00:00Z', trialEnded: false, premium: false, picked: false };
+  const trial = { freeType: null, trialStarted: true, trialEndsAt: '2027-01-01T00:00:00Z', trialEnded: false, premium: false, picked: false };
   const over = { ...trial, trialEnded: true, freeType: 'screen' };
   const overNoPick = { ...trial, trialEnded: true };
   const pickedEarly = { ...trial, freeType: 'books', picked: true };
   const ruleOff = { freeType: null, trialEndsAt: null, trialEnded: false, premium: false, picked: true };
   assert.equal(premiumExtrasStatus(true, null), 'on');
   assert.equal(premiumExtrasStatus(false, trial), 'on');
+  // Before 1 Jan: off, never "ended", so a saved Premium theme is kept for then.
+  assert.equal(premiumExtrasStatus(false, { ...trial, trialStarted: false }), 'off');
   assert.equal(premiumExtrasStatus(false, { ...over, premium: true }), 'on');
   assert.equal(premiumExtrasStatus(false, over), 'ended');
   assert.equal(premiumExtrasStatus(false, overNoPick), 'ended');

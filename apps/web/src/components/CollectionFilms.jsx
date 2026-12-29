@@ -24,7 +24,7 @@ import UpgradeSheet from './UpgradeSheet.jsx';
  * }} props
  */
 export default function CollectionFilms({ stub, parts, items, onOpenTitle }) {
-  const { user, customLists, profile, screenReadOnly } = useApp();
+  const { user, customLists, premiumExtras, screenReadOnly } = useApp();
   const [saveState, setSaveState] = useState({ status: 'idle', message: '' });
   const [showUpgrade, setShowUpgrade] = useState(false);
   const existingList = findDuplicateCustomList(customLists?.lists || [], stub.name);
@@ -33,7 +33,7 @@ export default function CollectionFilms({ stub, parts, items, onOpenTitle }) {
     if (!user || saveState.status === 'saving') return;
     const lists = customLists?.lists || [];
     const ownedCount = customLists?.ownedCount;
-    if (!existingList && !canCreateCustomList(ownedCount ?? lists.length, profile)) {
+    if (!existingList && !canCreateCustomList(ownedCount ?? lists.length, premiumExtras)) {
       track(EVENTS.PREMIUM_GATE_HIT, { feature: 'custom_lists' });
       setShowUpgrade(true);
       return;

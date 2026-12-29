@@ -8,7 +8,6 @@ import { loadArtworkCatalog } from '@plot/core/artwork.js';
 import { ARTWORK } from '@plot/core/copy/artwork.js';
 import { COMMON } from '@plot/core/copy/common.js';
 import { SETTINGS_VIEW } from '@plot/core/copy/settingsView.js';
-import { isPremiumProfile } from '@plot/core/premium.js';
 import { CUSTOM_LOOKS_ENABLED } from '@plot/core/features.js';
 import { useUserArtwork } from '@plot/core/useUserArtwork.js';
 import { useAppData } from '../contexts/AppDataContext';
@@ -76,7 +75,8 @@ function CustomizeArtworkButton({
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const router = useRouter();
-  const { userId, profile } = useAppData();
+  // Custom artwork is a Premium extra: members and the 14 days (core premiumExtrasOn).
+  const { userId, premiumExtras } = useAppData();
   const art = useUserArtwork();
   const [open, setOpen] = useState(false);
   const { confirm, dialog } = useDialog();
@@ -121,7 +121,7 @@ function CustomizeArtworkButton({
         quiet
         label={ARTWORK.customize}
         onPress={async () => {
-          if (!isPremiumProfile(profile)) {
+          if (premiumExtras !== true) {
             if (await confirm({ title: ARTWORK.premiumTitle, message: ARTWORK.premiumBody, confirmLabel: SETTINGS_VIEW.premium.upgradeButton, cancelLabel: COMMON.cancel })) {
               onLeave?.();
               router.push(PREMIUM_SETTINGS_PATH as Href);

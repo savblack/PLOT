@@ -13,7 +13,6 @@ import { emit, NOTICE_EVENT } from '@plot/core/events.js';
 import { tmdb } from '@plot/core/tmdb.js';
 import { EPISODE_ALERTS as T } from '@plot/core/copy/episodeAlerts.js';
 import { useApp } from '../hooks/useApp.js';
-import { usePremium } from '../hooks/usePremium.js';
 import { track, EVENTS } from '../lib/analytics.js';
 import { localDateStr } from '../utils/date.js';
 import { downloadICS } from '../utils/ics.js';
@@ -25,8 +24,9 @@ import UpgradeSheet from './UpgradeSheet.jsx';
  *   show: the panel's TMDB TV details
  */
 export default function EpisodeAlertsCard({ show }) {
-  const { user, profile } = useApp();
-  const premium = usePremium(profile);
+  const { user, profile, premiumExtras } = useApp();
+  // The live calendar feed is a Premium extra: members and the 14 days (core premiumExtrasOn).
+  const premium = premiumExtras === true;
   const navigate = useNavigate();
   const [gate, setGate] = useState(false);
   const alerts = useEpisodeAlerts(user?.id, show?.id);
@@ -43,7 +43,7 @@ export default function EpisodeAlertsCard({ show }) {
   };
 
   const subscribe = async () => {
-    if (!premium.isPremium) {
+    if (!premium) {
       track(EVENTS.TITLE_CALENDAR_ACTION, { action: 'upgrade' });
       setGate(true);
       return;
@@ -81,7 +81,7 @@ export default function EpisodeAlertsCard({ show }) {
       busy={alerts.loading || alerts.busy}
       error={alerts.error}
       next={next}
-      isPremium={premium.isPremium}
+      isPremium={premium}
       onToggle={onToggle}
       onSubscribe={subscribe}
       onDownload={download}

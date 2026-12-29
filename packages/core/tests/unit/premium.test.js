@@ -30,8 +30,16 @@ test('isPremiumProfile coerces any truthy is_premium value to true', () => {
   assert.equal(isPremiumProfile({ is_premium: 'yes' }), true);
 });
 
-test('canCreateCustomList allows premium profiles regardless of how many lists they have', () => {
-  assert.equal(canCreateCustomList(100, { is_premium: true }), true);
+test('canCreateCustomList allows Premium extras (members and the 14 days) regardless of how many lists they have', () => {
+  assert.equal(canCreateCustomList(100, true), true);
+});
+
+test('canCreateCustomList holds the free five when extras are off or not known yet', () => {
+  assert.equal(canCreateCustomList(5, false), false);
+  assert.equal(canCreateCustomList(5, null), false);
+  assert.equal(canCreateCustomList(5, undefined), false);
+  // A profile object is not an answer: only premiumExtrasOn's true lifts the cap.
+  assert.equal(canCreateCustomList(5, /** @type {any} */ ({ is_premium: true })), false);
 });
 
 test('canCreateCustomList enforces the free cap by list count for non-premium profiles', () => {

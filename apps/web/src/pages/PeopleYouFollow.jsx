@@ -6,7 +6,6 @@
 import { useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { followingList, useFollowedPhotos, usePeopleFollows } from '@plot/core/usePeopleFollows.js';
-import { isPremiumProfile } from '@plot/core/premium.js';
 import { TALENT_PAGES_ENABLED } from '@plot/core/features.js';
 import { PEOPLE as P } from '@plot/core/copy/people.js';
 import { COMMON } from '../copy/common.js';
@@ -85,13 +84,12 @@ export function PeopleYouFollowView({ people, loading, failed, lapsed, busyId, f
 }
 
 export default function PeopleYouFollow() {
-  const { user, profile } = useApp();
+  const { user, premiumExtras } = useApp();
   const navigate = useNavigate();
   const location = useLocation();
   const people = usePeopleFollows(user?.id);
   const [busyId, setBusyId] = useState(/** @type {number | null} */ (null));
   const [failedId, setFailedId] = useState(/** @type {number | null} */ (null));
-  const premium = profile ? isPremiumProfile(profile) : null;
   const art = useUserArtwork();
   // Each person's photo: the one they chose (Customize artwork), the one saved
   // with the follow, or TMDB's, looked up once (core useFollowedPhotos).
@@ -110,7 +108,8 @@ export default function PeopleYouFollow() {
       people={list}
       loading={people.loading}
       failed={people.failed}
-      lapsed={premium === false}
+      // Follows send alerts while Premium's extras are on (members and the 14 days).
+      lapsed={premiumExtras === false}
       busyId={busyId}
       failedId={failedId}
       onBack={back}

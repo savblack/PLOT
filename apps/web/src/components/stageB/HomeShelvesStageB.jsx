@@ -20,7 +20,6 @@ import { countNewsShelfSeen } from '@plot/core/news.js';
 import { shortDayMonth } from '@plot/core/date.js';
 import { track, EVENTS } from '../../lib/analytics.js';
 import { useApp } from '../../hooks/useApp.js';
-import { usePremium } from '../../hooks/usePremium.js';
 import { useDiscover } from '../../hooks/useDiscover.js';
 import { chartsForServices, usePlatformCharts } from '../../hooks/usePlatformCharts.js';
 import { useShareTitle } from '../../hooks/useShareTitle.js';
@@ -61,8 +60,9 @@ function weekDays(todayStr) {
  */
 export default function HomeShelvesStageB({ todayStr, events, kinds, hideKids, watchlist, reminders, openPanel, openSearch, navigateTo, onPickServices = undefined, canSave = true }) {
   const { data } = useDiscover();
-  const { user, profile, refreshProfile, uiPrefs, customLists, watching } = useApp();
-  const premium = usePremium(profile);
+  const { user, profile, refreshProfile, uiPrefs, customLists, watching, premiumExtras } = useApp();
+  // Pins are a Premium extra: members and the 14 days (core freeType.js premiumExtrasOn).
+  const premium = premiumExtras === true;
   // Customize Home: the saved layout is the one the iPhone app reads. Only the
   // four movable shelves are offered here, so a move is counted among them.
   const homeLayout = useHomeLayout({ userId: user?.id, saved: profile?.home_layout, onPersisted: refreshProfile });
@@ -83,7 +83,7 @@ export default function HomeShelvesStageB({ todayStr, events, kinds, hideKids, w
   const pinned = usePinnedShelves({
     userId: user?.id,
     layout: homeLayout.layout,
-    premium: premium.isPremium,
+    premium,
     watchlistItems: watchlist.items ?? [],
     watchingItems: watching?.items ?? [],
     lists: customLists?.lists ?? [],
@@ -222,7 +222,7 @@ export default function HomeShelvesStageB({ todayStr, events, kinds, hideKids, w
         prefs={uiPrefs.prefs}
         onDensity={uiPrefs.chooseDensity}
         onCardStyle={uiPrefs.chooseCardStyle}
-        premium={premium.isPremium}
+        premium={premium}
         pins={homeLayout.layout.pins.filter(pin => FOLLOWS_ENABLED || pin.kind !== 'person').map(pin => ({
           key: `${pin.kind}:${pin.id}`,
           pin,

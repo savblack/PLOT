@@ -12,7 +12,6 @@ import { generateICS } from '@plot/core/ics.js';
 import { edgeFunctionUrl } from '@plot/core/functions.js';
 import { emit, NOTICE_EVENT } from '@plot/core/events.js';
 import { localDateStr } from '@plot/core/date.js';
-import { isPremiumProfile } from '@plot/core/premium.js';
 import { tmdb } from '../lib/tmdb';
 import { EPISODE_ALERTS as T } from '@plot/core/copy/episodeAlerts.js';
 import { SETTINGS_VIEW } from '@plot/core/copy/settingsView.js';
@@ -44,7 +43,7 @@ const CONNECTIONS_PATH = '/(app)/settings?section=connections';
 export default function EpisodeAlertsCard({ show }: { show: EpisodeAlertsShow }) {
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
-  const { userId, profile } = useAppData();
+  const { userId, profile, premiumExtras } = useAppData();
   const { close } = useMediaPanel();
   const router = useRouter();
   const alerts = useEpisodeAlerts(userId, show?.id);
@@ -53,7 +52,8 @@ export default function EpisodeAlertsCard({ show }: { show: EpisodeAlertsShow })
   const [sharing, setSharing] = useState(false);
   const title = show?.name || '';
   const next = nextEpisodeLine(show, localDateStr());
-  const premium = isPremiumProfile(profile);
+  // The live calendar feed is a Premium extra: members and the 14 days (core premiumExtrasOn).
+  const premium = premiumExtras === true;
 
   if (!userId || !show?.id) return null;
 

@@ -36,7 +36,7 @@ function BellIcon({ on, color }: { on: boolean; color: string }) {
 export default function StreamingAlertsCard({ movie }: { movie: { id: number; title?: string } }) {
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
-  const { userId, profile } = useAppData();
+  const { userId, profile, premiumExtras } = useAppData();
   const mute = useStreamingAlertMute(userId, movie);
   const all = useStreamingAlertsSwitch(userId);
   const push = usePushAlerts(userId);
@@ -102,7 +102,7 @@ export default function StreamingAlertsCard({ movie }: { movie: { id: number; ti
         {action}
       </View>
       {failed ? <Text style={styles.error} accessibilityRole="alert">{A.error}</Text> : null}
-      {profile?.is_premium && !push.loading && !push.enabled && all.on && !mute.muted ? (
+      {premiumExtras === true && !push.loading && !push.enabled && all.on && !mute.muted ? (
         <TouchableOpacity onPress={() => { void enablePush(); }} accessibilityRole="button" accessibilityLabel={PUSH_ALERTS.enable} style={{ marginTop: spacing.sm }}>
           <Text style={styles.hint}>{PUSH_ALERTS.enable}</Text>
         </TouchableOpacity>

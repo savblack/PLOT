@@ -123,15 +123,16 @@ function RootMediaPanel() {
 
 function ThemeEntitlement({ signedIn }: { signedIn: boolean }) {
   // Premium themes are on for members and during every account's first 14
-  // days (@plot/core/freeType.js premiumExtrasOn, the same rule as web).
-  const { premiumExtras, premiumStatus } = useAppData();
+  // days, and before 1 Jan 2027 by the rule they already followed
+  // (@plot/core/freeType.js premiumLooksOn, the same rule as web).
+  const { premiumLooks, premiumStatus } = useAppData();
   const { setEntitlement, applyPlanStatus } = useTheme();
   useEffect(() => {
     // Unknown (null) while the profile or the plan is still loading, including
     // a failed read: effectiveFamily keeps a stored Premium family then.
     if (!signedIn) setEntitlement(false);
-    else setEntitlement(premiumExtras);
-  }, [signedIn, premiumExtras, setEntitlement]);
+    else setEntitlement(premiumLooks);
+  }, [signedIn, premiumLooks, setEntitlement]);
   useEffect(() => {
     // The 14 days are over without Premium (status 'ended'): a Premium theme
     // goes back to Plot's default and the pick is cleared, not remembered

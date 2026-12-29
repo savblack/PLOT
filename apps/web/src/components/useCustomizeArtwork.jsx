@@ -4,7 +4,6 @@
 import { useEffect, useState } from 'react';
 import { loadArtworkCatalog } from '@plot/core/artwork.js';
 import { ARTWORK } from '@plot/core/copy/artwork.js';
-import { isPremiumProfile } from '@plot/core/premium.js';
 import { tmdb } from '@plot/core/tmdb.js';
 import { useUserArtwork } from '@plot/core/useUserArtwork.js';
 import { useApp } from '../hooks/useApp.js';
@@ -41,7 +40,8 @@ function fallbackPath(section, defaults) {
  * @param {{ mediaType: string, tmdbId: number, seasonNumber?: number | null, defaults?: object }} props
  */
 export function useCustomizeArtwork({ mediaType, tmdbId, seasonNumber, defaults = {} }) {
-  const { user, profile } = useApp();
+  // Premium's extras: a member or the 14 days (core freeType.js premiumExtrasOn).
+  const { user, premiumExtras } = useApp();
   const art = useUserArtwork();
   const [open, setOpen] = useState(false);
   // A Free viewer gets the upgrade sheet here. It used to jump to the plans
@@ -83,7 +83,7 @@ export function useCustomizeArtwork({ mediaType, tmdbId, seasonNumber, defaults 
   };
 
   const openSheet = () => {
-    if (!isPremiumProfile(profile)) { setGate(true); return; }
+    if (premiumExtras !== true) { setGate(true); return; }
     setOpen(true);
   };
 

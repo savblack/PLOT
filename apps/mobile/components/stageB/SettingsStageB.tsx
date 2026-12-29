@@ -176,7 +176,7 @@ export default function SettingsStageB({ Live }: { Live: ComponentType<LiveSetti
   const insets = useSafeAreaInsets();
   const oneLine = useAccessibilityTextSize() ? undefined : 1;
   const router = useRouter();
-  const { userId, profile } = useAppData();
+  const { userId, profile, premiumExtras } = useAppData();
   const params = useLocalSearchParams<Params>();
   const { premium: premiumParam, section: sectionParam, source } = params;
 
@@ -241,9 +241,10 @@ export default function SettingsStageB({ Live }: { Live: ComponentType<LiveSetti
     }] : []),
     ...(PERSON_ALERTS_ENABLED && userId && !people.loading ? [{
       id: 'following', label: PEOPLE.settings.label,
-      value: isPremium || people.follows.length > 0 ? PEOPLE.settings.count(people.follows.length) : PLANS_PAGE.premium.name,
+      // Following is a Premium extra: members and the 14 days (core premiumExtrasOn).
+      value: premiumExtras === true || people.follows.length > 0 ? PEOPLE.settings.count(people.follows.length) : PLANS_PAGE.premium.name,
       onPress: () => {
-        if (isPremium || people.follows.length > 0) router.push('/(app)/people-you-follow' as Href);
+        if (premiumExtras === true || people.follows.length > 0) router.push('/(app)/people-you-follow' as Href);
         else setFollowOffer(true);
       },
     }] : []),

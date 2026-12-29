@@ -25,7 +25,6 @@ import { FOR_YOU } from '@plot/core/copy/forYou.js';
 import { SEARCH_STAGE_B } from '@plot/core/copy/searchStageB.js';
 import { pickResultMeta } from '@plot/core/tonightPicker.js';
 import { useDescribeSearch } from '@plot/core/useDescribeSearch.js';
-import { isPremiumProfile } from '@plot/core/premium.js';
 import { noteRatePlotTrouble } from '@plot/core/ratePlot.js';
 import { DEFAULT_REGION } from '@plot/core/regions.js';
 import { fillForm, getLanguageModelStatus } from '../../modules/plot-language-model';
@@ -55,7 +54,7 @@ export default function DescribeMatchesStageB({ query, turn }: {
   const { colors } = useTheme();
   const art = useUserArtwork();
   const router = useRouter();
-  const { userId, profile, watchlist, history, customLists, screenReadOnly } = useAppData();
+  const { userId, profile, watchlist, history, customLists, screenReadOnly, premiumExtras } = useAppData();
   const { open: openPanel } = useMediaPanel();
   const isSaved = (id: number): boolean => watchlist.isInList(id);
   const onSave = (item: { id: number; media_type: 'movie' | 'tv'; title: string; poster_path?: string | null }) => { void watchlist.addToList(item, { source: 'home_feed' }); };
@@ -69,7 +68,9 @@ export default function DescribeMatchesStageB({ query, turn }: {
     setSavingRules(null);
     Alert.alert(CUSTOM_LISTS.limitMessage);
   };
-  const premium = isPremiumProfile(profile);
+  // The typed request's daily limit lifts with Premium's extras, as the server's
+  // search_allowance() does in the 14 days (core premiumExtrasOn).
+  const premium = premiumExtras === true;
   const [index, setIndex] = useState(0);
 
   // The typed request and its matches.
@@ -226,7 +227,7 @@ export default function DescribeMatchesStageB({ query, turn }: {
         <SmartListDialog
           initial={{ name: '', rules: savingRules }}
           lists={asNamedLists([...customLists.lists, ...customLists.smartLists])}
-          canCreate={canCreateCustomList(customLists.ownedCount, profile)}
+          canCreate={canCreateCustomList(customLists.ownedCount, premiumExtras)}
           onConfirm={async (name, rules) => {
             const created = await customLists.createSmartList(name, rules, { undo: true });
             if (created) setSavingRules(null);

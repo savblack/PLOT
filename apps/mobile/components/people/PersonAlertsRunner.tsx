@@ -1,5 +1,4 @@
 import { usePersonAlertsRunner } from '@plot/core/usePersonAlerts.js';
-import { isPremiumProfile } from '@plot/core/premium.js';
 import { useAppData } from '../../contexts/AppDataContext';
 import { readStorage, writeStorage } from '../../lib/storage';
 
@@ -7,12 +6,13 @@ import { readStorage, writeStorage } from '../../lib/storage';
 const STORAGE = { read: (key: string) => readStorage(key), write: (key: string, value: string) => writeStorage(key, value) };
 
 /**
- * Person alerts: once a day when the app opens, Premium only, worked out on
+ * Person alerts: once a day when the app opens, while Premium's extras are on
+ * (members and the 14 days, core premiumExtrasOn), worked out on
  * the phone (@plot/core/usePersonAlerts.js). Draws nothing; the alerts show in
  * Notifications through useNotifications. Same rule as web's App.jsx.
  */
 export function PersonAlertsRunner() {
-  const { userId, profile } = useAppData();
-  usePersonAlertsRunner({ userId, premium: profile ? isPremiumProfile(profile) : null, storage: STORAGE });
+  const { userId, premiumExtras } = useAppData();
+  usePersonAlertsRunner({ userId, premium: premiumExtras, storage: STORAGE });
   return null;
 }

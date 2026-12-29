@@ -63,6 +63,8 @@ const THRILLER_PREVIEW = { count: 24, items: pick('Heretic', 'Companion', 'Blink
 const app = (premium = true, extra = {}) => ({
   user: { email: 'story@example.com' },
   profile: profile(premium),
+  // Premium's extras (core premiumExtrasOn): the roll-up asks this, not the profile.
+  premiumExtras: premium,
   openPanel: noop,
   navigateTo: noop,
   topLists: { lists: { movies: [], tv: [] }, loading: false },

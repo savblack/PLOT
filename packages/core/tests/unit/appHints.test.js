@@ -14,7 +14,7 @@ const NOW = Date.parse('2026-12-23T12:00:00Z');
 const SWITCHES = { themesOn: true, catalogOn: true, timezoneOffsetMinutes: 0 };
 // A plan inside the 14 days, `day` days in (day 0: the first day).
 const trialPlan = (day) => ({
-  freeType: null, trialEnded: false, premium: false, picked: false, canChange: false, canChangeAt: null,
+  freeType: null, trialEnded: false, trialStarted: true, premium: false, picked: false, canChange: false, canChangeAt: null,
   trialEndsAt: new Date(NOW + (14 - day) * DAY).toISOString(),
 });
 const overPlan = { ...trialPlan(15), trialEnded: true, trialEndsAt: new Date(NOW - DAY).toISOString(), freeType: 'screen' };

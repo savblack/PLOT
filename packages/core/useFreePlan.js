@@ -52,9 +52,14 @@ export function useFreePlan({ userId = null, isPremium = false, source = 'unknow
       // restart. The phone's clock only times the asking; the answer is the
       // database's. Never sooner than a minute, so a wrong clock cannot spin.
       clearTimeout(timer);
+      // Before the 14 days begin (1 Jan 2027 for accounts made before then),
+      // ask again when they should start, so Premium's extras open without a
+      // restart; after that, when they should end.
+      const starts = plan.trialStartsAt ? Date.parse(plan.trialStartsAt) : NaN;
       const ends = plan.trialEndsAt ? Date.parse(plan.trialEndsAt) : NaN;
-      if (!plan.trialEnded && !plan.freeType && Number.isFinite(ends)) {
-        const wait = Math.min(Math.max(ends - Date.now() + 1000, RECHECK_MIN_MS), RECHECK_MAX_MS);
+      const next = !plan.trialStarted && Number.isFinite(starts) ? starts : ends;
+      if (!plan.trialEnded && !plan.freeType && Number.isFinite(next)) {
+        const wait = Math.min(Math.max(next - Date.now() + 1000, RECHECK_MIN_MS), RECHECK_MAX_MS);
         timer = setTimeout(() => { forgetFreePlan(); emit(FREE_PLAN_CHANGED_EVENT); }, wait);
       }
     });

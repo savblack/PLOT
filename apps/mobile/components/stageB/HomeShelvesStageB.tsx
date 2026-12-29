@@ -22,7 +22,6 @@ import * as WebBrowser from 'expo-web-browser';
 import { stageBShelfSlots } from '@plot/core/homeLayout.js';
 import { useHomeLayout } from '@plot/core/useHomeLayout.js';
 import { usePinnedShelves } from '@plot/core/usePinnedShelves.js';
-import { isPremiumProfile } from '@plot/core/premium.js';
 import { DEFAULT_REGION } from '@plot/core/regions.js';
 import { DISCOVER_VIEW } from '@plot/core/copy/discoverView.js';
 import { useDiscover } from '@plot/core/useDiscover.js';
@@ -86,11 +85,12 @@ export default function HomeShelvesStageB({
   const router = useRouter();
   const { open: openPanel } = useMediaPanel();
   const { colors } = useTheme();
-  const { watchlist, watching, customLists, profile, userId, refreshProfile, screenReadOnly } = useAppData();
+  const { watchlist, watching, customLists, profile, userId, refreshProfile, screenReadOnly, premiumExtras } = useAppData();
   const { data } = useDiscover({ hideKids });
   // Customize Home: the saved layout web reads too. One hook for the page and the sheet.
   const homeLayout = useHomeLayout({ userId, saved: profile?.home_layout, onPersisted: refreshProfile });
-  const premium = profile != null && isPremiumProfile(profile);
+  // A Premium extra: members and the 14 days (core freeType.js premiumExtrasOn).
+  const premium = premiumExtras === true;
   // Only a Free viewer is ever shown a way to Premium, and only where a link to buy is allowed.
   const lists: { id: string; name?: string }[] = customLists?.lists ?? [];
   const pinned = usePinnedShelves({
