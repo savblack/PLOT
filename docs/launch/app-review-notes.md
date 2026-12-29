@@ -166,9 +166,11 @@ the next build is submitted:
   username, a name, a short bio, a photo, links, and what the person has
   watched. There is no feed, no comments and no messaging.
 
-  Filtering: the server screens usernames, names, bios and profile links when
-  they are saved and refuses objectionable text. To see it, open your profile,
-  tap Edit profile, change the name to "Admin" and save.
+  Filtering: the server screens usernames, names, bios, profile links and
+  list names when they are saved and refuses objectionable text. To see it,
+  open your profile, tap Edit profile, change the name to "Admin" and save.
+  Profile photos are checked automatically on upload and removed if they show
+  sexual content, graphic violence or self-harm.
 
   Reporting and blocking: tap the Library tab, then your picture at the top
   left to open your profile. Tap Followers, then the "..." button next to
@@ -181,15 +183,20 @@ the next build is submitted:
   https://theplot.tv/community
   ```
 
-- **@plotreader does not exist on production** (checked 28 Dec 2026, read
-  only: `plotreview` is there and public, `plotreader` is not, so nothing
-  follows the demo account). The reviewer needs someone to report and block.
-  Creating that account and its follow is a write to production and waits for
-  Savannah's yes. Until it exists, the first line of the draft is untrue.
-- The filtering paragraph depends on `20261228140000_screen_profile_text.sql`
-  being on production. It covers text only. **Profile photos are not screened**;
-  that needs an image service and is not decided. Do not tell Apple photos are
-  screened.
+- `@plotreader` exists on production since 29 Dec 2026 (Savannah said yes):
+  `savannah+appreview2@theplot.tv`, name "Plot Reader", public, and it follows
+  `@plotreview` (accepted). Its password was random and not kept; the reviewer
+  never signs in as it. Before submitting, check with a read-only query that
+  the follow is still there, because a block or an unfollow during testing
+  removes it.
+- The filtering paragraph is true for text since 28 Dec 2026
+  (`20261228140000_screen_profile_text.sql` is on production), and for list
+  names and photos once `20261229100000_screen_list_names.sql` and
+  `20261229110000_screen_avatars.sql` are. **Photos are only checked while the
+  `OPENAI_API_KEY` edge function secret is set on production**; without it
+  `screen-avatar` logs an error and leaves every photo alone. Confirm the
+  secret is set before telling Apple photos are screened. The check covers
+  sexual content, gore and self-harm; it does not recognise hate symbols.
 - The community guidelines (`apps/website/community.html`) describe Reporting
   and Blocking again since 28 Dec 2026.
 - Confirm the age rating questionnaire declares user-generated content.
