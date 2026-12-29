@@ -578,7 +578,8 @@ export default function LibraryStageB({ embedded = false, onSubView }: { embedde
                 <View style={styles.section}>
                   <Text style={styles.sectionTitle} accessibilityRole="header" numberOfLines={1}>{favoriteWords(profile?.region).plural as string}</Text>
                   <View style={styles.favoritesHint}>
-                    <Icon name="heart" size={18} color={colors.accent} filled />
+                    {/* The same pink circle the heart is on a title page, so the line shows what to look for. */}
+                    <View style={styles.favoritesHeart}><Icon name="heart" size={14} color={colors.onAccentFill} filled /></View>
                     <Text style={styles.favoritesHintText}>{PG.favoritesEmpty}</Text>
                   </View>
                 </View>
@@ -990,6 +991,7 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
   // ── A row's heading, the Lists row and the Insights card ──
   section: { gap: 14 },
   favoritesHint: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingVertical: spacing.md, paddingHorizontal: spacing.lg, borderRadius: radii.lg, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.border, backgroundColor: colors.surface },
+  favoritesHeart: { width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.accentFill },
   favoritesHintText: { flex: 1, fontFamily: fontFamily.sansMedium, fontSize: fontSize.sm, lineHeight: 18, color: colors.textSecondary },
   sectionHead: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', gap: spacing.md },
   sectionTitles: { flex: 1, minWidth: 0, gap: 2 },

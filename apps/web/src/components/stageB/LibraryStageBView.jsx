@@ -275,7 +275,7 @@ export default function LibraryStageBView({
         {favorites?.none && !narrowed && (
           <section className="hb-shelf" aria-labelledby="lb-shelf-favorites-none">
             <h2 id="lb-shelf-favorites-none" className="hb-shelf-title">{favorites.title}</h2>
-            <p className="lb-favorites-hint"><Icon name="heart" size={18} filled />{PG.favoritesEmpty}</p>
+            <p className="lb-favorites-hint"><span className="lb-favorites-heart" aria-hidden="true"><Icon name="heart" size={14} filled /></span>{PG.favoritesEmpty}</p>
           </section>
         )}
         {favorites && favorites.items.length > 0 && (
