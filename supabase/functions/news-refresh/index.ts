@@ -292,7 +292,9 @@ Deno.serve(async (req) => {
 
     stage = 'prune';
     const cutoff = new Date(startedMs - NEWS_KEEP_DAYS * 86_400_000).toISOString();
-    const old = await db.from('news_posts').delete().lt('published_at', cutoff);
+    // Not a plain delete: a story on someone's reading list is kept
+    // (prune_news_posts, 20261229200000_news_saves.sql).
+    const old = await db.rpc('prune_news_posts', { p_cutoff: cutoff });
     if (old.error) throw new Error(`news_posts prune failed: ${old.error.message}`);
     // A publication taken out of NEWS_SOURCES comes off Home here.
     const gone = await db.from('news_posts').delete().not('source_id', 'in', `(${sourceIds.join(',')})`);

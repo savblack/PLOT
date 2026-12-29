@@ -277,7 +277,11 @@ export type NewsTile = {
  * One post per card: Plot's artwork for the title (opens the title), then the
  * publication's name, its headline in full and the link to its article.
  */
-export function NewsShelf({ posts }: { posts: NewsTile[] }) {
+export function NewsShelf({ posts, title = NEWS.title, sub = NEWS.sub }: {
+  posts: NewsTile[];
+  /** Home's "In the news" unless given: the profile's Reading list passes its own. */
+  title?: string; sub?: string;
+}) {
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   if (posts.length === 0) return null;
@@ -285,8 +289,8 @@ export function NewsShelf({ posts }: { posts: NewsTile[] }) {
     <View style={styles.shelf}>
       <View style={styles.shelfHead}>
         <View style={styles.shelfTitles}>
-          <Text style={styles.shelfTitle} accessibilityRole="header" numberOfLines={2}>{NEWS.title}</Text>
-          <Text style={styles.shelfSub}>{NEWS.sub}</Text>
+          <Text style={styles.shelfTitle} accessibilityRole="header" numberOfLines={2}>{title}</Text>
+          <Text style={styles.shelfSub}>{sub}</Text>
         </View>
       </View>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.railBleed} contentContainerStyle={styles.rail}>

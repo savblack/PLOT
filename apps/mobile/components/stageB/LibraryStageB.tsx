@@ -89,7 +89,9 @@ import { IconChevronLeft } from '../icons';
 import SearchField from '../SearchField';
 import { TextInput } from '../TextInput';
 import { fetchContinueWatchingTv } from '../people/HomeShelves';
-import { ImageCard, PosterShelf, type ShelfTile } from './HomeSections';
+import { ImageCard, NewsShelf, PosterShelf, type ShelfTile } from './HomeSections';
+import { useNewsTiles } from './newsTiles';
+import { NEWS } from '@plot/core/copy/news.js';
 import UpgradeSheet from '../UpgradeSheet';
 
 const L = LIBRARY_STAGE_B;
@@ -257,6 +259,8 @@ export default function LibraryStageB({ embedded = false, onSubView }: { embedde
   const { items: continueItems } = useContinueWatching(watching.items ?? NO_ROWS, fetchContinueWatchingTv) as { items: ContinueItem[] };
   const pickUp = !narrowed && (kind === 'all' || kind === 'tv') ? continueItems[0] ?? null : null;
 
+  const { toTile, readingList } = useNewsTiles({ userId, openTitle: (id, mediaType) => openPanel(id, mediaType, { enter: 'right' }) });
+
   const favoriteItems: LibraryItem[] = useMemo(() => {
     if (!FAVOURITES_ENABLED) return NO_ROWS;
     return libraryFavorites(favorites?.favorites, { kind, query, filters, sort: prefs.sort }) as LibraryItem[];
@@ -331,7 +335,7 @@ export default function LibraryStageB({ embedded = false, onSubView }: { embedde
   const initial = (profile?.first_name || profile?.username || user?.email || '?').charAt(0).toUpperCase();
   const filterNames = PG.filterNames(filters, id => genreLabels[String(id)]);
   const insightsArt = posterUrl(shelves.watched[0]?.posterPath, 'w780');
-  const nothingSaved = !narrowed && kind === 'all' && page.total === 0 && lists.length === 0;
+  const nothingSaved = !narrowed && kind === 'all' && page.total === 0 && lists.length === 0 && readingList.length === 0;
   const back = () => { if (openList) setOpenListId(null); else setView('page'); };
   const onPage = view === 'page' && !openList;
   useEffect(() => { onSubView?.(!onPage); }, [onPage, onSubView]);
@@ -591,6 +595,9 @@ export default function LibraryStageB({ embedded = false, onSubView }: { embedde
                   tiles={tiles(favoriteItems)}
                 />
               ) : null}
+
+              {/* The news stories saved from Home. Not narrowed by the chips or search: those are about titles. */}
+              {!narrowed ? <NewsShelf posts={readingList.map(toTile)} title={NEWS.readingList.title} sub={NEWS.readingList.sub(readingList.length)} /> : null}
 
               {lists.length > 0 && !narrowed ? (
                 <View style={styles.section}>

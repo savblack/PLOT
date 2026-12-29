@@ -16,15 +16,14 @@ import { HOME_STAGE_B } from '@plot/core/copy/homeStageB.js';
 import { pickKind } from '@plot/core/onboardingPick5.js';
 import { titleForView } from '@plot/core/navigation.js';
 import { useNews } from '@plot/core/useNews.js';
-import { newsMetaLine, newsOpenedProps } from '@plot/core/news.js';
 import { shortDayMonth } from '@plot/core/date.js';
-import { track, EVENTS } from '../../lib/analytics.js';
+import { EVENTS } from '../../lib/analytics.js';
 import { useApp } from '../../hooks/useApp.js';
 import { usePremium } from '../../hooks/usePremium.js';
 import { useDiscover } from '../../hooks/useDiscover.js';
 import { chartsForServices, usePlatformCharts } from '../../hooks/usePlatformCharts.js';
 import { useShareTitle } from '../../hooks/useShareTitle.js';
-import { useShare } from '../../hooks/useShare.js';
+import { useNewsCards } from './useNewsCards.js';
 import HomeShelvesStageBView from './HomeShelvesStageBView.jsx';
 import ReleasesDayDialog from './ReleasesDayDialog.jsx';
 import HomeLayoutSheet from '../HomeLayoutSheet.jsx';
@@ -91,7 +90,8 @@ export default function HomeShelvesStageB({ todayStr, events, kinds, hideKids, w
   // In the news (off until NEWS_ENABLED: useNews returns nothing).
   const newsPosts = useNews({ userId: user?.id });
   const { shareTitle } = useShareTitle();
-  const { share } = useShare();
+  // What a news card does is in useNewsCards.js, shared with the profile's Reading list.
+  const { toCard } = useNewsCards({ userId: user?.id, openPanel });
   const [status, setStatus] = useState('');
   const [dayOpen, setDayOpen] = useState(/** @type {{ key: string, label: string } | null} */ (null));
 
@@ -111,23 +111,7 @@ export default function HomeShelvesStageB({ todayStr, events, kinds, hideKids, w
     anticipated: tiles(data.anticipatedMovies, (item) => shortDayMonth(item.release_date) || P.captions.movie),
   };
 
-  const news = newsPosts.map(post => ({
-    key: String(post.id),
-    source: post.source_name,
-    headline: post.headline,
-    meta: newsMetaLine(post),
-    url: post.url,
-    title: post.media_title,
-    backdropPath: post.backdrop_path,
-    posterPath: post.poster_path,
-    // The link is a real link and opens by itself; this only counts the open.
-    onRead: () => track(EVENTS.NEWS_POST_OPENED, newsOpenedProps(post)),
-    onOpenTitle: () => openPanel(post.tmdb_id, post.media_type, 'home_news'),
-    // The publication's own link and headline, nothing of Plot's added.
-    onShare: () => share({ url: post.url, title: post.headline, event: EVENTS.NEWS_POST_SHARED, eventProps: newsOpenedProps(post) }),
-    // No onToggleSave yet: a story is to be saved to a reading list, not the
-    // watchlist (Savannah, 29 Dec 2026), and the reading list is not built.
-  }));
+  const news = newsPosts.map(toCard);
 
   const pinnedShelves = pinned.shelves.filter(shelf => shelf.kind !== 'person').map(shelf => ({
     key: shelf.key,

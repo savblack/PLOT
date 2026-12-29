@@ -121,11 +121,12 @@ function OnThisDayPanel({ day }) {
 // In the news: the publication's own headline and a link straight to its
 // article, which opens in a new tab so Home stays where it was. The artwork
 // is Plot's, for the title the story is about, and opens that title here.
-function NewsShelf({ posts }) {
+// Home's "In the news" unless told otherwise: the profile's Reading list passes its own heading.
+export function NewsShelf({ posts, id = 'hs-news', title = NEWS.title, sub = NEWS.sub }) {
   if (!posts.length) return null;
   return (
-    <section className="hb-shelf" aria-labelledby="hs-news">
-      <ShelfHeader id="hs-news" title={NEWS.title} sub={NEWS.sub} />
+    <section className="hb-shelf" aria-labelledby={id}>
+      <ShelfHeader id={id} title={title} sub={sub} />
       <ul className="hb-rail">
         {posts.map(post => (
           <li key={post.key} className="hs-news-post">
@@ -142,7 +143,7 @@ function NewsShelf({ posts }) {
               </button>
               <span className="hs-news-rail">
                 {post.onToggleSave && (
-                  <button type="button" className="hs-news-act" onClick={post.onToggleSave} aria-pressed={!!post.saved} aria-label={post.saved ? HOME_STAGE_B.unsave(post.title) : HOME_STAGE_B.save(post.title)}>
+                  <button type="button" className="hs-news-act" onClick={post.onToggleSave} aria-pressed={!!post.saved} aria-label={post.saved ? NEWS.unsave(post.headline) : NEWS.save(post.headline)}>
                     <Icon name="bookmark" size={18} strokeWidth={1.9} filled={!!post.saved} />
                     <span>{post.saved ? HOME_STAGE_B.feed.saved : HOME_STAGE_B.feed.save}</span>
                   </button>

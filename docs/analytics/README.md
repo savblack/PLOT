@@ -762,6 +762,10 @@ same shape:
 |---|---|---|
 | `news_post_opened` | A post's "Read" link was opened | `source_id` (the publication, such as `deadline`), `tmdb_id`, `media_type` |
 | `news_post_shared` | A post's Share button sent or copied the link to the publication's article | the same three, plus `method` (`share` or `copy`) |
+| `news_post_saved` | A post was saved to the reading list and the server kept it (`useReadingList.js`, through the `onNewsSave` seam) | the same three |
+| `news_post_unsaved` | A post was taken off the reading list and the server kept it | the same three |
+
+A save or removal that fails sends `action_failed` with `action` `news_post_save` or `news_post_unsave`.
 
 On web it fires on the click of the link, which opens the article in a new
 tab. On iPhone it fires after the in-app browser has opened. The headline and
@@ -1102,7 +1106,7 @@ covered once. Properties:
 
 | Prop | Meaning |
 |---|---|
-| `action` | What failed: `watchlist_save`, `mark_watched`, `rating_set`, `review_save`, `review_clear`, `private_note_save`, `history_update`, `history_remove`, `favourite_add`/`_remove`, `custom_list_create`/`_rename`/`_delete`/`_visibility`, `smart_list_update`, `list_item_add`/`_remove`, `watch_progress`, `home_setup_alerts`, `profile_update`, `follow`, `unfollow`, `person_follow`, `person_unfollow`, `follow_request_decision`, `watchlist_share`, `block`, `unblock`, `report`, `saved_comparison_remove`, `undo`, and for Watch together `watch_together_invite`, `_respond`, `_link_accept`, `_session_start`, `_vote`, `list_invite_accept` for joining a collaborative list (unexpected errors only, never the server's Premium or permission answers), and for auth emails that are neither a sign-in nor a signup `password_reset_request` and `confirmation_resend` (`source: signup_bypass` when the backup sender failed; web only until mobile parity lands). Canonical list: `FAILED_ACTIONS`. |
+| `action` | What failed: `watchlist_save`, `mark_watched`, `rating_set`, `review_save`, `review_clear`, `private_note_save`, `history_update`, `history_remove`, `favourite_add`/`_remove`, `custom_list_create`/`_rename`/`_delete`/`_visibility`, `smart_list_update`, `list_item_add`/`_remove`, `watch_progress`, `home_setup_alerts`, `news_post_save`, `news_post_unsave`, `profile_update`, `follow`, `unfollow`, `person_follow`, `person_unfollow`, `follow_request_decision`, `watchlist_share`, `block`, `unblock`, `report`, `saved_comparison_remove`, `undo`, and for Watch together `watch_together_invite`, `_respond`, `_link_accept`, `_session_start`, `_vote`, `list_invite_accept` for joining a collaborative list (unexpected errors only, never the server's Premium or permission answers), and for auth emails that are neither a sign-in nor a signup `password_reset_request` and `confirmation_resend` (`source: signup_bypass` when the backup sender failed; web only until mobile parity lands). Canonical list: `FAILED_ACTIONS`. |
 | `error_kind` | Coarse bucket: `network`, `auth`, `permission`, `conflict`, `constraint`, `not_found`, `schema`, `timeout`, `server`, `no_data` (no error but no row, e.g. RLS matched nothing), `client_state` (never reached the server), `unknown`. |
 | `error_code` | SQLSTATE or PostgREST code (`42P10`, `42501`, `PGRST116`, …) when present. |
 | `http_status` | When present. |

@@ -99,6 +99,12 @@ export const EVENTS = Object.freeze({
   // sheet, or copied on web). Same props as NEWS_POST_OPENED plus the share
   // helper's `method`.
   NEWS_POST_SHARED: 'news_post_shared',
+  // A post was saved to the reading list, or taken off it, from Home's news
+  // shelf or the profile's Reading list shelf. Fired from useReadingList.js
+  // through the onNewsSave seam, after the server kept the change. Same props
+  // as NEWS_POST_OPENED.
+  NEWS_POST_SAVED: 'news_post_saved',
+  NEWS_POST_UNSAVED: 'news_post_unsaved',
   // A genre or keyword chip on a title page was tapped to browse more like it.
   // Carries { kind: 'genre' | 'keyword', id, name, media_type, source }, built
   // by browseTapProps in browse.js so both apps send the same shape. Fires on

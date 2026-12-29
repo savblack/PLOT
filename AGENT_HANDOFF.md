@@ -426,3 +426,17 @@ Checks: mobile `tsc` clean; `pnpm run check` exit 0 (127 warnings); `copy:check`
 - Savannah, same turn: "saves on articles should be added to a reading list not a watchlist". There is no reading list. The watchlist Save is therefore OFF the news cards on both apps (the web view still accepts `onToggleSave`/`saved`; nothing passes them). OPEN, waiting for her answer: build a reading list (needs a new table, so a production migration on merge, and a place to show it).
 
 Checks: mobile `tsc` clean; `pnpm run check` exit 0 (127 warnings); `copy:check` pass; `HomeStageB.stories.jsx` 14 of 14. Web seen in Storybook (`mockups/news-actions-3.html`). iPhone NOT seen. Unit tests not rerun.
+
+## Reading list for news stories (29 Dec, about 21:30)
+
+Savannah: "saves on articles should be added to a reading list not a watchlist", then "yes" to a new table and a "Reading list" shelf on the profile.
+
+- `supabase/migrations/20261229200000_news_saves.sql`: `news_saves` (user, story, when; own-rows RLS for select, insert, delete; only a published story can be saved) and `prune_news_posts(cutoff)` (service role only), which the job now calls so a saved story is not aged out. `supabase/functions/news-refresh/index.ts` prune stage; `supabase/functions/export-user-data/collect.js` lists `news_saves` (optional). `supabase/functions/_shared/importEngine.generated.js` regenerated (`pnpm run import-engine`) because `actionFailures.js` is bundled into it.
+- Core: `useReadingList.js` (one store for the app, optimistic, put back on a refusal), reading-list functions at the foot of `news.js`, `onNewsSave` seam in `config.js` wired in `apps/web/src/main.jsx` and `apps/mobile/lib/configureCore.ts`, events `news_post_saved` / `news_post_unsaved`, failures `news_post_save` / `news_post_unsave`, copy in `copy/news.js`.
+- iPhone: `components/stageB/newsTiles.ts` builds a card for Home and for the profile; `NewsShelf` takes a title and sub; `LibraryStageB.tsx` draws the Reading list shelf.
+- Web: `components/stageB/useNewsCards.js`; `NewsShelf` exported from `HomeShelvesStageBView.jsx`; `LibraryStageBView.jsx` draws the shelf.
+- Docs: `docs/features/news.md` ("Reading list", "Share and Read"), `docs/analytics/README.md`.
+
+Checks: mobile `tsc` clean; `pnpm run check` exit 0 (127 warnings); `copy:check` pass (1622); `test:unit` 864 + 2400 + 159; `edge:check` clean; `migrations:check` and `migrations:contract` pass; `pnpm run staging:test -- news-saves` 11 of 11 (rolled back); Home and Library stories 25 of 25. Web seen in Storybook.
+
+NOT done: the migration is NOT applied to Staging for real (dry run lists it as the one pending), so Save does nothing useful on the simulator yet; `news-refresh` and `export-user-data` are not redeployed to Staging; `db:migration-test` (needs a production copy) not run; a second agent is reading the migration. `origin/main` has a newer migration (`20261229120000`) not merged here yet.

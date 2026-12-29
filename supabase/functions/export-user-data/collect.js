@@ -22,6 +22,9 @@ export const EXPORT_STEPS = Object.freeze([
   { table: 'watching_progress', match: { type: 'eq', column: 'user_id' } },
   { table: 'reminders', match: { type: 'eq', column: 'user_id' } },
   { table: 'user_favourites', match: { type: 'eq', column: 'user_id' } },
+  // The reading list: which news stories were saved, and when. `optional`: the
+  // table arrives with 20261229200000 and this function can deploy first.
+  { table: 'news_saves', match: { type: 'eq', column: 'user_id' }, order: ['post_id'], optional: true },
   { table: 'user_top_lists', match: { type: 'eq', column: 'user_id' } },
   { table: 'user_custom_lists', match: { type: 'eq', column: 'user_id' } },
   { table: 'user_custom_list_items', match: { type: 'eq', column: 'user_id' } },

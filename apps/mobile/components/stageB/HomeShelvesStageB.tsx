@@ -29,14 +29,13 @@ import { useDiscover } from '@plot/core/useDiscover.js';
 import { chartsForServices, usePlatformCharts } from '@plot/core/usePlatformCharts.js';
 import { shortDayMonth } from '@plot/core/date.js';
 import { useNews } from '@plot/core/useNews.js';
-import { newsMetaLine, newsOpenedProps } from '@plot/core/news.js';
-import { NEWS } from '@plot/core/copy/news.js';
+import { useNewsTiles } from './newsTiles';
 import { outThisWeek, weekdayShort } from '@plot/core/homeStageB.js';
 import { HOME_STAGE_B } from '@plot/core/copy/homeStageB.js';
 import { SHARING } from '@plot/core/copy/sharing.js';
 import { buildTitleShareUrl } from '@plot/core/sharing.js';
 import { shareLink } from '../../lib/share';
-import { EVENTS, track } from '../../lib/analytics';
+import { EVENTS } from '../../lib/analytics';
 import { useMediaPanel } from '../../contexts/MediaPanelContext';
 import { useAppData } from '../../contexts/AppDataContext';
 import { useTheme } from '../../contexts/ThemeContext';
@@ -106,35 +105,11 @@ export default function HomeShelvesStageB({
   const services: { name?: string }[] = profile?.streaming_providers ?? [];
   const platforms = chartsForServices(usePlatformCharts() as ChartPlatform[], services);
   const open = (id: number, mediaType: 'movie' | 'tv') => openPanel(id, mediaType, { enter: 'right' });
-  // In the news (off until NEWS_ENABLED: useNews returns nothing). The article
-  // opens in the system's in-app browser, over Home, so closing it returns to
-  // the same place on the page.
+  // In the news (off until NEWS_ENABLED: useNews returns nothing). What a card
+  // does is in newsTiles.ts, shared with the profile's Reading list.
   const newsPosts = useNews({ userId });
-  const news: NewsTile[] = newsPosts.map(post => ({
-    key: String(post.id),
-    source: post.source_name,
-    headline: post.headline,
-    meta: newsMetaLine(post),
-    title: post.media_title,
-    backdropPath: post.backdrop_path,
-    posterPath: post.poster_path,
-    onRead: () => {
-      void WebBrowser.openBrowserAsync(post.url).then(
-        () => track(EVENTS.NEWS_POST_OPENED, newsOpenedProps(post)),
-        () => { /* no browser could open: nothing was read, nothing is counted */ },
-      );
-    },
-    onOpenTitle: () => open(post.tmdb_id, post.media_type),
-    // The publication's own link and headline, nothing of Plot's added.
-    actions: [
-      // No Save yet: a story is to be saved to a reading list, not the watchlist
-      // (Savannah, 29 Dec 2026), and the reading list is not built.
-      {
-        icon: 'upload' as const, label: P.share, spoken: NEWS.share(post.headline),
-        onPress: () => { void shareLink({ url: post.url, title: post.headline, event: EVENTS.NEWS_POST_SHARED, eventProps: newsOpenedProps(post) }); },
-      },
-    ],
-  }));
+  const { toTile } = useNewsTiles({ userId, openTitle: open });
+  const news: NewsTile[] = newsPosts.map(toTile);
   const share = (id: number, mediaType: string, name: string) => shareLink({
     url: buildTitleShareUrl({ tmdbId: id, mediaType, source: 'home' }),
     title: name,
