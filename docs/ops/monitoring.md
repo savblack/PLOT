@@ -43,6 +43,15 @@ longer used. `notify-feedback` sends the email and
 `supabase/functions/_shared/feedbackEmail.js` writes it. It is not an urgent email and
 does not use the `Plot Update:` subject. Abuse reports do.
 
+**Profile photo check.** `screen-avatar` runs on every upload to the `avatars`
+bucket (trigger `trg_screen_avatar`, `20261229110000`) and asks OpenAI's
+moderation endpoint about the image. It needs the `OPENAI_API_KEY` edge function
+secret on each project. Without the key, or when OpenAI is down, it removes
+nothing and logs an error to PostHog under the service name `screen-avatar`:
+that error is the only sign the check is not running. A photo it takes down
+leaves one row in `public.avatar_removals` (who, when, which categories; never
+the image). It sends no email.
+
 Nothing opens, comments on or closes a GitHub issue any more. The tracker is Linear
 (see `docs/agents/issue-tracker.md`).
 

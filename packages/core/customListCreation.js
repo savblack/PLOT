@@ -1,4 +1,6 @@
 import { CUSTOM_LISTS } from './copy/customLists.js';
+import { MODERATION } from './copy/moderation.js';
+import { isScreenedTextError } from './profileFields.js';
 
 export const CUSTOM_LIST_LIMIT_CODE = 'custom_list_limit_reached';
 /** Raised by the database when someone without Premium writes smart list rules. */
@@ -10,9 +12,13 @@ export function isCustomListLimitError(error) {
   return error?.code === CUSTOM_LIST_LIMIT_CODE;
 }
 
-/** Preserve the cap message across creation surfaces, including stale tabs. */
+/** Preserve the cap message across creation surfaces, including stale tabs,
+ * and say so when the server refused the name (trigger
+ * `trg_screen_custom_list_name`, migration 20261229100000). */
 export function customListCreationError(error, fallback) {
-  return isCustomListLimitError(error) ? CUSTOM_LISTS.limitMessage : fallback;
+  if (isCustomListLimitError(error)) return CUSTOM_LISTS.limitMessage;
+  if (isScreenedTextError(error)) return MODERATION.textNotAllowed;
+  return fallback;
 }
 
 /** True when the server refused smart list rules because the account is not
