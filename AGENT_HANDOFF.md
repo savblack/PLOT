@@ -394,3 +394,9 @@ Checks: mobile `tsc` clean; `pnpm run check` exit 0 (127 warnings, main's baseli
 - Stories: `NoFavoritesYet` in `LibraryStageB.stories.jsx`; the heart is clicked in `SaveToggle` in `TitleStageB.stories.jsx`.
 
 Checks: `pnpm run check` exit 0 (127 warnings); `copy:check` pass (1621); Storybook 171 of 172 on the full run (`SmartLists > Free At Five Lists` failed once, in code not touched here, and passed on a rerun with the two changed story files: 31 of 31). Seen in Storybook (pictures in thread storage `mockups/web-favorites.html`), not in the real web app signed in.
+
+## Favorites line shows the circle heart (29 Dec, about 19:55)
+
+Savannah asked for the pink circle heart from the title page in the empty Favorites line, in place of the plain heart. `79803ad24`: `.lb-favorites-heart` (28px, accent fill) in `apps/web/src/components/stageB/LibraryStageB.css` and `LibraryStageBView.jsx`; `favoritesHeart` in `apps/mobile/components/stageB/LibraryStageB.tsx`.
+
+Checks: mobile `tsc` clean; `pnpm run check` exit 0 (127 warnings); `LibraryStageB.stories.jsx` 10 of 10. Seen in Storybook. Not seen on the simulator. Full Storybook run and unit tests not rerun after this commit.
