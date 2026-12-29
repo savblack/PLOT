@@ -83,7 +83,8 @@ Savannah asked for doubt to mean leaving a story out. The live feeds read
 again with all of them: 17 posts, each checked by eye, all on the right
 title. The three wrong rows (ids 9, 15, 19) were deleted from production on
 2026-12-29 with her yes. A story already stored is not looked up again, so a
-wrong row stays until it is deleted or ages out after 30 days.
+wrong row stays until it is deleted or ages out after 30 days (a row on
+someone's reading list does not age out: see "Reading list").
 
 To pull one story: delete its row from `news_posts` on production (a
 production write: it needs Savannah's yes).

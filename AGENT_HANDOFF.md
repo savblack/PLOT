@@ -440,3 +440,14 @@ Savannah: "saves on articles should be added to a reading list not a watchlist",
 Checks: mobile `tsc` clean; `pnpm run check` exit 0 (127 warnings); `copy:check` pass (1622); `test:unit` 864 + 2400 + 159; `edge:check` clean; `migrations:check` and `migrations:contract` pass; `pnpm run staging:test -- news-saves` 11 of 11 (rolled back); Home and Library stories 25 of 25. Web seen in Storybook.
 
 NOT done: the migration is NOT applied to Staging for real (dry run lists it as the one pending), so Save does nothing useful on the simulator yet; `news-refresh` and `export-user-data` are not redeployed to Staging; `db:migration-test` (needs a production copy) not run; a second agent is reading the migration. `origin/main` has a newer migration (`20261229120000`) not merged here yet.
+
+## Reading list: second read done, on Staging, seen on the simulator (29 Dec, about 22:00)
+
+- A second agent read the migration, the job, the export step and the hook: no blocking bug. Two client races fixed in `packages/core/useReadingList.js`: a second tap on one story while the first is in flight is ignored, and a failed first read is retried (3 times, 4s apart). Its test gaps closed in `scripts/staging-news-saves-test.sql` (now 13 checks: anon cannot run the age-out, the age-out runs as `service_role`, a story id that does not exist is refused like a hidden one).
+- Staging: `20261229200000_news_saves.sql` applied and recorded with `pnpm run staging:migrate`; `news-refresh` and `export-user-data` redeployed there. Until this branch merges, Staging holds a migration `main` does not, so the nightly drift check may go red for that one version.
+- Seen on the simulator (throwaway account): the news card with Save, Share and Read on the artwork and the title standing in for a missing picture; a tap on Save turned it to "Saved"; Staging then held one `news_saves` row for that account; the profile shows "Reading list, 1 story". Also seen there: the Favorites line with the circle heart.
+- The `axe` input tool quarantined itself once after a swipe ("uncertainInputCleanup"). The screen was normal; its own reset (delete the `.quarantine.json` it names) cleared it.
+
+Checks: `pnpm run check` exit 0 (127 warnings); `test:unit` passes; `staging:test -- news-saves` 13 of 13.
+
+Still owed before merge: `pnpm run db:migration-test` (needs a production copy, so Savannah's go-ahead for a production read), merge `origin/main` (it has `20261229120000`), unsave and Share not tapped on the simulator, the real website signed in, Dark theme.

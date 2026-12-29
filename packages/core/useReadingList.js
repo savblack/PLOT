@@ -20,6 +20,15 @@ let state = { userId: null, posts: NO_POSTS, loaded: false };
 const listeners = new Set();
 /** The account a read is in flight for, so two screens mounting together read once. */
 let loadingFor = /** @type {string | null} */ (null);
+/** Stories with a save or removal on its way. A second tap waits for the first:
+ *  two requests for one story can land in either order and leave the bookmark
+ *  and the server disagreeing. */
+const inFlight = new Set();
+/** A read that failed is tried again a few times, so one dropped request does
+ *  not leave every bookmark empty until the app is reopened. */
+const RETRY_MS = 4000;
+const MAX_RETRIES = 3;
+let retryTimer = /** @type {any} */ (null);
 
 function set(next) {
   state = next;
@@ -31,14 +40,20 @@ function subscribe(listener) {
 }
 const snapshot = () => state;
 
-async function load(userId) {
+async function load(userId, attempt = 0) {
   if (loadingFor === userId) return;
   loadingFor = userId;
   const { posts, error } = await fetchReadingList();
   if (loadingFor !== userId) return;
   loadingFor = null;
-  // A failed read leaves the list empty and unloaded, so the next screen tries again.
-  if (error) return;
+  if (error) {
+    // Still unloaded. Try again while a screen is showing this account's list.
+    if (attempt < MAX_RETRIES && listeners.size > 0) {
+      clearTimeout(retryTimer);
+      retryTimer = setTimeout(() => { if (state.userId === userId && !state.loaded) void load(userId, attempt + 1); }, RETRY_MS);
+    }
+    return;
+  }
   // Keep a story saved while the read was on its way.
   const kept = state.userId === userId ? state.posts.filter(p => !posts.some(q => q.id === p.id)) : [];
   set({ userId, posts: [...kept, ...posts], loaded: true });
@@ -47,6 +62,8 @@ async function load(userId) {
 /** Test seam: forget the list between tests. */
 export function resetReadingListForTests() {
   loadingFor = null;
+  clearTimeout(retryTimer);
+  inFlight.clear();
   state = { userId: null, posts: NO_POSTS, loaded: false };
   listeners.clear();
 }
@@ -59,6 +76,17 @@ export function resetReadingListForTests() {
  */
 export async function toggleReadingListPost(userId, post) {
   if (!userId || !post) return false;
+  const flightKey = `${userId}:${post.id}`;
+  if (inFlight.has(flightKey)) return false;
+  inFlight.add(flightKey);
+  try {
+    return await toggleOnce(userId, post);
+  } finally {
+    inFlight.delete(flightKey);
+  }
+}
+
+async function toggleOnce(userId, post) {
   const before = state.userId === userId ? state.posts : NO_POSTS;
   const saved = before.some(p => p.id === post.id);
   const base = { userId, loaded: state.userId === userId && state.loaded };

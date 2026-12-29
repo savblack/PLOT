@@ -54,6 +54,12 @@ do $$ declare n integer; begin
     raise exception 'unshown story saved';
   exception when insufficient_privilege then raise notice 'PASS a story that is not shown cannot be saved'; end;
 
+  -- The same refusal as a hidden story, so an id cannot be probed for existence.
+  begin
+    insert into public.news_saves (user_id, post_id) values (auth.uid(), -1);
+    raise exception 'a story that does not exist was saved';
+  exception when insufficient_privilege then raise notice 'PASS a story that does not exist is refused the same way'; end;
+
   begin
     update public.news_saves set created_at = now() where user_id = auth.uid();
     raise exception 'update accepted';
@@ -90,10 +96,15 @@ do $$ begin
     insert into public.news_saves (user_id, post_id) values (current_setting('plot.t_owner')::uuid, current_setting('plot.t_new')::bigint);
     raise exception 'anonymous save accepted';
   exception when insufficient_privilege then raise notice 'PASS anonymous save denied'; end;
+  begin
+    perform public.prune_news_posts(now());
+    raise exception 'anonymous age-out accepted';
+  exception when insufficient_privilege then raise notice 'PASS anonymous age-out denied'; end;
 end $$;
 reset role;
 
--- ── The job's age-out, and a takedown ──
+-- ── The job's age-out (as the job's own role), and a takedown ──
+set local role service_role;
 do $$ declare n integer; begin
   perform public.prune_news_posts(now() - interval '30 days');
   if not exists (select 1 from public.news_posts where id = current_setting('plot.t_old_saved')::bigint) then raise exception 'age-out deleted a saved story'; end if;
@@ -106,6 +117,7 @@ do $$ declare n integer; begin
   if n <> 0 then raise exception 'a story taken down is still on a reading list'; end if;
   raise notice 'PASS a story taken down leaves every reading list';
 end $$;
+reset role;
 
 -- ── The owner removes their own ──
 select set_config('request.jwt.claims', json_build_object('sub', :'owner', 'role', 'authenticated')::text, true);

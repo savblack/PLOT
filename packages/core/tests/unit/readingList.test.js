@@ -84,6 +84,16 @@ test('a second tap takes the story off, for that person and that story only', as
   assert.equal(events[1].saved, false);
 });
 
+test('a second tap while the first is on its way is ignored, so the two cannot land out of order', async () => {
+  const { client, calls } = fakeClient();
+  use(client);
+  const first = toggleReadingListPost('user-1', post({ id: 7 }));
+  assert.equal(await toggleReadingListPost('user-1', post({ id: 7 })), false);
+  assert.equal(await first, true);
+  assert.deepEqual(calls.map(c => c.op), ['insert']);
+  assert.equal(events.length, 1);
+});
+
 test('a story already saved on another device is a success, not a failure', async () => {
   const { client } = fakeClient({ insert: { code: '23505' } });
   use(client);
