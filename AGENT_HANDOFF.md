@@ -37,18 +37,37 @@ until an OpenAI key is set on the server, which needs Savannah.
   functions, 440 shared tests); `copy`, `core`, `migrations`,
   `migrations:contract`, `db:block-clause`, `footer`, `csp` checks pass.
 
+## Review and trial
+
+- A second agent read the diff. No risk to existing saves. Applied: the check
+  runs as a background task (the database caller hangs up after 5 seconds),
+  never deletes a newer upload, covers subfolders, the update trigger fires
+  only when the file changed, and `profiles.avatar_url` must be the person's
+  own file in the bucket (production has 2 photos, both already that shape).
+- `staging:test -- avatar-screening` 9 of 9, `-- list-name-screening` 5 of 5.
+- The OpenAI key is in `~/.bb/thread-storage/thr_karxq2dp89/openai.env`
+  (asked for through `bb secret request`). One real call with a plain test
+  image, using the function's own request and verdict code: 200, clean.
+- NOT proven: the function running on Supabase, and a flagged image being
+  removed. `supabase:staging` cannot deploy or set secrets (403, the Staging
+  token lacks the privilege), so there was no end-to-end run.
+- PostHog action 333110 read on 29 Dec: it includes `favourite_added`. Nothing
+  to change.
+
 ## Next
 
-- Get `OPENAI_API_KEY` from Savannah through `bb secret request` (never in
-  chat). Deploy `screen-avatar` to Staging, set the secret there, upload a
-  clean and a flagged test image, confirm one stays and one goes.
-- A second agent reads both migrations before the pull request opens.
-- Production: setting the secret and merging both wait for Savannah's yes.
-- PostHog: connection was added on 29 Dec; sign-in card errored once, retry
-  `bb_mcp_sign_in` for `posthog`, then read action 333110.
+- Savannah's yes for: merging (three production changes), and setting
+  `OPENAI_API_KEY` as an edge function secret on production. Until the secret
+  is set, `screen-avatar` logs an error per upload and removes nothing.
+- After both: upload a clean photo as a test account on production and read
+  the function's log to confirm a full run.
 
 ## Known limits
 
 - The photo check does not recognise hate symbols, and does not look at photos
   uploaded before it shipped.
-- A removed photo just disappears; the person is not told why.
+- A removed photo just disappears; the person is not told why. Browsers that
+  already loaded it may keep showing it from cache.
+- Renaming a list to a refused name shows no message (rename screens show
+  nothing on any failure). Importing a saved list with a refused name fails
+  for that list.
