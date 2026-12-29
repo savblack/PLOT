@@ -143,6 +143,12 @@ not play video, and it does not sell or deliver books or games.
 - If a menu path above changes (Settings rows), update this text in the same
   pull request.
 - Send a test email to reports@theplot.tv and confirm it arrives.
+- Once the build has profiles and follows: check with a read-only query on
+  production that `@plotreader` still follows `@plotreview` (accepted). A
+  reviewer who tested Block in the last submission removed that follow, and
+  Unblock does not put it back, so the Followers button the notes point to
+  would be missing. Putting the follow back is a production write and needs
+  Savannah's yes.
 - There is no Android build. Mobile is iPhone only.
 
 ## Before the first build with profiles and follows
@@ -197,7 +203,8 @@ the next build is submitted:
 
 - Blocking removes the follow between the two accounts, and Unblock does not
   put it back. A reviewer who blocks `@plotreader` leaves `@plotreview` with no
-  followers, so the Followers button disappears for the next reviewer.
+  followers, so the Followers button disappears for the next reviewer. The
+  submission checklist above has the check for this.
 - `@plotreader` exists on production since 29 Dec 2026 (Savannah said yes):
   `savannah+appreview2@theplot.tv`, name "Plot Reader", public, and it follows
   `@plotreview` (accepted). Its password was random and not kept; the reviewer
