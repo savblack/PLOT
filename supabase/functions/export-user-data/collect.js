@@ -74,6 +74,11 @@ export const EXPORT_STEPS = Object.freeze([
   // policy returns only their rows, and none older than the 90 days they are
   // kept. Optional so the export keeps working if this deploys before the table exists.
   { table: 'search_requests', match: { type: 'eq', column: 'user_id' }, optional: true },
+  // Profile photos the automatic check took down (20261229110000): when, and
+  // which categories matched. Readable by its owner since 20261229120000.
+  // The row id is left out: it counts every removal Plot has made, which is
+  // not this person's information.
+  { table: 'avatar_removals', match: { type: 'eq', column: 'user_id' }, optional: true, omit: ['id'] },
   { table: 'feedback', match: { type: 'eq', column: 'user_id' } },
 ]);
 
