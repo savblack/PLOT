@@ -1,5 +1,5 @@
 -- Prove every Premium feature is on during an account's 14 days, and off
--- again after them, with nothing deleted (20261226100000_trial_unlocks_premium_extras.sql).
+-- again after them, with nothing deleted (20261230090000_trial_unlocks_premium_extras.sql).
 --
 --   pnpm run staging:test -- trial-extras
 --
@@ -57,7 +57,7 @@ insert into public.billing_customers (user_id, stripe_customer_id, stripe_subscr
 values ('467ce784-39eb-480e-8593-4632667fc9c3', 'cus_trial_extras_test', 'sub_trial_extras_test', 'active', now() + interval '1 month', now());
 -- C inside its 14 days: made today, and the rule started before that.
 update auth.users set created_at = now() where id = '6afcff23-4194-4724-af1b-08328ff81f48';
--- The rule started a day ago (on production it is 1 Jan 2027, 20261226100000).
+-- The rule started a day ago (on production it is 1 Jan 2027, 20261230090000).
 update public.free_type_rule set starts_at = now() - interval '1 day';
 
 \echo ''

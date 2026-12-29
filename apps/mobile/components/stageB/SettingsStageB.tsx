@@ -6,28 +6,19 @@
  * section opens, is @plot/core/settingsStageB.js; the wording is
  * copy/settingsStageB.js. Both are shared with web.
  *
- * Every card in one list, and a tap opens one screen at a time with a way
- * back: this list, Import your history (ImportsStageB), or a section of the
- * current Settings screen.
+ * Since 28 Dec 2026 (Savannah: too many layers, no tabs) Settings on iPhone is
+ * ONE list: every group the old section tabs held is on the first screen, with
+ * its switches right there. Three things are one tap in: your profile (photo,
+ * name, email, privacy, reset and delete), Import your history, and the legal
+ * pages. Nothing is two taps in except the rest of the import controls.
  *
- * Restyled, not rewired. Every row ends in something Settings already does,
- * called the way the current screen calls it:
- * - Email, Region, Appearance, Export and the "more" rows open the current
- *   Settings screen (handed in as `Live`) on the section that holds that
- *   control, so its saves are the live ones, untouched.
- * - What you track is the live Free plan row's hook and sheet (useFreePlan,
- *   FreePlanChangeSheet), as FreePlanSettings wires them.
- * - Manage subscription is usePremiumCheckout's openPortal, shown on the live
- *   row's condition (the storefront allows it and there is a subscription).
- * - See what you get opens the paywall, whose button is the live checkout.
- * - Delete account is DeleteAccountStageB, which makes the live delete call.
- * - Sign out is lib/signOut.ts, as on the current screen and the drawer.
- * Nothing here reads or writes the database, Stripe or a function itself.
- *
- * The current screen is drawn whole for a section (its own header, account
- * card, search and section chips): unlike web, the phone has no stylesheet to
- * hide them with, and the task allowed one small edit to that file. Its
- * header leaves the left slot empty, and the way back to this list sits there.
+ * Restyled, not rewired. The list and its rows are the current Settings
+ * screen itself (handed in as `Live`), asked for one `view` at a time, so
+ * every save is the live one, untouched. This file decides which view shows,
+ * draws the way back, and owns what the current screen never had: the Premium
+ * rows (paywall, What you track, People you follow), DeleteAccountStageB and
+ * Import your history (ImportsStageB). Nothing here reads or writes the
+ * database, Stripe or a function itself.
  */
 import { useEffect, useMemo, useState, type ComponentType } from 'react';
 import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
@@ -40,23 +31,22 @@ import { useBillingStatus } from '@plot/core/useBillingStatus.js';
 import { usePeopleFollows } from '@plot/core/usePeopleFollows.js';
 import { PERSON_ALERTS_ENABLED } from '@plot/core/features.js';
 import {
-  billingNote, settingsStageBDataGroups, settingsStageBForWidth, settingsStageBGroups, settingsStageBMode, settingsStageBMoreSection,
-  settingsStageBPhoneTitle, settingsStageBSection, settingsStageBSummary,
-  type SettingsSectionId, type SettingsStageBGroup, type SettingsStageBRow,
+  billingNote, settingsStageBDataGroups, settingsStageBForWidth, settingsStageBMoreSection, settingsStageBSection,
+  type SettingsStageBGroup, type SettingsStageBRow,
 } from '@plot/core/settingsStageB.js';
 import { SETTINGS_STAGE_B } from '@plot/core/copy/settingsStageB.js';
+import { PEOPLE } from '@plot/core/copy/people.js';
+import { PLANS_PAGE } from '@plot/core/copy/plansPage.js';
 import { SETTINGS_VIEW } from '@plot/core/copy/settingsView.js';
 import { FREE_PLAN } from '@plot/core/copy/freePlan.js';
 import { TAB_BAR_CLEARANCE } from '../../lib/tabBar';
 import { useAccessibilityTextSize } from '../../lib/a11y';
-import { signOutOfPlot } from '../../lib/signOut';
 import { usePremiumCheckout } from '../../lib/usePremiumCheckout';
 import { Palette, fontFamily, fontSize, radii, spacing } from '../../lib/tokens';
 import { useTheme } from '../../contexts/ThemeContext';
 import { useAppData } from '../../contexts/AppDataContext';
 import { Avatar } from '../Avatar';
 import { TextLink } from '../Button';
-import { useDialog } from '../Dialog';
 import { FreePlanChangeSheet } from '../FreePlanChoice';
 import { IconChevronLeft, IconChevronRight } from '../icons';
 import Toggle from '../Toggle';
@@ -67,11 +57,24 @@ import { PaywallStageBSheet } from './PaywallStageB';
 
 const C = SETTINGS_STAGE_B;
 const HIT = { top: 8, bottom: 8, left: 8, right: 8 };
-// The full live section for the two the frames draw; the others are live already.
-const FULL = new Set<SettingsSectionId>(['account', 'connections']);
 
-type At = { section: SettingsSectionId; all: boolean };
-const HOME: At = { section: 'account', all: false };
+/**
+ * What the current Settings screen draws when Stage B hosts it: `front` is the
+ * whole of Settings as one list, and the other three are one tap in.
+ */
+export type SettingsView = 'front' | 'profile' | 'legal' | 'connections';
+export type LiveSettingsProps = {
+  view?: SettingsView;
+  /** A row that leads to another screen: one of the views, or Import your history. */
+  onOpen?: (to: SettingsView | 'imports') => void;
+  onDelete?: () => void;
+  /** Go Premium and "Compare every feature", from a sheet on the current screen. */
+  onPremium?: () => void;
+  /** The Premium group on the front list: the plan, what you track, people you follow. */
+  premiumRows?: { id: string; label: string; value?: string; note?: string; disabled?: boolean; onPress: () => void }[];
+};
+
+type At = SettingsView | 'imports';
 type FreeType = 'screen' | 'books' | 'games';
 type Params = { feedback?: string; premium?: string; section?: string; source?: string };
 type Styles = ReturnType<typeof makeStyles>;
@@ -81,15 +84,16 @@ type Styles = ReturnType<typeof makeStyles>;
  * parameters, so links written before Stage B still open the right place.
  * Null when the address names nothing.
  */
-function atFromParams({ feedback, premium, section, source }: Params): At | null {
-  // Go Premium and "Compare every feature": the current Billing section, which opens its plans.
-  if (premium === '1') return { section: 'billing', all: false };
-  // Home's "Try again" on a failed import: the current Connections section opens that source.
-  if (source) return { section: 'connections', all: true };
-  // The drawer's Give feedback: the current screen opens its feedback form.
-  if (feedback) return { section: 'help', all: false };
-  if (section) return { section: settingsStageBSection(section), all: false };
-  return null;
+function atFromParams({ source, section }: Params): At | null {
+  // Home's "Try again" on a failed import: the current import list opens that source.
+  if (source) return 'connections';
+  switch (section ? settingsStageBSection(section) : null) {
+    case 'connections': return 'imports';
+    // Asked for by name (an old link): the profile screen. No section is the list.
+    case 'account': return section === 'account' ? 'profile' : null;
+    case 'privacy': return 'profile';
+    default: return null;
+  }
 }
 
 function Row({ row, last, styles, colors, onRow, onToggle }: {
@@ -166,39 +170,26 @@ function Group({ group, styles, colors, onRow, onToggle }: {
  * @param Live  the current Settings screen (LiveSettingsScreen in
  *   app/(app)/settings.tsx), handed in so this file does not import the route.
  */
-export default function SettingsStageB({ Live }: { Live: ComponentType }) {
-  const { colors, mode: themeMode } = useTheme();
+export default function SettingsStageB({ Live }: { Live: ComponentType<LiveSettingsProps> }) {
+  const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const insets = useSafeAreaInsets();
-  // One line at the standard sizes; at the accessibility sizes the name, email
-  // and page title wrap instead of being cut short.
   const oneLine = useAccessibilityTextSize() ? undefined : 1;
   const router = useRouter();
-  const { confirm, notify, dialog } = useDialog();
-  const { userId, user, profile, premiumExtras } = useAppData();
+  const { userId, profile, premiumExtras } = useAppData();
   const params = useLocalSearchParams<Params>();
-  const { feedback, premium: premiumParam, section: sectionParam, source } = params;
+  const { premium: premiumParam, section: sectionParam, source } = params;
 
-  const [at, setAt] = useState<At>(() => atFromParams({ feedback, premium: premiumParam, section: sectionParam, source }) ?? HOME);
-  const mode = settingsStageBMode(at);
+  const [at, setAt] = useState<At>(() => atFromParams({ section: sectionParam, source }) ?? 'front');
 
-  // A link into Settings that arrives while this list or the imports are
-  // showing. The current screen reads and clears its own parameters, so while
-  // it is the one on screen they are left to it.
+  // A link into Settings that arrives while it is already open.
   useEffect(() => {
-    if (mode === 'live') return;
-    const next = atFromParams({ feedback, premium: premiumParam, section: sectionParam, source });
+    const next = atFromParams({ section: sectionParam, source });
     if (!next) return;
     // eslint-disable-next-line react-hooks/set-state-in-effect -- the screen follows the address, as the current Settings does
     setAt(next);
-    if (settingsStageBMode(next) !== 'live') router.setParams({ section: undefined });
-  }, [mode, feedback, premiumParam, sectionParam, source, router]);
-
-  // The current screen opens on the section in its address (Account without one).
-  const openLive = (section: SettingsSectionId) => {
-    setAt({ section, all: FULL.has(section) });
-    if (section !== 'account') router.setParams({ section });
-  };
+    if (next === 'imports') router.setParams({ section: undefined });
+  }, [sectionParam, source, router]);
 
   const isPremium = isPremiumProfile(profile);
 
@@ -206,13 +197,16 @@ export default function SettingsStageB({ Live }: { Live: ComponentType }) {
   const { access, plan, choose } = useFreePlan({ userId, isPremium: profile ? profile.is_premium === true : null, source: 'settings' });
   const kept = access.freeType as FreeType | null;
   const changeFrom = plan ? planDate(plan.canChangeAt) : null;
-  const track = kept && plan
-    ? { name: FREE_PLAN.names[kept], canChange: plan.canChange, changeFrom: changeFrom ? FREE_PLAN.settings.changeFrom(changeFrom) : null }
-    : null;
   const [changingTrack, setChangingTrack] = useState(false);
 
-  // 'settings': See what you get.
-  const [paywall, setPaywall] = useState<'settings' | null>(null);
+  // See what you get, Go Premium and "Compare every feature".
+  const [paywall, setPaywall] = useState(false);
+  useEffect(() => {
+    if (premiumParam !== '1' || isPremium) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- the address asks for the offer
+    setPaywall(true);
+    router.setParams({ premium: undefined });
+  }, [premiumParam, isPremium, router]);
 
   // Manage subscription: the live row's condition and its handler (ManageSubscription).
   const billing = useBillingStatus(userId ?? undefined);
@@ -226,119 +220,106 @@ export default function SettingsStageB({ Live }: { Live: ComponentType }) {
   const people = usePeopleFollows(PERSON_ALERTS_ENABLED ? userId : null);
   const [followOffer, setFollowOffer] = useState(false);
 
-  const onRow = (rowId: string) => {
-    const more = settingsStageBMoreSection(rowId);
-    if (more) { openLive(more); return; }
-    switch (rowId) {
-      case 'email':
-      case 'appearance': openLive('account'); break;
-      case 'region': openLive('viewing'); break;
-      case 'track': setChangingTrack(true); break;
-      case 'importFrom': setAt({ section: 'connections', all: false }); break;
-      case 'exportData': openLive('privacy'); break;
-      // A member is shown what the membership includes; everyone else, the offer.
-      case 'seePremium': if (isPremium) openLive('billing'); else setPaywall('settings'); break;
-      case 'manage': void checkout.openPortal(); break;
-      case 'deleteAccount': setDeleting(true); break;
-      case 'following':
-        // Following is a Premium extra: members and the 14 days (core premiumExtrasOn).
+  // The Premium group on the list. Wording and conditions are the ones the
+  // cards had (core settingsStageB.js); only where they are drawn has moved.
+  const note = billingNote(billing);
+  const premiumRows: NonNullable<LiveSettingsProps['premiumRows']> = [
+    {
+      id: 'seePremium',
+      label: isPremium ? SETTINGS_VIEW.premium.youHavePremium : C.rows.seePremium,
+      onPress: () => setPaywall(true),
+    },
+    ...(canManage ? [{
+      id: 'manage', label: checkout.busy ? C.opening : C.rows.manage, note: checkout.error || note || undefined, disabled: checkout.busy,
+      onPress: () => { void checkout.openPortal(); },
+    }] : []),
+    ...(kept && plan ? [{
+      id: 'track', label: C.rows.track, value: FREE_PLAN.names[kept],
+      note: !plan.canChange && changeFrom ? FREE_PLAN.settings.changeFrom(changeFrom) : undefined,
+      disabled: !plan.canChange,
+      onPress: () => setChangingTrack(true),
+    }] : []),
+    ...(PERSON_ALERTS_ENABLED && userId && !people.loading ? [{
+      id: 'following', label: PEOPLE.settings.label,
+      // Following is a Premium extra: members and the 14 days (core premiumExtrasOn).
+      value: premiumExtras === true || people.follows.length > 0 ? PEOPLE.settings.count(people.follows.length) : PLANS_PAGE.premium.name,
+      onPress: () => {
         if (premiumExtras === true || people.follows.length > 0) router.push('/(app)/people-you-follow' as Href);
         else setFollowOffer(true);
-        break;
-      default: break;
-    }
+      },
+    }] : []),
+  ];
+
+  // Import your history ends in two rows: Export (on the list now) and the
+  // rest of the import controls (connected accounts, each import's history).
+  const dataGroups = settingsStageBForWidth(settingsStageBDataGroups(), 'phone');
+  const onRow = (rowId: string) => {
+    if (rowId === 'exportData') setAt('front');
+    else if (settingsStageBMoreSection(rowId) === 'connections') setAt('connections');
   };
-  // No row in these lists is a switch now; the row type still supports one.
   const onToggle = () => {};
 
-  // From a section, back to the list. From the list, back to where you came from.
+  // One step back: a screen inside Settings returns to the list (the rest of
+  // the import controls return to Import your history), and the list returns
+  // to where you came from.
   const back = () => {
-    if (mode !== 'home') setAt(HOME);
+    if (at === 'connections') setAt('imports');
+    else if (at !== 'front') setAt('front');
     else if (router.canGoBack()) router.back();
     else router.replace('/(app)' as Href);
   };
 
-  if (mode === 'live') {
-    return (
-      <View style={styles.screen}>
-        <Live />
-        {/* In the empty left slot of the current screen's header (ScreenHeaderBar with no search). */}
-        <TouchableOpacity
-          style={[styles.liveBack, { top: insets.top + spacing.sm }]}
-          onPress={back}
-          hitSlop={HIT}
-          accessibilityRole="button"
-          accessibilityLabel={C.back}
-        >
-          <IconChevronLeft size={24} color={colors.textPrimary} />
-        </TouchableOpacity>
-      </View>
-    );
-  }
-
-  const groups = settingsStageBForWidth(settingsStageBGroups({
-    email: user?.email || '',
-    region: profile?.region || null,
-    themeMode,
-    track,
-    canManage,
-    billingBusy: checkout.busy,
-    billingNote: billingNote(billing),
-    following: PERSON_ALERTS_ENABLED && userId && !people.loading ? { count: people.follows.length, premium: premiumExtras === true } : null,
-  }), 'phone');
-  const dataGroups = settingsStageBForWidth(settingsStageBDataGroups(), 'phone');
-  const summary = settingsStageBSummary({
-    name: profile?.display_name || profile?.username || '',
-    email: user?.email || '',
-    isPremium,
-  });
-  const error = checkout.error;
-
-  const head = (
-    <View style={[styles.head, { paddingTop: insets.top + spacing.sm }]}>
-      <TouchableOpacity style={styles.back} onPress={back} hitSlop={HIT} accessibilityRole="button" accessibilityLabel={C.back}>
-        <IconChevronLeft size={24} color={colors.textPrimary} />
-      </TouchableOpacity>
-      <Text style={styles.heading} numberOfLines={oneLine} accessibilityRole="header">{settingsStageBPhoneTitle(at)}</Text>
-    </View>
+  const sheets = (
+    <>
+      {changingTrack && kept ? (
+        <FreePlanChangeSheet current={kept} onChange={(type) => choose(type, { change: true })} onClose={() => setChangingTrack(false)} />
+      ) : null}
+      <PaywallStageBSheet visible={paywall} onClose={() => setPaywall(false)} />
+      {deleting ? <DeleteAccountStageB onClose={() => setDeleting(false)} /> : null}
+      <UpgradeSheet visible={followOffer} reason="alerts" onClose={() => setFollowOffer(false)} onCompare={() => { setFollowOffer(false); setPaywall(true); }} />
+    </>
   );
 
-  return (
-    <View style={styles.screen}>
-      {head}
-      {mode === 'imports' ? (
+  if (at === 'imports') {
+    return (
+      <View style={styles.screen}>
+        <View style={[styles.head, { paddingTop: insets.top + spacing.sm }]}>
+          <TouchableOpacity style={styles.back} onPress={back} hitSlop={HIT} accessibilityRole="button" accessibilityLabel={C.back}>
+            <IconChevronLeft size={24} color={colors.textPrimary} />
+          </TouchableOpacity>
+          <Text style={styles.heading} numberOfLines={oneLine} accessibilityRole="header">{C.imports.title}</Text>
+        </View>
         <ImportsStageB
           userId={userId}
           footer={dataGroups.map(group => <Group key={group.id} group={group} styles={styles} colors={colors} onRow={onRow} onToggle={onToggle} />)}
         />
-      ) : (
-        <ScrollView
-          style={styles.screen}
-          contentContainerStyle={[styles.page, { paddingBottom: insets.bottom + TAB_BAR_CLEARANCE + spacing.xl }]}
-          showsVerticalScrollIndicator={false}
-        >
-          {error ? <Text style={styles.error} accessibilityRole="alert">{error}</Text> : null}
-          <TouchableOpacity style={styles.summary} onPress={() => openLive('account')} activeOpacity={0.7} accessibilityRole="button" accessibilityLabel={C.openAccount}>
-            <Avatar url={profile?.avatar_url || null} name={summary.name} size={40} colors={colors} />
-            <View style={styles.summaryText}>
-              <Text style={styles.summaryName} numberOfLines={oneLine}>{summary.name}</Text>
-              {summary.line ? <Text style={styles.summaryLine} numberOfLines={oneLine}>{summary.line}</Text> : null}
-            </View>
-            <IconChevronRight size={18} color={colors.textPrimary} strokeWidth={2} />
-          </TouchableOpacity>
-          {groups.map(group => <Group key={group.id} group={group} styles={styles} colors={colors} onRow={onRow} onToggle={onToggle} />)}
-          {/* Not in the frame. The current Settings screen ends in Sign out, so it stays reachable here. */}
-          <TextLink tone="danger" label={SETTINGS_VIEW.signOut} onPress={() => { void signOutOfPlot({ userId, confirm, notify }); }} style={styles.signOut} />
-        </ScrollView>
-      )}
+        {sheets}
+      </View>
+    );
+  }
 
-      {changingTrack && kept ? (
-        <FreePlanChangeSheet current={kept} onChange={(type) => choose(type, { change: true })} onClose={() => setChangingTrack(false)} />
-      ) : null}
-      <PaywallStageBSheet visible={paywall === 'settings'} onClose={() => setPaywall(null)} />
-      {deleting ? <DeleteAccountStageB onClose={() => setDeleting(false)} /> : null}
-      <UpgradeSheet visible={followOffer} reason="alerts" onClose={() => setFollowOffer(false)} onCompare={() => { setFollowOffer(false); setPaywall('settings'); }} />
-      {dialog}
+  return (
+    <View style={styles.screen}>
+      {/* Keyed by the view, so each screen opens at its top. */}
+      <Live
+        key={at}
+        view={at}
+        onOpen={setAt}
+        onDelete={() => setDeleting(true)}
+        onPremium={() => setPaywall(true)}
+        premiumRows={premiumRows}
+      />
+      {/* In the empty left slot of the current screen's header (ScreenHeaderBar with no search). */}
+      <TouchableOpacity
+        style={[styles.liveBack, { top: insets.top + spacing.sm }]}
+        onPress={back}
+        hitSlop={HIT}
+        accessibilityRole="button"
+        accessibilityLabel={C.back}
+      >
+        <IconChevronLeft size={24} color={colors.textPrimary} />
+      </TouchableOpacity>
+      {sheets}
     </View>
   );
 }

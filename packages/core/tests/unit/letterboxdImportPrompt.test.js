@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  LETTERBOXD_IMPORT_ABANDON, letterboxdImportPromptKey, letterboxdLeaveDecision,
+  LETTERBOXD_IMPORT_ABANDON, letterboxdImportPromptKey, letterboxdImportPromptOpen, letterboxdLeaveDecision,
   nextLetterboxdImportPrompt, parseLetterboxdImportPrompt, serialiseLetterboxdImportPrompt,
 } from '../../letterboxdImportPrompt.js';
 
@@ -22,4 +22,22 @@ test('leaving the Letterboxd upload step is abandonment only when they did not e
   assert.equal(letterboxdLeaveDecision({ uploaded: true }), null);
   assert.equal(letterboxdLeaveDecision({ reported: true }), null);
   assert.equal(letterboxdLeaveDecision(null), null);
+});
+
+test('the Letterboxd reminder closes once a Letterboxd import is queued after it', () => {
+  // Found in the 26 Dec launch rehearsal: a CSV import finished and the
+  // reminder still said "Upload the ZIP".
+  const startedAt = Date.parse('2026-12-26T10:00:00Z');
+  const prompt = { startedAt };
+  const job = (over) => ({ source: 'letterboxd', status: 'succeeded', created_at: '2026-12-26T10:05:00Z', ...over });
+  assert.equal(letterboxdImportPromptOpen(null, [job()]), false);
+  assert.equal(letterboxdImportPromptOpen(prompt, []), true);
+  assert.equal(letterboxdImportPromptOpen(prompt, [job()]), false);
+  assert.equal(letterboxdImportPromptOpen(prompt, [job({ status: 'running' })]), false);
+  // A device clock a little ahead of the server still counts the job.
+  assert.equal(letterboxdImportPromptOpen(prompt, [job({ created_at: '2026-12-26T09:59:30Z' })]), false);
+  // An older import, a cancelled one, or another source leaves the work unfinished.
+  assert.equal(letterboxdImportPromptOpen(prompt, [job({ created_at: '2026-12-20T10:00:00Z' })]), true);
+  assert.equal(letterboxdImportPromptOpen(prompt, [job({ status: 'cancelled' })]), true);
+  assert.equal(letterboxdImportPromptOpen(prompt, [job({ source: 'trakt' })]), true);
 });

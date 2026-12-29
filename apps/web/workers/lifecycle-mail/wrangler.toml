@@ -43,7 +43,7 @@ LIFECYCLE_DRY_RUN = "false"
 LIFECYCLE_GO_LIVE = "2099-01-01T00:00:00Z"
 
 # When the 14 days of everything begin for anyone who signed up before it:
-# free_type_rule.starts_at (migration 20261226100000). The "days ending"
+# free_type_rule.starts_at (migration 20261230090000). The "days ending"
 # emails (day11, day15) count from the later of this and signup.
 LIFECYCLE_TRIAL_START = "2027-01-01T00:00:00Z"
 

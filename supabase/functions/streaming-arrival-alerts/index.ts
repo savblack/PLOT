@@ -1,6 +1,6 @@
 /**
  * streaming-arrival-alerts — daily sweep that writes a `streaming_arrival`
- * notification when a film on someone's watchlist ("My List"):
+ * notification when a film on someone's watchlist:
  *   - gains a subscription offer on one of their own services, or
  *   - becomes free or free-with-ads on any service,
  * in their region. Free for everyone, in-app only, automatic: the watchlist is
@@ -78,7 +78,7 @@ const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!;
 
 const JOB = 'streaming-arrival-alerts';
 // The default watchlist's name (getOrCreateMyListId, and the Watch Together migrations).
-const WATCHLIST_NAME = 'My List';
+const WATCHLIST_NAME = 'Watchlist';
 const PAGE_SIZE = 1000;
 const INSERT_CHUNK = 500;
 // PostgREST puts .in() lists in the URL, so keep each one short.
@@ -108,7 +108,7 @@ type Saved = { userId: string; tmdbId: number; title: string | null; posterPath:
 type Person = { region: string; serviceIds: number[] };
 
 /**
- * Every film on someone's watchlist ("My List"), one entry per person and film.
+ * Every film on someone's watchlist, one entry per person and film.
  * The earliest save wins, and a missing timestamp means "unknown, so assume long
  * ago" and has to stick, so an old row is never mistaken for a recent save.
  */

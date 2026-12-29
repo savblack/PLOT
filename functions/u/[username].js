@@ -104,12 +104,12 @@ function seoSnapshot(p) {
   return `<div id="seo-snapshot" style="max-width:760px;margin:0 auto;padding:64px 24px;color:${D.textPrimary};font-family:'DM Sans',system-ui,sans-serif;background:${D.bg};min-height:100vh">
   <header style="display:flex;align-items:center;gap:20px">${avatar}
     <div><h1 style="font-family:'Gabarito', 'DM Sans', system-ui, sans-serif;font-weight:400;font-size:2.4rem;margin:0;line-height:1">${esc(name)}${p.is_premium ? ' <span style="color:${D.accent}">●</span>' : ''}</h1>
-    <div style="color:${D.textSecondary};margin-top:6px">@${esc(p.username)} · on plot</div></div>
+    <div style="color:${D.textSecondary};margin-top:6px">@${esc(p.username)} · on Plot</div></div>
   </header>
   <div style="display:flex;gap:40px;margin-top:28px">${stat(p.followers, 'Followers')}${stat(p.watchCount, 'Watched')}${stat(p.reviews, 'Reviews')}${stat(p.avgRating, 'Avg rating')}</div>
   ${posterRow('Top films', p.topMovies)}
   ${posterRow('Top TV', p.topTv)}
-  <p style="margin-top:40px"><a href="/signup?ref=${encodeURIComponent(p.username)}&amp;src=profile" data-cta="profile_ssr" style="display:inline-block;border:1.5px solid ${D.textPrimary};color:${D.textPrimary};text-decoration:none;font-weight:600;padding:0.7rem 1.3rem;border-radius:999px">Follow ${esc(name)} on plot →</a></p>
+  <p style="margin-top:40px"><a href="/signup?ref=${encodeURIComponent(p.username)}&amp;src=profile" data-cta="profile_ssr" style="display:inline-block;border:1.5px solid ${D.textPrimary};color:${D.textPrimary};text-decoration:none;font-weight:600;padding:0.7rem 1.3rem;border-radius:999px">Follow ${esc(name)} on Plot →</a></p>
 </div>`;
 }
 
@@ -125,7 +125,7 @@ async function profilePage({ request, params }, profilesEnabled) {
     const shell = await fetch(`https://${host}/index.html`, { headers: { accept: 'text/html' } });
     html = await shell.text();
   } catch {
-    return new Response('<!doctype html><meta charset="utf-8"><title>plot</title>', {
+    return new Response('<!doctype html><meta charset="utf-8"><title>Plot</title>', {
       status: 502, headers: { 'Content-Type': 'text/html; charset=utf-8' },
     });
   }
@@ -135,10 +135,10 @@ async function profilePage({ request, params }, profilesEnabled) {
 
   if (profile) {
     const name = profile.display_name || profile.username;
-    const title = `${name} on plot`;
+    const title = `${name} on Plot`;
     const desc = profile.watchCount
-      ? `@${profile.username} has tracked ${profile.watchCount} film${profile.watchCount === 1 ? '' : 's'} & shows on plot${profile.followers ? `, with ${profile.followers} follower${profile.followers === 1 ? '' : 's'}` : ''}. See their taste.`
-      : `See what @${profile.username} is watching — their film & TV taste on plot.`;
+      ? `@${profile.username} has tracked ${profile.watchCount} film${profile.watchCount === 1 ? '' : 's'} & shows on Plot${profile.followers ? `, with ${profile.followers} follower${profile.followers === 1 ? '' : 's'}` : ''}. See their taste.`
+      : `See what @${profile.username} is watching: their film & TV taste on Plot.`;
     // The branded profile card: avatar, name, stats — see _lib/og-card.js.
     const image = ogCard(host, { u: profile.username });
     const url = `https://${host}/u/${encodeURIComponent(profile.username)}`;

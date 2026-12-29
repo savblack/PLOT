@@ -146,10 +146,12 @@ function HistoryRow({ job, current, onFinish, onRetry, onCancel }: { job: Job; c
   );
 }
 
-function SourceDetail({ src, integration, jobs, current, connection, tracking, start, isPremium, onClose, onImport, onRemove, onFinish, onCancel, onPremium, dialog }: {
+function SourceDetail({ src, integration, jobs, current, connection, tracking, start, isPremium, onClose, onImport, onRemove, onFinish, onCancel, onPremium, onSimklAutoSyncPremium, dialog }: {
   src: ImportSource; integration: Integration | null; jobs: Job[]; current: Job | null; connection: Connection | null;
   tracking: ReturnType<typeof useTrackingJobs>; start: ImportStart; isPremium: boolean;
   onClose: () => void; onImport: () => void; onRemove: (importedTotal: number) => void; onFinish: (job: Job) => void; onCancel: (job: Job) => void; onPremium: () => void;
+  /** A Free viewer pressed Upgrade beside Simkl's automatic sync. */
+  onSimklAutoSyncPremium: () => void;
   /** The parent's confirm pop-up, drawn inside this sheet so it opens on top of it. */
   dialog: ReactNode;
 }) {
@@ -202,6 +204,19 @@ function SourceDetail({ src, integration, jobs, current, connection, tracking, s
                   <Text style={styles.rowHint}>{T.automaticHint(src.name)}</Text>
                 </View>
                 <Toggle value={!!connection?.automatic_enabled} onValueChange={toggleAutomatic} disabled={tracking.busy} accessibilityLabel={T.automaticLabel} />
+              </View>
+            )}
+            {/* Simkl's automatic sync: on for a Premium account, with no switch
+                (it runs when Plot opens, @plot/core/simklSync.js). */}
+            {src.id === 'simkl' && !screenReadOnly && (
+              <View style={[styles.card, styles.switchRow]}>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.rowLabel}>{T.simklAutoLabel}</Text>
+                  <Text style={styles.rowHint}>{isPremium ? T.simklAutoOnHint : T.simklAutoPremiumHint}</Text>
+                </View>
+                {isPremium
+                  ? <Chip kind="ok" text={T.simklAutoOn} />
+                  : <TextLink label={SETTINGS_VIEW.premium.upgradeButton} onPress={onSimklAutoSyncPremium} />}
               </View>
             )}
             {plexSource && plexLoaded && (
@@ -318,6 +333,9 @@ export default function SettingsSources({ userId, isPremium, onPremium, onFinish
   const premiumGate = async () => {
     if (await confirm({ title: T.automaticNeedsPremium, message: T.automaticNeedsPremiumMessage, confirmLabel: SETTINGS_VIEW.premium.upgradeButton, cancelLabel: COMMON.cancel })) onPremium();
   };
+  const simklAutoSyncGate = async () => {
+    if (await confirm({ title: T.simklAutoNeedsPremium, message: T.simklAutoNeedsPremiumMessage, confirmLabel: SETTINGS_VIEW.premium.upgradeButton, cancelLabel: COMMON.cancel })) onPremium();
+  };
   const removeSource = async (src: ImportSource, importedTotal: number) => {
     if (!(await confirm({
       title: T.removeTitle(src.name),
@@ -424,6 +442,7 @@ export default function SettingsSources({ userId, isPremium, onPremium, onFinish
           onFinish={(job) => { setOpen(null); onFinish(job); }}
           onCancel={cancelJob}
           onPremium={() => { void premiumGate(); }}
+          onSimklAutoSyncPremium={() => { void simklAutoSyncGate(); }}
           dialog={dialog}
         />
       )}

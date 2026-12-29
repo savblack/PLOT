@@ -40,6 +40,12 @@
 -- ended existing accounts' 14 days and some may have picked; moving the start
 -- then would not give them a window (a pick ends it).
 --
+-- Written on 26 Dec as 20261226100000 and renamed to 20261230090000 on 30 Dec
+-- so it sorts after every migration already on main and production (one of
+-- them, 20261226100000_imported_watchlist_goes_to_my_list, took the same
+-- version). No migration merged in between redefines a function or policy
+-- this file redefines; each body below was rechecked against them.
+--
 -- After the 14 days, without Premium, nothing is deleted or rewritten. Each
 -- gate simply answers as it did before for a free account:
 --   * lists: every list stays, and stays editable; only a new one past five
@@ -318,7 +324,7 @@ as $$
       ), false),
       false
     ),
-    -- NEW (20261226100000): when this account's 14 days begin, and whether
+    -- NEW (20261230090000): when this account's 14 days begin, and whether
     -- they have, by this clock. Premium's extras open only once they have
     -- (premium_extras_on, @plot/core/freeType.js premiumExtrasOn); media
     -- access does not wait for it.

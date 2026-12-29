@@ -28,6 +28,13 @@ reports@theplot.tv, which has its own Cloudflare Email Routing rule. Put the
 old paragraph back from git history if profiles return. The TestFlight review
 notes (TestFlight > Test Information) were empty on that date and were left so.
 
+**Profiles and follows went back on in the code on 28 Dec 2026 (Savannah).**
+The paragraph in the block below is still right for the build Apple has now
+(1.10.0, build 20), which was made with both switched off: leave it as it is in
+App Store Connect while that build is the one in review or on sale. It becomes
+wrong for the first iPhone build made after 28 Dec 2026. See "Before the first
+build with profiles and follows" at the end of this file.
+
 The rest of this block matches what was saved in App Store Connect on 2026-11-13. The
 Premium wording there was edited by hand on 2026-11-12 and is kept as written;
 the sign-in paragraph changed because Sign in with Apple and Google now ship
@@ -136,4 +143,103 @@ not play video, and it does not sell or deliver books or games.
 - If a menu path above changes (Settings rows), update this text in the same
   pull request.
 - Send a test email to reports@theplot.tv and confirm it arrives.
+- Once the build has profiles and follows: check with a read-only query on
+  production that `@plotreader` still follows `@plotreview` (accepted). A
+  reviewer who tested Block in the last submission removed that follow, and
+  Unblock does not put it back, so the Followers button the notes point to
+  would be missing. Putting the follow back is a production write and needs
+  Savannah's yes.
 - There is no Android build. Mobile is iPhone only.
+
+## Before the first build with profiles and follows
+
+`PUBLIC_PROFILES_ENABLED` and `FOLLOWS_ENABLED` are `true` in the code since
+28 Dec 2026. The build with Apple now (1.10.0, build 20) has them off. Before
+the next build is submitted:
+
+- Replace the FINDING SETTINGS and USER-GENERATED CONTENT paragraphs in the
+  block above, and in App Store Connect, with the draft below. Every step was
+  followed on 29 Dec 2026 on a simulator running that day's `main` against
+  Staging, with a test account that had one follower. Three things differed
+  from the first draft and are corrected here: the fourth tab is now Profile,
+  not Library; Blocked accounts is under Settings > Data & privacy; and Block
+  did nothing at all until the menu fix in the same pull request as this
+  note, so **the build submitted must include that fix**. Not followed: the
+  photo check (its function is not deployed on Staging) and the production
+  demo accounts themselves. Follow the steps once more on the build being
+  submitted, signed in as `@plotreview`.
+
+  ```
+  A second account, @plotreader, already follows the demo account.
+
+  FINDING SETTINGS
+  Tap the Profile tab at the bottom right, then the gear at the top right.
+  The Settings paths below start from there.
+
+  USER-GENERATED CONTENT (Guideline 1.2)
+  People can make their profile public and follow each other. A profile shows a
+  username, a name, a short bio, a photo, links, and what the person has
+  watched. There is no feed, no comments and no messaging.
+
+  Filtering: the server screens usernames, names, bios, profile links and
+  list names when they are saved and refuses objectionable text. To see it,
+  tap the Profile tab, then your picture at the top left to open your profile.
+  Tap Edit profile, change the name to "Admin" and tap Save. The app answers
+  "That isn’t allowed on Plot. Please change it and try again." Profile photos
+  are checked automatically on upload and removed if they show sexual content,
+  graphic violence or self-harm.
+
+  Reporting and blocking: tap the Profile tab, then your picture at the top
+  left to open your profile. Tap Followers, then the "..." button next to
+  @plotreader, or tap @plotreader and use the "..." button at the top right of
+  that profile. The menu offers Report and Block. Report asks for a reason and
+  can block the account at the same time. Reports reach the team by email and
+  are actioned within 24 hours. Blocked accounts are listed under Settings >
+  Data & privacy > Blocked accounts, where a block can be undone with Unblock.
+
+  Community rules: Settings > Help & about > Community Standards, or
+  https://theplot.tv/community
+  ```
+
+- Blocking removes the follow between the two accounts, and Unblock does not
+  put it back. A reviewer who blocks `@plotreader` leaves `@plotreview` with no
+  followers, so the Followers button disappears for the next reviewer. The
+  submission checklist above has the check for this.
+- `@plotreader` exists on production since 29 Dec 2026 (Savannah said yes):
+  `savannah+appreview2@theplot.tv`, name "Plot Reader", public, and it follows
+  `@plotreview` (accepted). Its password was random and not kept; the reviewer
+  never signs in as it. Before submitting, check with a read-only query that
+  the follow is still there, because a block or an unfollow during testing
+  removes it.
+- Done on production on 29 Dec 2026 (Savannah said yes):
+  - `@plotreview` is public, on the Free plan, has one follower
+    (`@plotreader`) and no blocks; the `OPENAI_API_KEY` secret is set.
+  - The photo check removes a photo for real. A medical image that the
+    checker flags (`violence/graphic`) was uploaded as `@plotreader`'s photo:
+    within 5 seconds the file was gone, `avatar_url` was empty and
+    `avatar_removals` held the record. The record was deleted afterwards.
+  - Signed in as `@plotreview` with a one-time link, against the server, not
+    in the app: the Followers list returns `@plotreader`; saving the name
+    "Admin" is refused (`PLT01`) and the name stays "Plot Review"; Block
+    removes the follow and lists `@plotreader` as blocked; Unblock empties
+    the list and leaves the follow gone. The follow was put back and the
+    extra "new follower" notice removed.
+  - Not done: the same steps tapped through in the app on production. The
+    simulator's sign-in there sits behind the "Verify you are human" box. The
+    screens were walked on Staging; tap through once on the build being
+    submitted.
+- `pnpm run staging:test -- unblock` proves the block rule the notes rely on:
+  a block removes the follows both ways and Unblock does not restore them.
+- The filtering paragraph is true for text since 28 Dec 2026
+  (`20261228140000_screen_profile_text.sql` is on production), and for list
+  names and photos once `20261229100000_screen_list_names.sql` and
+  `20261229110000_screen_avatars.sql` are. **Photos are only checked while the
+  `OPENAI_API_KEY` edge function secret is set on production**; without it
+  `screen-avatar` logs an error and leaves every photo alone. Confirm the
+  secret is set before telling Apple photos are screened. The check covers
+  sexual content, gore and self-harm; it does not recognise hate symbols.
+- The community guidelines (`apps/website/community.html`) describe Reporting
+  and Blocking again since 28 Dec 2026.
+- Confirm the age rating questionnaire declares user-generated content.
+- Re-read Guideline 1.2 itself before submitting
+  (`docs/research/app-store-guideline-1-2.md` quotes it as of August 2026).

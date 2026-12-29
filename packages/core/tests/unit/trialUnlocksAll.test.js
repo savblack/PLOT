@@ -151,7 +151,7 @@ const GATES = [
   ['apps/mobile/components/CollectionFilms.tsx', /canCreateCustomList\([^)]*premiumExtras\)/, 'list cap'],
   ['apps/mobile/components/CuratedLists.tsx', /canCreateCustomList\([^)]*premiumExtras\)/, 'list cap'],
   ['apps/mobile/components/MediaPanel.tsx', /canCreateCustomList\([^)]*premiumExtras\)/, 'list cap'],
-  ['apps/mobile/components/stageB/HomeFeedStageB.tsx', /canCreateCustomList\([^)]*premiumExtras\)/, 'list cap'],
+  ['apps/mobile/components/stageB/DescribeMatchesStageB.tsx', /canCreateCustomList\([^)]*premiumExtras\)/, 'list cap'],
   ['apps/mobile/components/stageB/LibraryStageB.tsx', /canCreateCustomList\([^)]*premiumExtras\)/, 'list cap'],
   ['apps/mobile/components/stageB/SmartListStageB.tsx', /canCreateCustomList\([^)]*premiumExtras\)/, 'list cap'],
   ['apps/mobile/components/stageB/LibraryStageB.tsx', /premium = premiumExtras === true/, 'pin from Library'],
@@ -161,7 +161,7 @@ const GATES = [
   ['apps/mobile/components/people/HomeShelves.tsx', /premium = premiumExtras === true/, 'people shelves'],
   ['apps/mobile/components/people/useFollowPerson.tsx', /premiumExtras === false/, 'follow'],
   ['apps/mobile/app/(app)/people-you-follow.tsx', /premiumExtras === false/, 'people you follow'],
-  ['apps/mobile/components/stageB/SettingsStageB.tsx', /premium: premiumExtras === true/, 'following row'],
+  ['apps/mobile/components/stageB/SettingsStageB.tsx', /if \(premiumExtras === true \|\| people\.follows\.length > 0\)/, 'following row'],
   ['apps/mobile/components/EpisodeAlertsCard.tsx', /premiumExtras === true/, 'calendar feed on a title'],
   ['apps/mobile/app/(app)/settings.tsx', /extrasOn = premiumExtras === true/, 'calendar feed and following in Settings'],
 ];

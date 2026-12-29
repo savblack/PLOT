@@ -150,6 +150,22 @@ test('an answered IMDb list question names the upload so the worker reads the an
   }
 });
 
+// A ZIP's first bytes are not CSV. A quote byte among them (here the DOS
+// timestamp's low byte is 0x22, as it is at 4 seconds past any minute ending
+// in 1) once made the header check throw, so the upload silently did nothing.
+test('a ZIP or a broken first line never asks and never throws', async () => {
+  const { importListChoiceNeeded } = await import('../../importJobs.js');
+  const { zipSync, strToU8 } = await import('fflate');
+  const bytes = zipSync({ 'diary.csv': [strToU8('Date,Name,Year,Letterboxd URI\n'), { mtime: new Date(2026, 11, 26, 4, 1, 4) }] });
+  assert.ok(bytes.subarray(0, bytes.indexOf(10)).includes(0x22), 'the fixture puts a quote byte in the first line');
+  const head = new TextDecoder().decode(bytes.subarray(0, 4096));
+  for (const source of ['letterboxd', 'imdb']) {
+    assert.equal(importListChoiceNeeded(source, head, 'letterboxd.zip'), false, source);
+    assert.equal(importListChoiceNeeded(source, head, 'export.csv'), false, source);
+    assert.equal(importListChoiceNeeded(source, '"Date,Name,Year,Letterboxd URI', 'export.csv'), false, source);
+  }
+});
+
 test('a Letterboxd watched or watchlist file with any other name asks which it is, then imports as the answer', async () => {
   const { importListChoiceNeeded, importFileNameForListChoice, importListChoiceOptions } = await import('../../importJobs.js');
   const { configure } = await import('../../config.js');

@@ -1,17 +1,17 @@
 // The part of Stage B Home under "Out this week" for returning accounts
-// (Figma "Proposal / Web Home"): Library, Top TV, On this day, Movies of the
-// moment, Top 20, Now on streaming, This week on your calendar, Most
-// anticipated and Top 10 by platform. Render only: HomeShelvesStageB.jsx owns
+// (Figma "Proposal / Web Home"): Library, Top TV, On this day, In the news,
+// Movies of the moment, Top 20, Now on streaming, This week on your calendar,
+// Most anticipated and Top 10 by platform. Render only: HomeShelvesStageB.jsx owns
 // the data. Panel buttons are round icon buttons on the right of the panel,
 // like the For You screens, so the panel's own width carries the content.
 //
 // Mobile: apps/mobile/components/stageB/HomeShelvesStageB.tsx (the same
 // sections and the same words from @plot/core/copy/homeStageB.js).
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { HOME_STAGE_B } from '@plot/core/copy/homeStageB.js';
-import { DISCOVER_VIEW } from '@plot/core/copy/discoverView.js';
 import { HOME_STAGE_B_SHELVES } from '@plot/core/homeLayout.js';
-import { posterUrl, logoUrl } from '../../utils/images.js';
+import { NEWS } from '@plot/core/copy/news.js';
+import { posterUrl, logoUrl, backdropUrl } from '../../utils/images.js';
 import Icon from '../Icon.jsx';
 import { Cover, PosterCard, ShelfHeader } from './HomeStageBView.jsx';
 import { MEDIA } from '@plot/core/copy/media.js';
@@ -55,7 +55,7 @@ function Rail({ children }) {
   return <div className="hs-rail">{children}</div>;
 }
 
-function PosterShelf({ id, title, sub, items, cards, className = '' }) {
+function PosterShelf({ id, title, sub, items, cards, className = '', note = '' }) {
   if (!items.length) return null;
   return (
     <section className={`hb-shelf${className}`} aria-labelledby={id}>
@@ -65,6 +65,7 @@ function PosterShelf({ id, title, sub, items, cards, className = '' }) {
           <PosterCard key={`${item.media_type}-${item.id}`} item={item} kind={kind} meta={meta} saved={cards.isSaved(item)} onOpen={cards.onOpen} onToggleSave={cards.onToggleSave} />
         ))}
       </ul>
+      {note && <p className="hs-shelf-note">{note}</p>}
     </section>
   );
 }
@@ -116,6 +117,75 @@ function OnThisDayPanel({ day }) {
   );
 }
 
+// In the news: the publication's own headline and a link straight to its
+// article, which opens in a new tab so Home stays where it was. The artwork
+// is Plot's, for the title the story is about, and opens that title here.
+// `onSeen` is called once, when half the shelf has scrolled on screen.
+// Home's "In the news" unless told otherwise: the profile's Reading list passes its own heading.
+export function NewsShelf({ posts, id = 'hs-news', title = NEWS.title, sub = NEWS.sub, onSeen }) {
+  const shelfRef = useRef(null);
+  const shown = posts.length > 0;
+  useEffect(() => {
+    const shelf = shelfRef.current;
+    if (!shown || !onSeen || !shelf || typeof IntersectionObserver === 'undefined') return undefined;
+    const observer = new IntersectionObserver((entries) => {
+      if (!entries.some(entry => entry.isIntersecting)) return;
+      observer.disconnect();
+      onSeen();
+    }, { threshold: 0.5 });
+    observer.observe(shelf);
+    return () => observer.disconnect();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- onSeen is a new function each render; the shelf is watched once
+  }, [shown]);
+  if (!shown) return null;
+  return (
+    <section ref={shelfRef} className="hb-shelf" aria-labelledby={id}>
+      <ShelfHeader id={id} title={title} sub={sub} />
+      <ul className="hb-rail">
+        {posts.map(post => (
+          <li key={post.key} className="hs-news-post">
+            {/* Save, Share and Read sit on the artwork, an icon over its word (Savannah, 29 Dec
+                2026). Beside the artwork's own button, not inside it. */}
+            <div className="hs-news-frame">
+              <button type="button" className="hs-news-art" onClick={post.onOpenTitle} aria-label={HOME_STAGE_B.feed.open(post.title)}>
+                {post.backdropPath
+                  ? <img src={backdropUrl(post.backdropPath)} alt="" loading="lazy" />
+                  : post.posterPath
+                    ? <Cover path={post.posterPath} title={post.title} size="w342" />
+                    // TMDB has no picture for some titles that are only announced: the title's name stands in.
+                    : <span className="hs-news-noart">{post.title}</span>}
+              </button>
+              <span className="hs-news-rail">
+                {post.onToggleSave && (
+                  <button type="button" className="hs-news-act" onClick={post.onToggleSave} aria-pressed={!!post.saved} aria-label={post.saved ? NEWS.unsave(post.headline) : NEWS.save(post.headline)}>
+                    <Icon name="bookmark" size={18} strokeWidth={1.9} filled={!!post.saved} />
+                    <span>{post.saved ? HOME_STAGE_B.feed.saved : HOME_STAGE_B.feed.save}</span>
+                  </button>
+                )}
+                {post.onShare && (
+                  <button type="button" className="hs-news-act" onClick={post.onShare} aria-label={NEWS.share(post.headline)}>
+                    <Icon name="upload" size={18} strokeWidth={1.9} />
+                    <span>{HOME_STAGE_B.feed.share}</span>
+                  </button>
+                )}
+                {/* Read, with an arrow out of Plot. A real link, in a new tab so Home stays where it was.
+                    No noreferrer: the publication may see that the reader came from Plot. */}
+                <a className="hs-news-act" href={post.url} target="_blank" rel="noopener" onClick={post.onRead} aria-label={NEWS.opens(post.headline, post.source)}>
+                  <Icon name="arrowUpRight" size={18} strokeWidth={1.9} />
+                  <span>{NEWS.read}</span>
+                </a>
+              </span>
+            </div>
+            <p className="hb-eyebrow">{post.source}</p>
+            <h3 className="hs-news-headline">{post.headline}</h3>
+            <p className="hs-news-meta">{post.meta}</p>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 function CalendarPanel({ week }) {
   return (
     <section className="hb-shelf" aria-labelledby="hs-week">
@@ -151,7 +221,7 @@ function CalendarPanel({ week }) {
   );
 }
 
-function ChartPanel({ platforms, onOpen }) {
+function ChartPanel({ platforms, onOpen, onPickServices }) {
   const [pick, setPick] = useState(0);
   const [kind, setKind] = useState('tv');
   if (!platforms.length) return null;
@@ -196,6 +266,13 @@ function ChartPanel({ platforms, onOpen }) {
             );
           })}
         </ol>
+        {/* Until services are picked: says what is showing and offers the picker. */}
+        {onPickServices && (
+          <div className="hs-chart-foot">
+            <p>{P.charts.customize.body}</p>
+            <button type="button" className="btn btn-primary btn-sm" onClick={onPickServices}>{P.charts.customize.action}</button>
+          </div>
+        )}
       </div>
     </section>
   );
@@ -211,27 +288,24 @@ function ChartPanel({ platforms, onOpen }) {
  *   cards: { isSaved: (item: any) => boolean, onOpen: (item: any) => void, onToggleSave: ((item: any) => void) | null },
  *   onOpenTitle: (item: any) => void,
  *   slots?: (string | null)[],
- *   onCustomize?: () => void,
  *   pinned?: { key: string, label: string, empty: string, items: any[] }[],
+ *   news?: { key: string, source: string, headline: string, meta: string, url: string, title: string,
+ *     backdropPath: string | null, posterPath: string | null, onRead: () => void, onOpenTitle: () => void }[],
+ *   onNewsSeen?: () => void,
  * }} props  Each shelf item is `{ item, kind, meta }`. `slots` says which movable
  *   shelf (weekly, streaming, anticipated, platforms) fills each movable place
  *   in order, null for a hidden one (@plot/core/homeLayout.js stageBShelfSlots).
  */
-export default function HomeShelvesStageBView({ library, shelves, onThisDay, week, platforms, cards, onOpenTitle, slots = DEFAULT_SLOTS, pinned = [], onCustomize }) {
+export default function HomeShelvesStageBView({ library, shelves, onThisDay, week, platforms, cards, onOpenTitle, slots = DEFAULT_SLOTS, pinned = [], news = [], onNewsSeen = undefined, onPickServices = undefined }) {
   const movable = {
     weekly: <PosterShelf key="weekly" id="hs-weekly" title={P.weekly.title} sub={P.weekly.sub} items={shelves.weekly} cards={cards} />,
     streaming: <PosterShelf key="streaming" id="hs-streaming" title={P.streaming.title} sub={P.streaming.sub} items={shelves.streaming} cards={cards} />,
-    anticipated: <PosterShelf key="anticipated" id="hs-anticipated" title={P.anticipated.title} sub={P.anticipated.sub} items={shelves.anticipated} cards={cards} />,
-    platforms: <ChartPanel key="platforms" platforms={platforms} onOpen={onOpenTitle} />,
+    anticipated: <PosterShelf key="anticipated" id="hs-anticipated" title={P.anticipated.title} sub={P.anticipated.sub} items={shelves.anticipated} cards={cards} note={cards.onToggleSave ? P.anticipated.note : ''} />,
+    platforms: <ChartPanel key="platforms" platforms={platforms} onOpen={onOpenTitle} onPickServices={onPickServices} />,
   };
   const at = (i) => (slots[i] ? movable[slots[i]] : null);
   return (
     <>
-      {onCustomize && (
-        <div className="hs-customize">
-          <button type="button" className="btn btn-secondary btn-sm" onClick={onCustomize}>{DISCOVER_VIEW.customize.action}</button>
-        </div>
-      )}
       {pinned.map(shelf => (shelf.items.length ? (
         <PosterShelf key={shelf.key} id={`hs-pin-${shelf.key}`} title={shelf.label} items={shelf.items} cards={cards} className=" hs-pinned" />
       ) : (
@@ -243,6 +317,7 @@ export default function HomeShelvesStageBView({ library, shelves, onThisDay, wee
       {library && <LibraryPanel library={library} />}
       <PosterShelf id="hs-top-tv" title={P.topTv.title} sub={P.topTv.sub} items={shelves.topTv} cards={cards} />
       {onThisDay && <OnThisDayPanel day={onThisDay} />}
+      <NewsShelf posts={news} onSeen={onNewsSeen} />
       <PosterShelf id="hs-cinema" title={P.cinema.title} sub={P.cinema.sub} items={shelves.cinema} cards={cards} />
       {at(0)}
       {at(1)}

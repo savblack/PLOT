@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  HOME_SETUP_TITLE_TARGET, parseHomeSetup, serialiseHomeSetup, deriveHomeSetup, homeStageBMode,
-  countOwnTitles, greetingPart, runtimeLabel, homeUpNextRows,
+  parseHomeSetup, serialiseHomeSetup, deriveHomeSetup, homeStageBMode,
+  countOwnTitles, runtimeLabel, homeUpNextRows,
   savedSeed, railTitles, serviceNames,
 } from '../../homeStageB.js';
 import { alertsChosen } from '../../useHomeSetupAlerts.js';
@@ -19,19 +19,20 @@ test('setup steps tick from data and the first open one is current', () => {
   assert.equal(fresh.doneCount, 0);
   assert.deepEqual(fresh.steps.map(s => s.current), [true, false, false]);
 
-  const fivePicked = deriveHomeSetup({ titlesCount: HOME_SETUP_TITLE_TARGET });
-  assert.equal(fivePicked.doneCount, 1);
-  assert.equal(fivePicked.steps.find(s => s.current)?.id, 'services');
+  // No number to reach: one title ticks the first step.
+  const onePicked = deriveHomeSetup({ titlesCount: 1 });
+  assert.equal(onePicked.doneCount, 1);
+  assert.equal(onePicked.steps.find(s => s.current)?.id, 'services');
 
-  // Four titles is not five, and a later step can be done first.
-  const outOfOrder = deriveHomeSetup({ titlesCount: 4, alertsOn: true });
+  // Nothing added yet, and a later step can be done first.
+  const outOfOrder = deriveHomeSetup({ titlesCount: 0, alertsOn: true });
   assert.equal(outOfOrder.steps.find(s => s.current)?.id, 'titles');
-  assert.equal(outOfOrder.titlesCount, 4);
+  assert.equal(outOfOrder.titlesCount, 0);
   assert.equal(outOfOrder.doneCount, 1);
 
   const all = deriveHomeSetup({ titlesCount: 12, servicesCount: 2, alertsOn: true });
   assert.equal(all.allDone, true);
-  assert.equal(all.titlesCount, HOME_SETUP_TITLE_TARGET);
+  assert.equal(all.titlesCount, 12);
   assert.equal(all.steps.some(s => s.current), false);
 });
 
@@ -52,15 +53,6 @@ test('own titles count once across lists', () => {
   const watching = [{ tmdb_id: -1 }];
   const history = [{ tmdb_id: -2, media_type: 'movie' }, { tmdb_id: -2, media_type: 'tv' }];
   assert.equal(countOwnTitles(watchlist, watching, history, null), 3);
-});
-
-test('greeting follows the clock', () => {
-  assert.equal(greetingPart(new Date(2026, 11, 2, 7)), 'morning');
-  assert.equal(greetingPart(new Date(2026, 11, 2, 13)), 'afternoon');
-  assert.equal(greetingPart(new Date(2026, 11, 2, 20)), 'evening');
-  assert.equal(greetingPart(new Date(2026, 11, 2, 2)), 'evening');
-  assert.equal(HOME_STAGE_B.greeting.evening('Sam'), 'Good evening, Sam.');
-  assert.equal(HOME_STAGE_B.greeting.evening(''), 'Good evening.');
 });
 
 test('runtime labels', () => {
@@ -181,4 +173,12 @@ test('Up next rows read like the mockup', async () => {
   const filmDetail = upNextDetail(film, { details: { ...providers, runtime: 166 } }, { region: 'US', services });
   assert.deepEqual(upNextText(film, filmDetail, { ...opts, isNew: true }), { eyebrow: 'Movie · 2h 46m', meta: 'Ready when you are · Service A' });
   assert.deepEqual(upNextText(film, undefined, { ...opts, isNew: false }), { eyebrow: 'Movie', meta: 'On your watchlist' });
+});
+
+test('the card has two steps where services are asked elsewhere', () => {
+  const two = deriveHomeSetup({ titlesCount: 1, servicesCount: 0, alertsOn: true, servicesStep: false });
+  assert.deepEqual(two.steps.map(s => s.id), ['titles', 'alerts']);
+  assert.deepEqual(two.steps.map(s => s.number), [1, 2]);
+  assert.equal(two.allDone, true);
+  assert.equal(deriveHomeSetup({ titlesCount: 1, alertsOn: true }).allDone, false);
 });

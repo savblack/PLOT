@@ -153,12 +153,12 @@ export const SETTINGS_VIEW = {
     'This is where my evenings and weekends go.',
     'Everything I love to watch, in one place.',
     'A curated view of my screen time.',
-    "Keep up with what I'm watching, on plot.",
+    "Keep up with what I'm watching, on Plot.",
   ],
   shareTitleWithUsername: (username) => `@${username} on Plot`,
   shareTitleDefault: 'My profile',
   shareJoinMe: 'Join me on Plot',
-  inviteText: "Join me on plot. Here's what I'm watching.",
+  inviteText: "Join me on Plot. Here's what I'm watching.",
 
   addYourName: 'Add your name',
   signOut: 'Sign out',
@@ -189,7 +189,7 @@ export const SETTINGS_VIEW = {
     traktName: 'Trakt',
     traktBlurb: 'Bring in your history and watchlist whenever you choose. Free.',
     simklName: 'Simkl',
-    simklBlurb: 'Manually exchange watch history with Simkl',
+    simklBlurb: 'Bring in what you’ve watched on Simkl whenever you choose. Free.',
     requestedAccessMessage: (name) => `Requested access: ${name}`,
     requested: 'Requested ✓',
     requestAccess: 'Request access',
@@ -215,8 +215,9 @@ export const SETTINGS_VIEW = {
 
   kidsContent: {
     label: 'Kids content',
-    onHint: 'Show movies and shows made for kids in Discover and More like this.',
-    offHint: 'Kids and family content is hidden from Discover and More like this.',
+    // One short line each (Savannah, 29 Dec 2026: the Settings switches had too much text).
+    onHint: 'Kids titles are shown.',
+    offHint: 'Kids titles are hidden.',
   },
 
   // The lifecycle emails: the welcome, then tips over the first month. On for
@@ -225,16 +226,16 @@ export const SETTINGS_VIEW = {
   // of those emails, so a person can find the switch they were told about.
   lifecycleEmails: {
     label: 'Tips and updates',
-    onHint: "Tips to get started and occasional updates about Plot. Unsubscribe anytime.",
-    offHint: "You won't get tips or updates. Emails about your account, like password resets and receipts, still arrive.",
+    onHint: 'Getting-started tips and Plot news.',
+    offHint: 'Account emails, like receipts, still arrive.',
   },
 
   // Deliberately makes no promise about frequency — the digest is sent by hand,
   // so a stated cadence would be a promise nothing keeps.
   marketingEmails: {
     label: 'Email digest',
-    onHint: "You'll get the Plot digest by email. Unsubscribe any time.",
-    offHint: 'The chart, what to watch this weekend, and what just landed on streaming.',
+    onHint: 'Unsubscribe any time.',
+    offHint: 'What to watch this weekend.',
   },
 
   // Theme picker. Palette values and the Premium rule live in
@@ -344,6 +345,15 @@ export const SETTINGS_VIEW = {
     automaticHint: (name) => `Checks ${name} every day. Included with Premium.`,
     automaticNeedsPremium: 'Automatic imports are Premium',
     automaticNeedsPremiumMessage: 'Plot checks your account every day and brings new watches in by itself. One-off imports stay free.',
+    // Simkl's automatic sync (Premium, 26 Dec 2026). Not the switch above:
+    // that one belongs to the daily tracking jobs, which are off. This runs
+    // when Plot opens, has no switch, and is on for a Premium account.
+    simklAutoLabel: 'Automatic sync',
+    simklAutoOn: 'On',
+    simklAutoOnHint: 'Plot checks Simkl when you open it and brings in new watches. Included with Premium.',
+    simklAutoPremiumHint: 'Plot checks Simkl when you open it and brings in new watches. Part of Premium.',
+    simklAutoNeedsPremium: 'Automatic sync is part of Premium',
+    simklAutoNeedsPremiumMessage: 'Plot checks Simkl when you open it and brings in new watches by itself. Sync now stays free.',
     importHistory: 'Import history and watchlist',
     importFromProfile: 'Import from this profile',
     importNewerExport: 'Import a newer export',

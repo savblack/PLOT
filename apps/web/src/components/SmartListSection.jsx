@@ -20,6 +20,7 @@ import { CUSTOM_LISTS } from '@plot/core/copy/customLists.js';
 import PlotLoader from '@plot/ui/PlotLoader.jsx';
 import { COMMON } from '../copy/common.js';
 import { MEDIA } from '../copy/media.js';
+import { favoriteWords } from '../utils/spelling.js';
 import { posterUrl } from '../utils/images.js';
 import { displayPosterPath } from '@plot/core/artwork.js';
 import { useUserArtwork } from '@plot/core/useUserArtwork.js';
@@ -56,9 +57,10 @@ const dayLabel = (iso) => (iso ? shortDayMonth(dateToLocalStr(new Date(iso))) : 
  * }} props
  */
 export function SmartListSection({ list, customLists, historyEntries, historyReady, refine = (i) => i, onDeleted, Frame = ListSection, pageLayout = false, catalog: seedCatalog = null, clients = null }) {
-  const { user, openPanel, watchlist, watching, privateNotes, profile, screenReadOnly, premiumExtras } = useApp();
+  const { user, openPanel, favorites, watchlist, watching, privateNotes, profile, screenReadOnly, premiumExtras } = useApp();
   const art = useUserArtwork();
   const catalog = useGenreCatalog(seedCatalog);
+  const fw = favoriteWords(profile?.region);
   // The weekly roll-up is a Premium extra: members and the 14 days (core premiumExtrasOn).
   const premium = premiumExtras === true;
   const hasServices = pickerProviderIds(profile?.streaming_providers).length > 0;
@@ -160,7 +162,7 @@ export function SmartListSection({ list, customLists, historyEntries, historyRea
         img={posterUrl(displayPosterPath(art.apply(item)), 'w185')}
         meta={meta(item)}
         {...(pageLayout ? cardState(item, historyEntries, privateNotes, watching?.items) : {})}
-        {...(pageLayout ? cardActions(item, watchlist, screenReadOnly) : {})}
+        {...(pageLayout ? cardActions(item, favorites, watchlist, fw, screenReadOnly) : {})}
         onOpen={() => openPanel(item.tmdb_id, item.media_type)}
       />
     );

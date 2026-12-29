@@ -20,9 +20,9 @@
  * link out to the purchase (usePremiumCheckout `allowed`, the US storefront);
  * elsewhere the pick shows with no saves, so there is never a dead button.
  */
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import { useRouter, type Href } from 'expo-router';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { AccessibilityInfo, Animated, Pressable, ScrollView, StyleSheet, Text, TouchableOpacity, View, useWindowDimensions } from 'react-native';
+import { useFocusEffect, useRouter, type Href } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRecommendationShelves } from '@plot/core/useHomeShelves.js';
 import { useForYou } from '@plot/core/useForYou.js';
@@ -30,7 +30,7 @@ import { useMediaLibrary } from '@plot/core/useMediaLibrary.js';
 import { MEDIA_CATALOG_ENABLED } from '@plot/core/features.js';
 import { CATALOG_SEARCH } from '@plot/core/copy/searchPalette.js';
 import {
-  firstSentence, forYouMeta, forYouPersonalSeenKey, isPersonalPick, reasonText, FOR_YOU_FILTERS,
+  firstSentence, forYouMeta, forYouPersonalSeenKey, forYouSwipeHintSeenKey, isPersonalPick, reasonText, FOR_YOU_FILTERS, FOR_YOU_PERSONAL_AFTER,
   type ForYouReason,
 } from '@plot/core/forYou.js';
 import { titleForView } from '@plot/core/navigation.js';
@@ -52,9 +52,15 @@ import { useAppData } from '../../contexts/AppDataContext';
 import { useMediaPanel } from '../../contexts/MediaPanelContext';
 import { fetchHomeTitle } from '../people/HomeShelves';
 import Button from '../Button';
+import { Spinner } from '../Loader';
 import UpgradeSheet from '../UpgradeSheet';
 import { usePremiumCheckout } from '../../lib/usePremiumCheckout';
 import { PREMIUM_SETTINGS_PATH } from '../../lib/premium';
+import GlassSurface from '../GlassSurface';
+import { useTrailerSlot, type TrailerFrame } from './TrailerHost';
+import { FOR_YOU_TRAILERS_ENABLED } from '../../lib/launchFeatures';
+import { titleTrailerKeys } from '@plot/core/titleStageB.js';
+import { tapLight } from '../../lib/feedback';
 import Icon from '../Icon';
 import FeedCard, { type FeedAction, type FeedTab } from './FeedCard';
 import { StarGlyph } from '../Stars';
@@ -65,8 +71,16 @@ const KINDS: Record<string, string> = { ...ONBOARDING_FLOW.pick5.kinds, ...CATAL
 // shelves. AsyncStorage answers later, which useForYou allows for.
 const STORAGE = { getItem: (key: string) => readStorage(key), setItem: writeStorage };
 // useForYou sends only strings, numbers and booleans, which is what this app's track takes.
-const trackFeed = (event: string, props?: Record<string, unknown>) => track(event, props as AnalyticsProps);
 const STARS = [1, 2, 3, 4, 5];
+// The trailer frame needs this much screen height (it would meet the action rail on a shorter phone), and waits this long.
+const TRAILER_MIN_HEIGHT = 780;
+const TRAILER_WAIT_MS = 250;
+const NO_TRAILERS: string[] = [];
+const TRAILER_FADE_MS = 350;
+// How long "Picks are getting personal" stays before it fades out.
+const PERSONAL_HOLD_MS = 3000;
+// Past this the loading pill leaves; a late trailer still fades in.
+const TRAILER_GIVE_UP_MS = 8000;
 // The ink colour, in both themes: chips drawn over artwork use it for text on a light chip.
 const INK = palettes.light.imageInk;
 
@@ -83,6 +97,7 @@ const FILTERS = FOR_YOU_FILTERS;
 /** `initialFilter`: the chip a link asked for (`?filter=new`, where the old New Releases route sends people). */
 export default function ForYouStageB({ initialFilter = null }: { initialFilter?: string | null } = {}) {
   const insets = useSafeAreaInsets();
+  const { height: windowHeight } = useWindowDimensions();
   const router = useRouter();
   const { colors } = useTheme();
   const art = useUserArtwork();
@@ -104,6 +119,26 @@ export default function ForYouStageB({ initialFilter = null }: { initialFilter?:
     userId,
     storage: STORAGE,
   });
+  // The tab loads in the background at app start (lazy: false in the tab
+  // layout) so it is ready when tapped, with no loading page (Savannah,
+  // 27 Dec 2026). Being loaded is not being seen: "viewed" is counted, and a
+  // trailer plays, only once the tab is on screen.
+  const [focused, setFocused] = useState(false);
+  const seen = useRef(false);
+  const heldView = useRef<Record<string, unknown> | undefined | null>(null);
+  useFocusEffect(useCallback(() => {
+    setFocused(true);
+    if (!seen.current) {
+      seen.current = true;
+      if (heldView.current !== null) track(EVENTS.FOR_YOU_VIEWED, heldView.current as AnalyticsProps);
+      heldView.current = null;
+    }
+    return () => setFocused(false);
+  }, []));
+  const trackFeed = useCallback((event: string, props?: Record<string, unknown>) => {
+    if (event === EVENTS.FOR_YOU_VIEWED && !seen.current) { heldView.current = props; return; }
+    track(event, props as AnalyticsProps);
+  }, []);
   const feed = useForYou({ tmdb, userId, storage: STORAGE, history, watchlist, watching, recs, track: trackFeed, media, access: planAccess, initialFilter });
 
   // Asks for the storefront only once a locked pick is on screen.
@@ -124,11 +159,42 @@ export default function ForYouStageB({ initialFilter = null }: { initialFilter?:
     readStorage(forYouPersonalSeenKey(userId)).then(seen => { if (active) setPersonalNew({ userId, fresh: !seen }); });
     return () => { active = false; };
   }, [userId]);
-  const showPersonal = !!personalNew?.fresh && personalNew.userId === userId
-    && feed.index === 0 && feed.filter === 'all' && isPersonalPick(current);
+  // The swipe-up hint plays the first time For You is opened on this device.
+  const [swipeHint, setSwipeHint] = useState(false);
+  // The first trailer is only got ready ahead of time for someone who has used
+  // For You before, so nobody's data is spent on a tab they never open.
+  const [openedBefore, setOpenedBefore] = useState(false);
   useEffect(() => {
-    if (showPersonal && userId) void writeStorage(forYouPersonalSeenKey(userId), '1');
-  }, [showPersonal, userId]);
+    if (!userId) return undefined;
+    let active = true;
+    readStorage(forYouSwipeHintSeenKey(userId)).then(done => { if (active) { setSwipeHint(!done); setOpenedBefore(!!done); } });
+    return () => { active = false; };
+  }, [userId]);
+  const [screenReader, setScreenReader] = useState(false);
+  useEffect(() => {
+    let alive = true;
+    void AccessibilityInfo.isScreenReaderEnabled().then(on => { if (alive) setScreenReader(on); }).catch(() => {});
+    const sub = AccessibilityInfo.addEventListener('screenReaderChanged', setScreenReader);
+    return () => { alive = false; sub.remove(); };
+  }, []);
+  // It waits for a few picks to go by, then shows for a moment and fades out.
+  const personalDue = !!personalNew?.fresh && personalNew.userId === userId && focused
+    && feed.index >= FOR_YOU_PERSONAL_AFTER && feed.filter === 'all' && isPersonalPick(current);
+  const [showPersonal, setShowPersonal] = useState(false);
+  const personalFired = useRef(false);
+  const [personalFade] = useState(() => new Animated.Value(0));
+  useEffect(() => {
+    if (!personalDue || personalFired.current || !userId) return undefined;
+    personalFired.current = true;
+    void writeStorage(forYouPersonalSeenKey(userId), '1');
+    setShowPersonal(true);
+    Animated.sequence([
+      Animated.timing(personalFade, { toValue: 1, duration: 250, useNativeDriver: true }),
+      Animated.delay(PERSONAL_HOLD_MS),
+      Animated.timing(personalFade, { toValue: 0, duration: 600, useNativeDriver: true }),
+    ]).start(() => setShowPersonal(false));
+    return undefined;
+  }, [personalDue, userId, personalFade]);
 
   const shareCurrent = (id: number, mediaType: string, name: string) => shareLink({
     url: buildTitleShareUrl({ tmdbId: id, mediaType, source: 'for_you' }),
@@ -187,7 +253,7 @@ export default function ForYouStageB({ initialFilter = null }: { initialFilter?:
   const { state } = feed;
   const title: string = current.item.title;
   // A book, game or anime from the catalog: a whole cover address, its own
-  // page, and wording by kind ("Want to read", "Beaten").
+  // page, and wording by kind ("Want to read", "Finished").
   const catalogKind: string | null = current.catalog ? current.item.kind : null;
   const poster = catalogKind
     ? current.item.coverUrl
@@ -200,12 +266,20 @@ export default function ForYouStageB({ initialFilter = null }: { initialFilter?:
   // Saves hide on a pick the free plan does not keep; the lock shows only where checkout can open.
   const canSave = !feed.locked && !(screenReadOnly && !catalogKind);
 
+  // The trailer trial (lib/launchFeatures.ts): a movie or show with a trailer,
+  // while its details are showing, on a phone tall enough that the frame
+  // clears the buttons and the words under it.
+  // The player stays on the page for every pick, so it is loaded once; a pick with no trailer gives it nothing to play.
+  const trailersOn = FOR_YOU_TRAILERS_ENABLED && windowHeight >= TRAILER_MIN_HEIGHT;
+  const trailerKeys = trailersOn && !catalogKind && !quiet ? titleTrailerKeys(details) : NO_TRAILERS;
+
   const tabs: FeedTab[] = FILTERS.map(id => ({ id, label: F.filters[id], selected: feed.filter === id, onPress: () => feed.setFilter(id) }));
   const actions: FeedAction[] = quiet ? [] : [
     // A kind the free plan does not keep (core freeType.js): nothing that saves.
     ...(canSave ? [
-      { icon: 'check', label: catalogKind ? F.doneFor(catalogKind) : F.seen, spoken: catalogKind ? F.doneForLabel(catalogKind, title) : F.seenLabel(title), onPress: feed.seen, disabled: feed.busy },
+      // Save leads on every kind of pick (Savannah, 26 Dec 2026).
       { icon: 'bookmark', label: state.saved ? F.saved : HOME_STAGE_B.feed.save, spoken: state.saved ? F.saved : (catalogKind ? F.wantForLabel(catalogKind, title) : F.wantLabel(title)), onPress: state.saved ? feed.undoWant : feed.want, disabled: feed.busy, filled: !!state.saved },
+      { icon: 'check', label: catalogKind ? F.doneFor(catalogKind) : F.seen, spoken: catalogKind ? F.doneForLabel(catalogKind, title) : F.seenLabel(title), onPress: feed.seen, disabled: feed.busy },
     ] satisfies FeedAction[] : []),
     ...(feed.locked && checkout.allowed ? [
       { icon: 'spark', label: F.locked.action, spoken: F.locked.label(title), onPress: () => setLockOpen(true) },
@@ -220,19 +294,22 @@ export default function ForYouStageB({ initialFilter = null }: { initialFilter?:
   let toast: ReactNode = null;
   if (feed.toast) {
     toast = (
-      <View style={styles.toast} accessibilityLiveRegion="polite">
-        <Text style={styles.toastText} numberOfLines={1}>{catalogKind ? F.savedToastFor(catalogKind) : F.savedToast}</Text>
+      <GlassSurface radius={radii.pill} onArtwork style={styles.toast}>
+        <Icon name="check" size={14} color={colors.imageTextPrimary} strokeWidth={2.4} />
+        <Text style={styles.toastText} numberOfLines={1} accessibilityLiveRegion="polite">{catalogKind ? F.savedToastFor(catalogKind) : F.savedToast}</Text>
         <Pressable onPress={feed.undoWant} hitSlop={12} accessibilityRole="button">
           <Text style={styles.undo}>{F.undo}</Text>
         </Pressable>
-      </View>
+      </GlassSurface>
     );
   } else if (showPersonal) {
     toast = (
-      <View style={[styles.toast, styles.toastNote]}>
-        <Icon name="forYou" size={14} color={colors.accentText} />
-        <Text style={styles.toastText} numberOfLines={1}>{F.personal}</Text>
-      </View>
+      <Animated.View style={{ opacity: personalFade }} pointerEvents="none">
+        <GlassSurface radius={radii.pill} onArtwork style={[styles.toast, styles.toastNote]}>
+          <Icon name="forYou" size={14} color={colors.imageTextPrimary} />
+          <Text style={styles.toastText} numberOfLines={1}>{F.personal}</Text>
+        </GlassSurface>
+      </Animated.View>
     );
   }
 
@@ -256,18 +333,25 @@ export default function ForYouStageB({ initialFilter = null }: { initialFilter?:
             </TouchableOpacity>
           </>
         )}
-        footer={hasNext ? (
+        // No "Next pick" line (Savannah, 27 Dec 2026): the first visit shows the
+        // swipe instead. VoiceOver cannot swipe a card, so it keeps the button.
+        footer={hasNext && screenReader ? (
           <View style={styles.nextRow}>
             <View style={styles.nextIcon}><Icon name="chevronRight" size={16} color={colors.imageTextPrimary} /></View>
             <Text style={styles.nextText}>{HOME_STAGE_B.forYou.next}</Text>
           </View>
         ) : undefined}
+        hint={swipeHint && focused && hasNext}
+        onHinted={() => { setSwipeHint(false); if (userId) void writeStorage(forYouSwipeHintSeenKey(userId), '1'); }}
         toast={toast}
         onOpen={openCurrent}
         openLabel={F.open(title)}
         onNext={hasNext ? next : undefined}
         onPrevious={hasPrevious ? previous : undefined}
         nextLabel={F.nextLabel}
+        onRefresh={() => { tapLight(); feed.refresh(); }}
+        media={trailersOn ? <FeedTrailer videoKeys={focused ? trailerKeys : NO_TRAILERS} primeKey={focused || !openedBefore ? null : trailerKeys[0] ?? null} active={focused} onPlayed={() => track(EVENTS.FOR_YOU_TRAILER_PLAYED, { media_type: current.item.media_type })} /> : undefined}
+        refreshLabel={F.refreshHint}
       >
         {state.seen && !state.hidden ? <RateBox feed={feed} title={title} styles={styles} /> : state.hidden ? <HiddenBox feed={feed} title={title} styles={styles} /> : undefined}
       </FeedCard>
@@ -275,6 +359,81 @@ export default function ForYouStageB({ initialFilter = null }: { initialFilter?:
     </View>
   );
 }
+
+/**
+ * The pick's trailer, muted. One player stays loaded for the whole feed and is
+ * handed each pick's video, so only the first trailer pays for YouTube's
+ * player code (Savannah, 27 Dec 2026: "make the trailer loading WAY faster").
+ * A video YouTube refuses, or that has not started in time, is followed by the
+ * title's next one. The card must be still for a moment first, so swiping
+ * through picks does not start a video for each one passed.
+ */
+function FeedTrailer({ videoKeys, primeKey, active, onPlayed }: {
+  videoKeys: string[];
+  /** The pick's first video while the tab is not on screen, so it is ready when it is. */
+  primeKey: string | null;
+  /** The tab is on screen. */
+  active: boolean;
+  /** Once per pick, when its video first plays. */
+  onPlayed: () => void;
+}) {
+  const list = videoKeys.join(',');
+  // Which of the pick's videos is being tried; past the end means none would play.
+  const [turn, setTurn] = useState({ list, at: 0, settled: false });
+  const [playing, setPlaying] = useState<string | null>(null);
+  if (turn.list !== list) setTurn({ list, at: 0, settled: false });
+  const wanted = turn.list === list && turn.settled ? videoKeys[turn.at] ?? null : null;
+  const isPlaying = !!wanted && playing === wanted;
+  useEffect(() => {
+    if (!list) return undefined;
+    const wait = setTimeout(() => setTurn(now => (now.list === list ? { ...now, settled: true } : now)), TRAILER_WAIT_MS);
+    return () => clearTimeout(wait);
+  }, [list]);
+  // A video that has not started in time gives way to the next.
+  useEffect(() => {
+    if (!wanted || isPlaying) return undefined;
+    const giveUp = setTimeout(() => setTurn(now => (now.list === list ? { ...now, at: now.at + 1 } : now)), TRAILER_GIVE_UP_MS);
+    return () => clearTimeout(giveUp);
+  }, [wanted, isPlaying, list]);
+
+  // The player itself lives above the tabs (TrailerHost.tsx). This is its slot:
+  // it tells the player where to sit, what to play and when to show.
+  const place = useTrailerSlot();
+  const box = useRef<View>(null);
+  const [frame, setFrame] = useState<TrailerFrame | null>(null);
+  const measure = useCallback(() => {
+    box.current?.measureInWindow((x, y, width, height) => {
+      // A screen that is not showing measures as nothing.
+      if (width > 0 && height > 0) setFrame(now => (now && now.x === x && now.y === y && now.width === width && now.height === height ? now : { x, y, width, height }));
+    });
+  }, []);
+  useEffect(() => { if (active) measure(); }, [active, measure]);
+  const live = useRef({ wanted, playing, list, onPlayed });
+  useEffect(() => { live.current = { wanted, playing, list, onPlayed }; });
+  const [handlers] = useState(() => ({
+    onPlaying: (key: string) => {
+      const now = live.current;
+      if (key === now.wanted && now.playing !== key) { now.onPlayed(); setPlaying(key); }
+    },
+    onFailed: (key: string) => {
+      const now = live.current;
+      if (key === now.wanted) setTurn(turnNow => (turnNow.list === now.list ? { ...turnNow, at: turnNow.at + 1 } : turnNow));
+    },
+  }));
+  useEffect(() => {
+    place?.({ frame, videoKey: wanted, primeKey, show: active && isPlaying, ...handlers });
+  }, [place, frame, wanted, primeKey, active, isPlaying, handlers]);
+  useEffect(() => () => place?.(null), [place]);
+
+  // No loading pill (Savannah, 28 Dec 2026): the artwork stays until the video
+  // is playing, then the player fades in over it. A trailer that never starts
+  // never shows.
+  return <View ref={box} style={trailerStyles.slot} pointerEvents="none" onLayout={measure} />;
+}
+
+const trailerStyles = StyleSheet.create({
+  slot: { flex: 1 },
+});
 
 function Chips({ feed, onImage, styles }: { feed: Feed; onImage: boolean; styles: Styles }) {
   const filterChip = (id: typeof FOR_YOU_FILTERS[number]) => {
@@ -318,7 +477,7 @@ function RateBox({ feed, title, styles }: { feed: Feed; title: string; styles: S
       <Text style={styles.boxTitle}>{stars ? F.rate.done : F.rate.ask}</Text>
       <View style={styles.stars}>
         {STARS.map(n => (
-          <Pressable key={n} style={styles.star} onPress={() => { void feed.rate(n); }} accessibilityRole="button" accessibilityState={{ selected: n === stars }} accessibilityLabel={F.rate.star(n)}>
+          <Pressable key={n} style={styles.star} onPress={() => { tapLight(); void feed.rate(n); }} accessibilityRole="button" accessibilityState={{ selected: n === stars }} accessibilityLabel={F.rate.star(n)}>
             <StarGlyph fillPercent={n <= stars ? 100 : 0} ghost={false} size={28} />
           </Pressable>
         ))}
@@ -336,7 +495,7 @@ function HiddenBox({ feed, title, styles }: { feed: Feed; title: string; styles:
       <View style={styles.boxHead}>
         <Text style={styles.boxTitle}>{F.hidden.toast(title)}</Text>
         <Pressable onPress={feed.undoNotForMe} hitSlop={12} accessibilityRole="button">
-          <Text style={styles.undo}>{F.undo}</Text>
+          <Text style={styles.boxUndo}>{F.undo}</Text>
         </Pressable>
       </View>
       <Text style={styles.boxBody} accessibilityLiveRegion="polite">{genreOn || kindOn ? F.hidden.noted : F.hidden.body}</Text>
@@ -397,14 +556,16 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
   nextText: { fontFamily: fontFamily.sansBold, fontSize: fontSize.md, lineHeight: 22, color: colors.imageTextPrimary },
 
   // "Saved to Want to watch · Undo", and "Picks are getting personal".
-  toast: { alignSelf: 'center', flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingVertical: spacing.sm, paddingHorizontal: spacing.lg, borderRadius: radii.pill, backgroundColor: colors.surfaceRaised },
+  toast: { alignSelf: 'center', flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingVertical: spacing.sm, paddingHorizontal: spacing.lg },
   toastNote: { gap: 6 },
-  toastText: { fontFamily: fontFamily.sansBold, fontSize: fontSize.sm, lineHeight: 18, color: colors.textPrimary },
-  undo: { fontFamily: fontFamily.sansBold, fontSize: fontSize.sm, lineHeight: 18, color: colors.accentText },
+  // On dark glass over the artwork: the cream image ink, Undo underlined so it reads as the action.
+  toastText: { fontFamily: fontFamily.sansBold, fontSize: fontSize.sm, lineHeight: 18, color: colors.imageTextPrimary },
+  undo: { fontFamily: fontFamily.sansBold, fontSize: fontSize.sm, lineHeight: 18, color: colors.imageTextPrimary, textDecorationLine: 'underline' },
 
   // "How was it?" and "Not for me", in place of the pick's details.
   box: { alignSelf: 'stretch', gap: 10, marginTop: spacing.sm, padding: spacing.lg, borderRadius: 20, backgroundColor: colors.surfaceRaised },
   boxHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.md },
+  boxUndo: { fontFamily: fontFamily.sansBold, fontSize: fontSize.sm, lineHeight: 18, color: colors.accentText },
   boxTitle: { fontFamily: fontFamily.sansBold, fontSize: fontSize.md, lineHeight: 22, color: colors.textPrimary },
   boxBody: { fontFamily: fontFamily.sans, fontSize: fontSize.sm, lineHeight: 18, color: colors.textSecondary },
   boxChips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },

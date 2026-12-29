@@ -1,6 +1,6 @@
 # Switching on "14 days of everything, then keep one for free"
 
-> **Changed on 26 Dec 2026 (migration `20261226100000`, Savannah's decision).** The window moved:
+> **Changed on 26 Dec 2026 (migration `20261230090000`, Savannah's decision).** The window moved:
 > `free_type_rule.starts_at` is now **1 Jan 2027 00:00 UTC** (it was 18 Dec 2026 08:27 UTC). Every
 > account that exists by then gets 1 to 15 Jan; a sign-up after 1 Jan gets 14 days from signing up.
 > The first limit (pick one, or keep Movies and TV) and the day-15 question move to 15 Jan. During

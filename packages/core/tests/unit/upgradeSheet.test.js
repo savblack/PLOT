@@ -37,8 +37,14 @@ test('following a person has a sheet again (23 Dec 2026) and reports people_aler
 });
 
 test('no sheet names a cut feature or promises a daily account check', () => {
-  const text = JSON.stringify(Object.values(PLANS_PAGE.upgradeSheet.reasons).map(r => [r.context(5), r.title, r.body]));
-  assert.doesNotMatch(text, /people alerts|actor|director|whole.season|every day|automatic|checks your account/i);
+  const lines = (reasons) => JSON.stringify(reasons.map(r => [r.context(5), r.title, r.body]));
+  // Simkl's automatic sync is the one sheet allowed to say "automatic": Savannah
+  // made it Premium, under that name, on 26 Dec 2026. Automatic Plex and Trakt
+  // imports stay cut, so every other sheet is still held to the whole list, and
+  // Simkl's is still held to the rest of it (it runs when Plot opens, not daily).
+  const { simklAutoSync, ...others } = PLANS_PAGE.upgradeSheet.reasons;
+  assert.doesNotMatch(lines(Object.values(others)), /people alerts|actor|director|whole.season|every day|automatic|checks your account/i);
+  assert.doesNotMatch(lines([simklAutoSync]), /people alerts|actor|director|whole.season|every day|daily|checks your account|plex|trakt/i);
 });
 
 test('the smart lists sheet has no limit meter and sells the rules', () => {

@@ -305,3 +305,41 @@ test('a ratings file counts each film once: two films are two titles added, not 
     configure({ importEventsEnabled: false, importAnnotationsEnabled: false });
   }
 });
+
+test('watched.csv and ratings.csv together count distinct titles: three films, not five', async () => {
+  // Found in the 26 Dec 2026 launch rehearsal on Staging (whose import-worker
+  // was older than the fix above): these two files, 4 rows and 3 films, ended
+  // "5 titles added". La La Land is in both files: one watch, one rating.
+  const { prepareImportFiles } = await import('../../importDocument.js');
+  const { writeImportDocument } = await import('../../importPipeline.js');
+  const { settleBackgroundWrite } = await import('../../importBackground.js');
+  const matches = JSON.parse(readFileSync(new URL('../support/tmdbImportMatches.json', import.meta.url), 'utf8')).results;
+  const saved = new Set();
+  const keep = keys => {
+    const fresh = [...new Set(keys)].filter(key => !saved.has(key));
+    fresh.forEach(key => saved.add(key));
+    return { data: { inserted: fresh.length, duplicates: keys.length - fresh.length }, error: null };
+  };
+  configure({ importEventsEnabled: true, importAnnotationsEnabled: true, supabaseClient: {
+    rpc: async (name, { p_records }) => keep(p_records.map(record => (name === 'import_watch_events' ? record.event.source_key : record.source_key))),
+    from() { assert.fail('No direct title-level writes'); },
+  } });
+  try {
+    const { entries } = prepareImportFiles('letterboxd', [
+      { name: 'watched.csv', text: fixture('watched') },
+      { name: 'ratings.csv', text: fixture('ratings') },
+    ]);
+    const films = [...new Set(entries.map(row => row.externalIds.letterboxd))];
+    assert.equal(films.length, 3);
+    const resolved = entries.map(row => {
+      const match = matches[films.indexOf(row.externalIds.letterboxd)];
+      return { ...row, status: 'matched', tmdbId: match.id, mediaType: 'movie', tmdbTitle: match.title };
+    });
+    const outcome = await writeImportDocument({ userId: 'owner', resolved, summaryRows: [] });
+    assert.equal(outcome.failed, 0);
+    assert.equal(outcome.titles, 3);
+    assert.equal(settleBackgroundWrite(outcome).imported, 3);
+  } finally {
+    configure({ importEventsEnabled: false, importAnnotationsEnabled: false });
+  }
+});

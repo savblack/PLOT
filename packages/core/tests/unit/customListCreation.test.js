@@ -123,3 +123,10 @@ test('createdListRevert deletes first, then puts the screen back; a failed delet
   await assert.rejects(createdListRevert({ client: refused, userId: 'owner', listId: 'l1', onReverted: () => order.push('again') })());
   assert.deepEqual(order, ['reverted'], 'the list is still there, so the screen keeps it');
 });
+
+test('a refused list name gets its own message, not the generic one', () => {
+  assert.equal(
+    customListCreationError({ code: 'PLT01', message: 'list_name_not_allowed' }, 'Could not create'),
+    'That isn’t allowed on Plot. Please change it and try again.',
+  );
+});

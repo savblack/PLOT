@@ -19,50 +19,32 @@ const joinNames = (names) => (names.length <= 1
   : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`);
 
 export const HOME_STAGE_B = {
-  // The Home heading stands alone for every account: no line above or below
-  // it (Savannah, 23 Dec 2026).
-  greeting: {
-    morning: (name) => (name ? `Good morning, ${name}.` : 'Good morning.'),
-    afternoon: (name) => (name ? `Good afternoon, ${name}.` : 'Good afternoon.'),
-    evening: (name) => (name ? `Good evening, ${name}.` : 'Good evening.'),
-  },
-
+  // The setup card shows one step at a time, with one button, on web and
+  // iPhone (Savannah, 27 and 28 Dec 2026). Each line says what you get.
   setup: {
-    title: 'Get set up',
-    body: 'Three steps, about two minutes. Home fills in as you go.',
     progress: (done, total) => `${done} of ${total} done`,
-    progressShort: (done, total) => `${done} of ${total}`,
-    dismiss: 'Close Get set up',
-    done: COMMON.done,
-    stepNumber: (n) => `Step ${n}`,
+    stepOf: (n, total) => `Step ${n} of ${total}`,
+    dismiss: 'Close setup',
     steps: {
       titles: {
-        title: (target) => `Add ${target} titles`,
-        subDone: (count, target) => `${count} of ${target} · nice start`,
-        subOpen: (count, target) => `${count} of ${target} · pick from the shelf below`,
-        subOpenSearch: (count, target) => `${count} of ${target} · search below to add`,
+        // No number to reach (Savannah, 27 Dec 2026): one title finishes the step.
+        title: 'Add something you love',
+        action: 'Find a title',
+        subOpenSearch: 'Search for one. It’s enough to start your picks',
       },
       services: {
-        title: 'Pick your services',
-        sub: 'So we can tell you where to watch',
-        subDone: (n) => `${n} ${n === 1 ? 'service' : 'services'} picked`,
+        title: 'Tell us what you stream',
+        action: 'Pick services',
+        sub: 'We’ll show what’s on the apps you pay for',
       },
       alerts: {
-        title: EPISODE_ALERTS.promptAction,
-        sub: 'New episodes and release days',
-        subDone: 'Alerts are on',
+        // The step's own heading; the button elsewhere still says "Turn on alerts".
+        title: 'Never miss a release',
+        action: EPISODE_ALERTS.promptAction,
+        sub: 'A heads-up the day new episodes land',
         error: 'Couldn’t turn on alerts. Try again.',
       },
     },
-    searchPlaceholder: 'Search movies, shows and anime…',
-    searchLabel: 'Search for a title to add',
-    add: COMMON.add,
-    added: 'Added to your list',
-    addTitle: (title) => `Add ${title}`,
-    noResults: 'No titles found. Try another spelling.',
-    searchError: 'Search didn’t load. Try again.',
-    importLead: 'Have a history elsewhere?',
-    importLink: 'Bring it over from Letterboxd, Trakt, Netflix or TMDB.',
   },
 
   services: {
@@ -79,8 +61,6 @@ export const HOME_STAGE_B = {
     title: DISCOVER_VIEW.upNext,
     // Fits a mixed shelf (23 Dec 2026): a book or game is moved on from its own page, not one tap.
     subReturning: 'Everything you’re in the middle of',
-    subNew: (n) => `From the ${n === 1 ? 'title' : `${n} titles`} you just added`,
-    subNewShort: 'From the titles you just added',
     episode: (season, episode) => `S${season} E${episode}`,
     nextEpisode: EPISODE_ALERTS.nextEpisode,
     minutes: (n) => `${n} min`,
@@ -93,14 +73,6 @@ export const HOME_STAGE_B = {
     mediaMeta: (status, percent) => [status, percent == null ? '' : `${percent}%`].filter(Boolean).join(' · '),
   },
 
-  becauseSaved: {
-    title: (name) => `Because you saved ${name}`,
-    sub: 'Tap + to save. Each one sharpens your picks.',
-  },
-  popular: {
-    title: 'Popular this week',
-    sub: 'Tap + to save. Five gets you started.',
-  },
   outThisWeek: {
     meta: (kind, label, day) => [kind, label, day].filter(Boolean).join(' · '),
     title: 'Out this week',
@@ -117,17 +89,13 @@ export const HOME_STAGE_B = {
   // time, swipe up for the next, and past the last one the Home page.
   feed: {
     // `matches` holds the answers to a typed request (the describe field above the menu).
-    tabs: { upNext: 'Up next', moreLikeThis: 'More like this', matches: 'Matches' },
+    tabs: { matches: 'Matches' },
     watched: 'Watched',
     save: 'Save',
     saved: 'Saved',
     share: 'Share',
     more: 'More',
-    counter: (n, total) => `Up next ${n} of ${total}`,
     pickCounter: (n, total) => `Pick ${n} of ${total}`,
-    counterLast: (n, total) => `Up next ${n} of ${total} · swipe up for more`,
-    backToFeed: 'Up next',
-    backToFeedLabel: 'Back to your Up next cards',
     open: (title) => `Open ${title}`,
   },
   // The phone's Home page under the Up next cards (Figma "Home page").
@@ -136,7 +104,8 @@ export const HOME_STAGE_B = {
     badges: { forYou: 'For You', library: (n) => `Library · ${n} saved`, onThisDay: 'On this day', calendar: (n) => `Calendar · ${n} out this week` },
     because: (name, stars) => `Because you rated ${name} ${stars} stars.`,
     watched: 'Watched',
-    seenIt: 'Seen it',
+    // "Seen it" until 26 Dec 2026 (Savannah: "Watched" for movies and TV).
+    seenIt: ONBOARDING_FLOW.pick5.seen,
     save: 'Save',
     notForMe: 'Not for me',
     addToList: 'Add to list',
@@ -152,10 +121,14 @@ export const HOME_STAGE_B = {
     releasedThisDay: (year) => `Released this day in ${year}.`,
     topTv: { title: 'Top TV right now', sub: 'The shows everyone is watching' },
     cinema: { title: 'Movies of the moment', sub: 'The films everyone is talking about' },
-    weekly: { title: 'Top 20 this week', sub: 'Worldwide, ranked' },
+    // Renamed from "Top 20 this week / Worldwide, ranked" (Savannah, 26 Dec 2026).
+    weekly: { title: 'Global Top 20', sub: 'This week worldwide' },
     streaming: { title: 'Now on streaming', sub: 'Just left cinemas, now to rent or buy' },
-    anticipated: { title: 'Most anticipated', sub: 'Coming soon' },
-    captions: { tv: 'TV', movie: 'Movie', rentOrBuy: 'Movie · Rent or buy', comingSoon: 'Movie · Coming soon' },
+    // `note` sits under the shelf: a saved movie gets a notification the day it
+    // is out (movie-release-notifications). No icon named: web's save button is
+    // a plus, and iPhone saves from the title's page.
+    anticipated: { title: 'Most anticipated', sub: 'Coming soon', note: 'Save any of these and we’ll tell you the day it’s out.' },
+    captions: { tv: 'TV', movie: 'Movie', rentOrBuy: 'Movie · Rent or buy' },
     // The web Home's Library and Calendar panels (Figma "Proposal / Web Home"). The Library
     // panel is about what is saved for later: what is in progress is Up next's job.
     saved: {
@@ -187,6 +160,12 @@ export const HOME_STAGE_B = {
     charts: {
       title: 'Top 10 by platform',
       sub: 'Official chart for your region',
+      // Under the chart until services are picked (Savannah, 28 Dec 2026): it
+      // says what is showing, and the button opens the services picker.
+      customize: {
+        body: 'Showing the most popular platforms. See charts for what you stream.',
+        action: 'Pick services',
+      },
       tv: 'TV',
       movies: 'Movies',
       movie: 'Movie',

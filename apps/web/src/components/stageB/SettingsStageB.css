@@ -1,7 +1,6 @@
-/* Settings (SettingsStageBView.jsx). Phone first: one list of cards under a
-   back arrow and the title. From 1024px (the page is told so, .st-page--wide)
-   the sections sit in a column on the left with one section's cards beside
-   them. */
+/* Settings (SettingsStageBView.jsx). One list of cards under a back arrow and
+   the title, at every width. From 1024px (the page is told so,
+   .st-page--wide) the list sits in a centered column. */
 
 .st-page { box-sizing: border-box; width: 100%; max-width: 1360px; margin: 0 auto; padding: 8px 0 48px; display: flex; flex-direction: column; gap: 24px; color: var(--text-primary); }
 .st-page :is(button, a, summary, input):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
@@ -54,8 +53,8 @@
 .st-page .settings-switch[aria-checked="true"] > span { background: var(--accent-fill); }
 .st-page .settings-switch[aria-checked="true"] > span::after { background: var(--on-accent-fill); transform: translateX(18px); }
 
-/* On a phone the page title already says "Import your history". */
-.st-page:not(.st-page--wide) .im-title { display: none; }
+/* The page title already says "Import your history". */
+.st-page .im-title { display: none; }
 
 /* ── The live Settings section, inside this page ──
    SettingsView draws its own menu, account card, heading and sign out; this
@@ -70,12 +69,6 @@
 .st-live .settings-section-head { display: none; }
 .st-live .settings-group-title { font-family: var(--font-display); font-size: 18px; font-weight: 600; line-height: 24px; letter-spacing: -0.01em; text-transform: none; color: var(--text-primary); }
 
-/* ── Desktop ── */
-.st-page--wide { padding-top: 16px; }
-.st-page--wide .st-heading { font-weight: 700; font-size: 32px; line-height: 36px; letter-spacing: -0.02em; }
-.st-page--wide .st-body { flex-direction: row; align-items: flex-start; gap: 40px; }
-.st-sections { flex: none; width: 200px; display: flex; flex-direction: column; gap: 4px; position: sticky; top: 16px; }
-.st-section { box-sizing: border-box; width: 100%; padding: 10px 12px; border: 0; border-radius: var(--radius-md); background: none; color: var(--text-secondary); font: inherit; font-size: 15px; font-weight: 600; line-height: 22px; text-align: left; white-space: nowrap; cursor: pointer; }
-.st-section:hover { color: var(--text-primary); }
-.st-section[aria-current="page"] { background: var(--surface-raised); color: var(--text-primary); }
-.st-page--wide .st-panel { flex: 1; max-width: 640px; }
+/* ── A wide window: the same list, in a centered column ── */
+.st-page--wide { max-width: 640px; padding-top: 16px; }
+.st-page--wide .st-heading { font-weight: 700; font-size: 28px; line-height: 32px; letter-spacing: -0.02em; }

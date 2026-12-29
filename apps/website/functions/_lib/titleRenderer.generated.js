@@ -411,6 +411,7 @@ var COMMON = {
     // sheet. One label for every gate.
     seePremium: "See Premium",
     cancel: "Cancel",
+    import: "Import",
     save: "Save",
     close: "Close",
     edit: "Edit",

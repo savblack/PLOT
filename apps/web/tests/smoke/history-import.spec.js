@@ -301,7 +301,10 @@ test('Letterboxd ZIP omits overlapping summaries without blocking distinct diary
   const movie = JSON.parse(readFileSync(file, 'utf8'))[1].movie;
   const diary = `Date,Name,Year,Letterboxd URI,Rating,Rewatch,Tags,Watched Date\n,${movie.title},${movie.year},https://boxd.it/entry-a,3,,,2024-01-01\n,${movie.title},${movie.year},https://boxd.it/entry-b,4,Yes,,2024-01-02`;
   const watched = `Date,Name,Year,Letterboxd URI\n,${movie.title},${movie.year},https://boxd.it/film`;
-  const bytes = zipSync({ 'diary.csv': strToU8(diary), 'watched.csv': strToU8(watched), 'profile.csv': strToU8('omitted') });
+  // A timestamp whose DOS time byte is a quote (0x22). Unpinned, the clock
+  // picked this now and then, and the upload silently did nothing (fixed in
+  // core importListChoiceNeeded); pinned, this test covers that case each run.
+  const bytes = zipSync({ 'diary.csv': strToU8(diary), 'watched.csv': strToU8(watched), 'profile.csv': strToU8('omitted') }, { mtime: new Date(2026, 11, 26, 4, 1, 4) });
   const input = { name: 'letterboxd.zip', mimeType: 'application/zip', buffer: Buffer.from(bytes) };
   await page.goto('/tests/smoke/fixtures/history-import.html');
   async function select() {

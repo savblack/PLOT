@@ -2,14 +2,15 @@
  * The building blocks of Stage B's Home page on iPhone (Figma "Proposal / Home
  * feed · 4 After the 3, Home page"): the big image cards (For You, Library,
  * On this day, Calendar), the poster shelves with the title on the poster, the
- * "All caught up" card and the Top 10 by platform chart. HomeStageB.tsx
+ * "All caught up" card, the news shelf and the Top 10 by platform chart. HomeStageB.tsx
  * decides which of them to show and hands each its data and its actions; this
  * file only draws them, so every card on the page looks like its neighbours.
  */
-import { ReactNode, useMemo, useState } from 'react';
-import { Image, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Animated, Dimensions, Image, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { HOME_STAGE_B } from '@plot/core/copy/homeStageB.js';
+import { NEWS } from '@plot/core/copy/news.js';
 import { useUserArtwork } from '@plot/core/useUserArtwork.js';
 import { backdropUrl, posterUrl, Palette, alpha, fontFamily, fontSize, palettes, radii, spacing } from '../../lib/tokens';
 import { useTheme } from '../../contexts/ThemeContext';
@@ -18,9 +19,11 @@ import Icon from '../Icon';
 const P = HOME_STAGE_B.page;
 const INK = palettes.light.imageInk;
 const SHADE = palettes.light.imageShade;
+const NEWS_SCRIM = [alpha(SHADE, 0), alpha(SHADE, 0.7)] as const;
 const CARD_SCRIM = [alpha(SHADE, 0), alpha(SHADE, 0.55), alpha(SHADE, 0.92)] as const;
 const POSTER_SCRIM = [alpha(SHADE, 0.35), alpha(SHADE, 0), alpha(SHADE, 0.85)] as const;
 const TILE_W = 150;
+const NEWS_W = 280;
 
 /** The title a piece of artwork belongs to, so a Premium viewer's own choice
  *  (custom artwork, @plot/core/useUserArtwork.js) is drawn in its place. */
@@ -173,17 +176,44 @@ export type ShelfTile = {
   posterPath?: string | null;
   /** A whole image address, used instead of posterPath (a book or game cover). */
   artUri?: string | null;
-  /** The label on the poster's top left: "TV", "MOVIE", "#1". */
-  label: string;
+  /** A rank on the poster's top left: "#1". Left off for everything else. */
+  label?: string;
   /** The grey line under the title. */
   caption: string;
   onOpen: () => void;
   /** Whose poster this is, for a custom choice. */
   artworkOf?: ArtworkOf;
+  /** Draws a bookmark on the poster's top right. Left off where the title is already the person's own. */
+  onToggleSave?: () => void;
+  saved?: boolean;
 };
 
-export function PosterShelf({ title, sub, tiles, onSeeAll, seeAllLabel }: {
+/**
+ * The round bookmark on a poster or a chart row: one tap saves, another removes.
+ * On a poster it is the dark circle, and the pink circle with the solid glyph once
+ * saved, the same as More like this on a title page (Savannah, 28 Dec 2026).
+ */
+function SaveDot({ saved, title, onPress, onImage }: { saved: boolean; title: string; onPress: () => void; onImage: boolean }) {
+  const { colors } = useTheme();
+  const ink = !onImage ? colors.textPrimary : saved ? colors.onAccentFill : colors.imageTextPrimary;
+  const dot = (
+    <TouchableOpacity style={onImage ? [saveDot.press, saveDot.onPoster, { backgroundColor: saved ? colors.accentFill : colors.imageScrim }] : saveDot.press} activeOpacity={0.75} onPress={onPress} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+      accessibilityRole="button" accessibilityState={{ selected: saved }} accessibilityLabel={saved ? HOME_STAGE_B.unsave(title) : HOME_STAGE_B.save(title)}>
+      <Icon name="bookmark" size={onImage ? 16 : 18} color={ink} filled={saved} />
+    </TouchableOpacity>
+  );
+  return dot;
+}
+const SAVE_DOT = 32;
+const saveDot = StyleSheet.create({
+  press: { width: SAVE_DOT, height: SAVE_DOT, alignItems: 'center', justifyContent: 'center' },
+  onPoster: { position: 'absolute', top: spacing.sm, right: spacing.sm, borderRadius: SAVE_DOT / 2 },
+});
+
+export function PosterShelf({ title, sub, tiles, onSeeAll, seeAllLabel, note }: {
   title: string; sub?: string; tiles: ShelfTile[]; onSeeAll?: () => void; seeAllLabel?: string;
+  /** A line under the shelf. */
+  note?: string;
 }) {
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
@@ -207,16 +237,135 @@ export function PosterShelf({ title, sub, tiles, onSeeAll, seeAllLabel }: {
           const chosen = tile.artworkOf ? art.path(tile.artworkOf.mediaType, tile.artworkOf.id, 'poster') : null;
           const uri = tile.artUri || posterUrl(chosen || tile.posterPath, 'w342');
           return (
-            <TouchableOpacity key={tile.key} style={styles.tile} activeOpacity={0.85} onPress={tile.onOpen} accessibilityRole="button" accessibilityLabel={HOME_STAGE_B.forYou.open(tile.title)}>
+            // The bookmark sits beside the poster's own button, not inside it, so a
+            // tap on it saves without also opening the title.
+            <View key={tile.key}>
+            <TouchableOpacity style={styles.tile} activeOpacity={0.85} onPress={tile.onOpen} accessibilityRole="button" accessibilityLabel={HOME_STAGE_B.forYou.open(tile.title)}>
               <View style={styles.poster}>
                 {uri ? <Image source={{ uri }} style={StyleSheet.absoluteFill} resizeMode="cover" /> : null}
                 <LinearGradient colors={POSTER_SCRIM} locations={[0, 0.4, 1]} style={StyleSheet.absoluteFill} pointerEvents="none" />
-                <Text style={styles.posterLabel} numberOfLines={1}>{tile.label.toUpperCase()}</Text>
+                {/* No kind label on the artwork (Savannah, 26 Dec 2026): the caption under the tile says what it is. */}
                 <Text style={styles.posterTitle} numberOfLines={2}>{tile.title}</Text>
               </View>
               <Text style={styles.tileTitle} numberOfLines={1}>{tile.title}</Text>
               <Text style={styles.tileCaption} numberOfLines={1}>{tile.caption}</Text>
             </TouchableOpacity>
+            {tile.onToggleSave ? <SaveDot saved={!!tile.saved} title={tile.title} onPress={tile.onToggleSave} onImage /> : null}
+            </View>
+          );
+        })}
+      </ScrollView>
+      {note ? <Text style={styles.shelfNote}>{note}</Text> : null}
+    </View>
+  );
+}
+
+/* ── In the news ── */
+
+export type NewsTile = {
+  key: string; source: string; headline: string; meta: string; title: string;
+  backdropPath?: string | null; posterPath?: string | null;
+  /** Opens the publication's article. */
+  onRead: () => void;
+  /** Opens the title the story is about, in Plot. */
+  onOpenTitle: () => void;
+  /** Save (the title the story is about) and Share (the publication's link), drawn on the artwork like Home's picture cards. */
+  actions: CardAction[];
+};
+
+/**
+ * One post per card: Plot's artwork for the title (opens the title), then the
+ * publication's name, its headline in full and the link to its article.
+ */
+// How often, at most, the shelf's place on screen is measured while Home scrolls.
+const NEWS_SEEN_CHECK_MS = 200;
+
+/**
+ * `onSeen` is called once, when half the shelf is on screen. `scrollY` is
+ * Home's scroll position: the shelf sits well down the page, so it is measured
+ * as the page moves (and once when it is laid out).
+ */
+export function NewsShelf({ posts, title = NEWS.title, sub = NEWS.sub, scrollY, onSeen }: {
+  posts: NewsTile[];
+  /** Home's "In the news" unless given: the profile's Reading list passes its own. */
+  title?: string; sub?: string;
+  scrollY?: Animated.Value; onSeen?: () => void;
+}) {
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
+  const shelfRef = useRef<View>(null);
+  const seen = useRef(false);
+  const onSeenRef = useRef(onSeen);
+  useEffect(() => { onSeenRef.current = onSeen; }, [onSeen]);
+  const check = useCallback(() => {
+    if (seen.current) return;
+    shelfRef.current?.measureInWindow((_x, y, _width, height) => {
+      if (seen.current || !(height > 0)) return;
+      const middle = y + height / 2;
+      if (middle <= 0 || middle >= Dimensions.get('window').height) return;
+      seen.current = true;
+      onSeenRef.current?.();
+    });
+  }, []);
+  const shown = posts.length > 0;
+  useEffect(() => {
+    if (!shown || !scrollY) return undefined;
+    let last = 0;
+    const id = scrollY.addListener(() => {
+      if (seen.current) return;
+      const now = Date.now();
+      if (now - last < NEWS_SEEN_CHECK_MS) return;
+      last = now;
+      check();
+    });
+    return () => scrollY.removeListener(id);
+  }, [shown, scrollY, check]);
+  if (!shown) return null;
+  return (
+    <View ref={shelfRef} style={styles.shelf} onLayout={check} collapsable={false}>
+      <View style={styles.shelfHead}>
+        <View style={styles.shelfTitles}>
+          <Text style={styles.shelfTitle} accessibilityRole="header" numberOfLines={2}>{title}</Text>
+          <Text style={styles.shelfSub}>{sub}</Text>
+        </View>
+      </View>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.railBleed} contentContainerStyle={styles.rail}>
+        {posts.map(post => {
+          const uri = backdropUrl(post.backdropPath) || posterUrl(post.posterPath, 'w342');
+          return (
+            <View key={post.key} style={styles.news}>
+              {/* Save, Share and Read sit on the artwork, an icon over its word, a smaller
+                  cut of the stack on Home's picture cards (Savannah, 29 Dec 2026). Beside the artwork's own button,
+                  not inside it, so a tap on one does not also open the title. */}
+              <View>
+                <TouchableOpacity style={styles.newsArt} activeOpacity={0.85} onPress={post.onOpenTitle} accessibilityRole="button" accessibilityLabel={HOME_STAGE_B.feed.open(post.title)}>
+                  {/* TMDB has no picture for some titles that are only announced: the title's name stands in. */}
+                  {uri ? <Image source={{ uri }} style={StyleSheet.absoluteFill} resizeMode="cover" /> : <Text style={styles.newsNoArt} numberOfLines={3}>{post.title}</Text>}
+                  {/* A scrim on the trailing side only, so the two white actions stay legible on a bright picture. */}
+                  <LinearGradient colors={NEWS_SCRIM} start={{ x: 0.45, y: 0 }} end={{ x: 1, y: 0 }} style={StyleSheet.absoluteFill} pointerEvents="none" />
+                </TouchableOpacity>
+                <View style={styles.newsRail}>
+                  {post.actions.map(action => (
+                    <TouchableOpacity key={action.label} style={styles.newsAction} activeOpacity={0.75} onPress={action.onPress} hitSlop={{ top: 3, bottom: 3, left: 8, right: 8 }}
+                      accessibilityRole="button" accessibilityLabel={action.spoken} accessibilityState={{ selected: !!action.filled }}>
+                      <Icon name={action.icon} size={18} color={colors.imageTextPrimary} filled={action.filled} strokeWidth={1.9} />
+                      <Text style={styles.newsActionLabel} numberOfLines={1}>{action.label}</Text>
+                    </TouchableOpacity>
+                  ))}
+                  {/* Read, with an arrow out of Plot: the publication's own article. */}
+                  <TouchableOpacity style={styles.newsAction} activeOpacity={0.75} onPress={post.onRead} hitSlop={{ top: 3, bottom: 3, left: 8, right: 8 }}
+                    accessibilityRole="link" accessibilityLabel={NEWS.opens(post.headline, post.source)}>
+                    <Icon name="arrowUpRight" size={18} color={colors.imageTextPrimary} strokeWidth={1.9} />
+                    <Text style={styles.newsActionLabel} numberOfLines={1}>{NEWS.read}</Text>
+                  </TouchableOpacity>
+                </View>
+              </View>
+              <TouchableOpacity style={styles.newsCopy} activeOpacity={0.7} onPress={post.onRead} accessibilityRole="link" accessibilityLabel={NEWS.opens(post.headline, post.source)}>
+                <Text style={styles.newsSource} numberOfLines={1}>{post.source.toUpperCase()}</Text>
+                <Text style={styles.newsHeadline}>{post.headline}</Text>
+                <Text style={styles.tileCaption} numberOfLines={1}>{post.meta}</Text>
+              </TouchableOpacity>
+            </View>
           );
         })}
       </ScrollView>
@@ -229,7 +378,14 @@ export function PosterShelf({ title, sub, tiles, onSeeAll, seeAllLabel }: {
 export type ChartRow = { id: number; title: string; poster_path: string | null; media_type: 'movie' | 'tv'; _rank: number };
 export type ChartPlatform = { key: string; id: string; name: string; logo_path: string | null; movies: ChartRow[]; tv: ChartRow[] };
 
-export function PlatformChartCard({ platforms, onOpen }: { platforms: ChartPlatform[]; onOpen: (id: number, mediaType: 'movie' | 'tv') => void }) {
+export function PlatformChartCard({ platforms, onOpen, onCustomize, isSaved, onToggleSave }: {
+  /** With both, each row ends in a bookmark. */
+  isSaved?: (row: ChartRow) => boolean;
+  onToggleSave?: (row: ChartRow) => void;
+  platforms: ChartPlatform[]; onOpen: (id: number, mediaType: 'movie' | 'tv') => void;
+  /** Opens the services picker. Given while no services are picked: the chart shows the default platforms and says so. */
+  onCustomize?: () => void;
+}) {
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const art = useUserArtwork();
@@ -254,26 +410,35 @@ export function PlatformChartCard({ platforms, onOpen }: { platforms: ChartPlatf
             return (
               <TouchableOpacity key={p.key} style={styles.platform} activeOpacity={0.75} onPress={() => setPick(i)} accessibilityRole="radio" accessibilityState={{ selected: on }} accessibilityLabel={p.name}>
                 <View style={[styles.platformDot, on && styles.platformDotOn]}>
-                  {logo ? <Image source={{ uri: logo }} style={styles.platformLogo} resizeMode="contain" /> : <Text style={styles.platformInitial}>{p.name.charAt(0)}</Text>}
+                  {logo ? <Image source={{ uri: logo }} style={styles.platformLogo} resizeMode="cover" /> : <Text style={styles.platformInitial}>{p.name.charAt(0)}</Text>}
                 </View>
                 <Text style={[styles.platformName, on && styles.platformNameOn]} numberOfLines={1}>{p.name.replace('Amazon ', '').replace(' Video', '').replace(' Plus', '+')}</Text>
               </TouchableOpacity>
             );
           })}
         </ScrollView>
-        <View style={styles.segment} accessibilityRole="tablist">
-          {(['tv', 'movies'] as const).map(k => (
-            <TouchableOpacity key={k} style={[styles.segmentBtn, effective === k && styles.segmentBtnOn]} activeOpacity={0.75} onPress={() => setKind(k)} accessibilityRole="tab" accessibilityState={{ selected: effective === k }}>
-              <Text style={[styles.segmentText, effective === k && styles.segmentTextOn]}>{k === 'tv' ? P.charts.tv : P.charts.movies}</Text>
-            </TouchableOpacity>
-          ))}
+        {/* TV or Movies: two words with a line under the one that is on, the same
+            tabs as the top of Home and For You. A kind this platform has no chart
+            for is dimmed and cannot be picked. */}
+        <View style={styles.kinds} accessibilityRole="tablist">
+          {(['tv', 'movies'] as const).map(k => {
+            const on = effective === k;
+            const none = platform[k].length === 0;
+            return (
+              <TouchableOpacity key={k} style={[styles.kind, none && styles.kindNone]} activeOpacity={0.75} onPress={() => setKind(k)} disabled={none} hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }} accessibilityRole="tab" accessibilityState={{ selected: on, disabled: none }}>
+                <Text style={[styles.kindText, on && styles.kindTextOn]}>{k === 'tv' ? P.charts.tv : P.charts.movies}</Text>
+                <View style={[styles.kindLine, on && styles.kindLineOn]} />
+              </TouchableOpacity>
+            );
+          })}
         </View>
         <View style={styles.chartRows}>
           {rows.map((row, i) => {
             const uri = posterUrl(art.path(row.media_type, row.id, 'poster') || row.poster_path, 'w154');
             const rank = row._rank ?? i + 1;
             return (
-              <TouchableOpacity key={`${row.media_type}-${row.id}`} style={styles.chartRow} activeOpacity={0.75} onPress={() => onOpen(row.id, row.media_type)} accessibilityRole="button" accessibilityLabel={HOME_STAGE_B.forYou.open(row.title)}>
+              <View key={`${row.media_type}-${row.id}`} style={styles.chartRowWrap}>
+              <TouchableOpacity style={styles.chartRow} activeOpacity={0.75} onPress={() => onOpen(row.id, row.media_type)} accessibilityRole="button" accessibilityLabel={HOME_STAGE_B.forYou.open(row.title)}>
                 <Text style={[styles.chartRank, rank <= 3 && styles.chartRankTop]}>{rank}</Text>
                 <View style={styles.chartPoster}>{uri ? <Image source={{ uri }} style={StyleSheet.absoluteFill} resizeMode="cover" /> : null}</View>
                 <View style={styles.chartText}>
@@ -281,9 +446,22 @@ export function PlatformChartCard({ platforms, onOpen }: { platforms: ChartPlatf
                   <Text style={styles.chartSub} numberOfLines={1}>{P.charts.rowSub(row.media_type === 'tv' ? P.charts.tv : P.charts.movie)}</Text>
                 </View>
               </TouchableOpacity>
+              {onToggleSave ? <SaveDot saved={!!isSaved?.(row)} title={row.title} onPress={() => onToggleSave(row)} onImage={false} /> : null}
+              </View>
             );
           })}
         </View>
+        {/* Under the chart (Savannah, 28 Dec 2026): what is showing, and the way to change it. */}
+        {onCustomize ? (
+          <View style={styles.chartFoot}>
+            <Text style={styles.chartFootText}>{P.charts.customize.body}</Text>
+            {/* A round plus beside the line, not a button under it (Savannah, 28 Dec 2026). */}
+            <TouchableOpacity style={styles.chartFootAction} activeOpacity={0.75} onPress={onCustomize} hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+              accessibilityRole="button" accessibilityLabel={P.charts.customize.action}>
+              <Icon name="plus" size={18} color={colors.onAccentFill} />
+            </TouchableOpacity>
+          </View>
+        ) : null}
       </View>
     </View>
   );
@@ -330,34 +508,52 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
   shelfHead: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', gap: spacing.lg },
   shelfTitles: { flex: 1, minWidth: 0, gap: 4 },
   shelfTitle: { fontFamily: fontFamily.displaySemi, fontSize: 22, lineHeight: 26, letterSpacing: -0.33, color: colors.textPrimary },
+  shelfNote: { fontFamily: fontFamily.sansMedium, fontSize: fontSize.sm, lineHeight: 18, color: colors.textSecondary },
   shelfSub: { fontFamily: fontFamily.sansMedium, fontSize: fontSize.sm, lineHeight: 18, color: colors.textMuted },
   seeAll: { minHeight: 32, justifyContent: 'center' },
   railBleed: { marginHorizontal: -spacing.lg },
   rail: { gap: spacing.md, paddingHorizontal: spacing.lg },
   tile: { width: TILE_W, gap: 2 },
   poster: { width: TILE_W, aspectRatio: 0.66, borderRadius: 24, overflow: 'hidden', backgroundColor: INK, justifyContent: 'flex-end', padding: spacing.md, marginBottom: spacing.sm },
-  posterLabel: { position: 'absolute', top: spacing.md, left: spacing.md, fontFamily: fontFamily.sansBold, fontSize: fontSize.xs, lineHeight: 14, letterSpacing: 0.88, color: colors.imageTextSecondary },
   posterTitle: { fontFamily: fontFamily.displaySemi, fontSize: 18, lineHeight: 22, color: colors.imageTextPrimary },
   tileTitle: { fontFamily: fontFamily.sansBold, fontSize: fontSize.md, lineHeight: 20, color: colors.textPrimary },
   tileCaption: { fontFamily: fontFamily.sansMedium, fontSize: fontSize.sm, lineHeight: 18, color: colors.textMuted },
+  news: { width: NEWS_W, gap: spacing.sm },
+  newsArt: { width: NEWS_W, aspectRatio: 16 / 9, borderRadius: 24, overflow: 'hidden', backgroundColor: INK },
+  newsCopy: { gap: 4 },
+  newsSource: { fontFamily: fontFamily.sansBold, fontSize: fontSize.xs, lineHeight: 16, letterSpacing: 0.6, color: colors.textMuted },
+  newsHeadline: { fontFamily: fontFamily.sansBold, fontSize: fontSize.md, lineHeight: 22, color: colors.textPrimary },
+  newsNoArt: { position: 'absolute', left: spacing.lg, right: 72, bottom: spacing.lg, fontFamily: fontFamily.displaySemi, fontSize: 20, lineHeight: 24, color: colors.imageTextPrimary },
+  newsRail: { position: 'absolute', right: spacing.sm, top: 0, bottom: 0, justifyContent: 'center', gap: 8, alignItems: 'center' },
+  newsAction: { alignItems: 'center', gap: 1, minWidth: 48 },
+  newsActionLabel: { fontFamily: fontFamily.sansMedium, fontSize: fontSize.xs, lineHeight: 14, color: colors.imageTextPrimary },
+
 
   // Top 10 by platform
+  chartFoot: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingTop: spacing.md, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
+  chartFootText: { flex: 1, minWidth: 0, fontFamily: fontFamily.sansMedium, fontSize: fontSize.sm, lineHeight: 18, color: colors.textSecondary },
+  chartFootAction: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.accentFill },
   chart: { gap: spacing.md, padding: spacing.lg, borderWidth: 1, borderColor: colors.border, borderRadius: 24, backgroundColor: colors.surface },
   chartPlatforms: { gap: spacing.md },
   platform: { alignItems: 'center', gap: 6, width: 64 },
-  platformDot: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center', overflow: 'hidden', backgroundColor: colors.surfaceRaised, borderWidth: 2, borderColor: 'transparent' },
+  // A rounded square, the shape of the services' own app icons (it was a circle: Savannah, 26 Dec 2026).
+  platformDot: { width: 48, height: 48, borderRadius: 14, alignItems: 'center', justifyContent: 'center', overflow: 'hidden', backgroundColor: colors.surfaceRaised, borderWidth: 2, borderColor: 'transparent' },
   platformDotOn: { borderColor: colors.accentText },
-  platformLogo: { width: 32, height: 32, borderRadius: 8 },
+  // The service's own square mark fills the square.
+  platformLogo: { width: '100%', height: '100%' },
   platformInitial: { fontFamily: fontFamily.sansBold, fontSize: fontSize.md, lineHeight: 22, color: colors.textSecondary },
   platformName: { fontFamily: fontFamily.sansMedium, fontSize: fontSize.sm, lineHeight: 18, color: colors.textMuted },
   platformNameOn: { fontFamily: fontFamily.sansBold, color: colors.textPrimary },
-  segment: { flexDirection: 'row', padding: 4, borderRadius: radii.pill, backgroundColor: colors.surfaceRaised },
-  segmentBtn: { flex: 1, minHeight: 36, alignItems: 'center', justifyContent: 'center', borderRadius: radii.pill },
-  segmentBtnOn: { backgroundColor: colors.surface },
-  segmentText: { fontFamily: fontFamily.sansMedium, fontSize: fontSize.md, lineHeight: 22, color: colors.textMuted },
-  segmentTextOn: { fontFamily: fontFamily.sansBold, color: colors.textPrimary },
+  kinds: { flexDirection: 'row', gap: spacing.xl, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border },
+  kind: { minHeight: 40, justifyContent: 'flex-end', gap: 6 },
+  kindNone: { opacity: 0.4 },
+  kindText: { fontFamily: fontFamily.sansMedium, fontSize: fontSize.md, lineHeight: 22, color: colors.textMuted },
+  kindTextOn: { fontFamily: fontFamily.sansBold, color: colors.textPrimary },
+  kindLine: { height: 2, borderRadius: 1, backgroundColor: 'transparent' },
+  kindLineOn: { backgroundColor: colors.accentText },
   chartRows: { gap: spacing.sm },
-  chartRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: 64 },
+  chartRowWrap: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  chartRow: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: 64 },
   chartRank: { width: 22, textAlign: 'center', fontFamily: fontFamily.displaySemi, fontSize: 20, lineHeight: 24, color: colors.textMuted },
   chartRankTop: { color: colors.accentText },
   chartPoster: { width: 40, height: 60, borderRadius: 8, overflow: 'hidden', backgroundColor: colors.surfaceSunken },

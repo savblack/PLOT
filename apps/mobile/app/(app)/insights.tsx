@@ -166,7 +166,7 @@ function TypeCard({ type, history, sample, have, onFindTitle, year, styles, onSh
   );
 }
 
-function InsightsScreenBody() {
+function InsightsScreenBody({ embedded = false }: { embedded?: boolean }) {
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const insets = useSafeAreaInsets();
@@ -271,12 +271,19 @@ function InsightsScreenBody() {
     };
 
   return (
-    <View style={[styles.screen, { paddingTop: insets.top }]}>
-      <BackBar onBack={back} right={!empty && cards.length > 0 ? (
-        <Button size="sm" label={SHARE_CARDS.shareACard} icon={<ShareGlyph color={colors.textPrimary} />} onPress={() => setShareId(CARD_IDS.TYPE)} />
-      ) : null} />
+    <View style={[styles.screen, { paddingTop: embedded ? 0 : insets.top }]}>
+      {embedded ? null : (
+        <BackBar onBack={back} right={!empty && cards.length > 0 ? (
+          <Button size="sm" label={SHARE_CARDS.shareACard} icon={<ShareGlyph color={colors.textPrimary} />} onPress={() => setShareId(CARD_IDS.TYPE)} />
+        ) : null} />
+      )}
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={[styles.scroll, { paddingBottom: insets.bottom + TAB_BAR_CLEARANCE }]}>
-        <Text style={styles.h1} accessibilityRole="header">{titleForView('insights')}</Text>
+        {embedded ? (
+          // Inside the profile tab there is no bar for Share a card, so it leads the page.
+          !empty && cards.length > 0 ? (
+            <Button size="sm" label={SHARE_CARDS.shareACard} icon={<ShareGlyph color={colors.textPrimary} />} onPress={() => setShareId(CARD_IDS.TYPE)} style={styles.embeddedShare} />
+          ) : null
+        ) : <Text style={styles.h1} accessibilityRole="header">{titleForView('insights')}</Text>}
 
         {empty ? (
           <View style={styles.card}>
@@ -480,6 +487,7 @@ const makeStyles = (colors: Palette) => {
   return StyleSheet.create({
     screen: { flex: 1, backgroundColor: colors.bg },
     scroll: { paddingHorizontal: spacing.lg, gap: spacing.lg },
+    embeddedShare: { alignSelf: 'flex-end', marginTop: spacing.sm },
     h1: { fontFamily: fontFamily.display, fontSize: 28, letterSpacing: -0.84, color: colors.textPrimary },
     flex: { flex: 1, gap: 2 },
     selfStart: { alignSelf: 'flex-start' },
@@ -554,6 +562,11 @@ const makeStyles = (colors: Palette) => {
 function LiveInsightsScreen() {
   if (!INSIGHTS_ENABLED) return <Redirect href="/(app)" />;
   return <InsightsScreenBody />;
+}
+
+/** Insights as a view of the profile tab (components/stageB/YouStageB.tsx): no bar, no heading. */
+export function InsightsEmbedded() {
+  return <InsightsScreenBody embedded />;
 }
 
 // The iPhone shows this page with Stage B on as well (21 Dec 2026): the

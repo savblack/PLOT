@@ -1,5 +1,5 @@
 import { supabase } from './supabase.js';
-import { baseMediaRow, genreIdsFromItem, normalizeMediaType } from './media.js';
+import { baseMediaRow, mediaIdentityRow, genreIdsFromItem, normalizeMediaType } from './media.js';
 import { localDateStr } from './date.js';
 import { normalizeRating } from './ratings.js';
 import { emit, HISTORY_CHANGED_EVENT } from './events.js';
@@ -197,6 +197,43 @@ export async function saveListItem({ listId, userId, item, providerIds = [], str
   return { data, error, row };
 }
 
+// Shared by useFavorites' toggleFavorite (the "add" branch) and onboarding's
+// bulk favourite-save, so both paths write the identical row shape.
+export async function saveFavorite({ userId, item }) {
+  const row = mediaIdentityRow(item);
+  if (!userId || !row) return { data: null, error: null, row: null };
+
+  // Insert, or do nothing when the key is taken. This used to update on
+  // conflict, and user_favourites is unique on (user_id, tmdb_id): favouriting
+  // tv 1399 while movie 1399 was a favourite rewrote the movie's row into the
+  // show, so the movie silently stopped being a favourite. Doing nothing on
+  // conflict can never overwrite what someone saved. The conflict target is
+  // unchanged because it has to name a real constraint.
+  const { data: written, error } = await supabase
+    .from('user_favourites')
+    .upsert({ user_id: userId, ...row, genre_ids: genreIdsFromItem(item) }, { onConflict: 'user_id,tmdb_id', ignoreDuplicates: true })
+    .select();
+  if (error) return { data: null, error, row };
+  if (written?.[0]) return { data: written[0], error: null, row };
+
+  // Nothing written, so the key is taken. By this same title (or an old row of
+  // it stored with the wrong type, recognised by its name): already a
+  // favourite, which is success. By a different title of the other media
+  // type: not saved, and the caller reports it like any other failed save.
+  const { data: holders, error: readError } = await supabase
+    .from('user_favourites')
+    .select()
+    .eq('user_id', userId)
+    .eq('tmdb_id', row.tmdb_id);
+  const existing = alreadySavedRow(holders, row);
+  if (existing) return { data: existing, error: null, row };
+  return {
+    data: null,
+    error: readError ?? { code: '23505', message: 'user_favourites: this number is already a favourite as a different title of the other media type' },
+    row,
+  };
+}
+
 /**
  * Remove one title from a list. Pass `mediaType` whenever it is known: the
  * delete is then limited to that type, so removing movie 1399 can never take
@@ -225,13 +262,17 @@ export async function deleteListItem({ listId, tmdbId, userId, mediaType }) {
 /* The default watchlist every account gets. useWatchlist's bootstrap resolves
    it as part of loading items; this is the standalone path for callers that
    need the id without the hook — currently the home screen's lazy create, for
-   accounts onboarded before My List was guaranteed at signup.
+   accounts onboarded before the watchlist was guaranteed at signup.
 
    Reads before inserting rather than upserting: an upsert has to supply
    is_public, so losing the race would quietly reset a list the user had made
    public. lists carries a unique (user_id, name), so a genuine race surfaces
-   as 23505 and is recovered by re-reading the winner. */
-const DEFAULT_LIST_NAME = 'My List';
+   as 23505 and is recovered by re-reading the winner.
+
+   The row is named 'Watchlist', the name people see. It was 'My List' until
+   migration 20261228100000 renamed the rows; since then the database saves a
+   row written under the old name as 'Watchlist', so no other name exists. */
+export const WATCHLIST_NAME = 'Watchlist';
 
 export async function getOrCreateMyListId({ userId, logger = console }) {
   if (!userId) return null;
@@ -241,21 +282,21 @@ export async function getOrCreateMyListId({ userId, logger = console }) {
       .from('lists')
       .select('id')
       .eq('user_id', userId)
-      .eq('name', DEFAULT_LIST_NAME)
+      .eq('name', WATCHLIST_NAME)
       .maybeSingle();
     return { listId: data?.id ?? null, error };
   };
 
   const existing = await readList();
   if (existing.error) {
-    logger.warn('[userMedia] read My List failed:', existing.error);
+    logger.warn('[userMedia] read watchlist failed:', existing.error);
     return null;
   }
   if (existing.listId) return existing.listId;
 
   const { data, error } = await supabase
     .from('lists')
-    .insert({ user_id: userId, name: DEFAULT_LIST_NAME, is_public: false })
+    .insert({ user_id: userId, name: WATCHLIST_NAME, is_public: false })
     .select('id')
     .single();
 
@@ -264,13 +305,13 @@ export async function getOrCreateMyListId({ userId, logger = console }) {
   if (error?.code === '23505') {
     const retry = await readList();
     if (retry.error) {
-      logger.warn('[userMedia] retry read My List failed:', retry.error);
+      logger.warn('[userMedia] retry read watchlist failed:', retry.error);
       return null;
     }
     return retry.listId;
   }
 
-  logger.warn('[userMedia] create My List failed:', error);
+  logger.warn('[userMedia] create watchlist failed:', error);
   return null;
 }
 
@@ -390,7 +431,7 @@ export async function clearSavedAndWatching({ userId, saved = false, watching = 
   let myListId = null;
   if (saved) {
     const { data, error } = await supabase.from('lists')
-      .select('id').eq('user_id', userId).eq('name', 'My List').maybeSingle();
+      .select('id').eq('user_id', userId).eq('name', WATCHLIST_NAME).maybeSingle();
     if (error) return fail(error);
     myListId = data?.id ?? null;
   }

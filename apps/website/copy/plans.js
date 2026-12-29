@@ -48,6 +48,8 @@ export const PLANS_PAGE = {
     per: '/mo',
     billed: 'Billed $24 once a year instead of $36',
     billedMonthly: 'Billed monthly. Cancel anytime.',
+    // Under the billed line. Stripe Managed Payments always shows checkout in local currency.
+    localCurrency: 'Checkout shows this in your local currency.',
     trial: 'Cancel anytime and keep Premium until the end of the period you’ve paid for.',
     tagline: 'Everything in Free, plus:',
     features: [

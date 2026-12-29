@@ -32,8 +32,10 @@ export default defineConfig({
   },
   server: {
     // Honor an externally assigned port (e.g. the Claude preview harness);
-    // fall back to Vite's default when unset
-    port: process.env.PORT ? Number(process.env.PORT) : undefined,
+    // otherwise 5177, the port the README, AGENTS.md, the Cloud Agent
+    // environment and scripts/create-staging-test-session.mjs all expect.
+    // Vite's own default (5173) is not it.
+    port: process.env.PORT ? Number(process.env.PORT) : 5177,
   },
   build: {
     sourcemap: false,

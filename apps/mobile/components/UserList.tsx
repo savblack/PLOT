@@ -126,7 +126,11 @@ export function UserList({
 }) {
   const { colors } = useTheme();
   const blocks = useBlocks(viewerId);
-  if (!users?.length) {
+  // A person blocked from this list leaves it at once. Blocking removes the
+  // follow on the server, but `users` was read before that. Unblock is in
+  // Settings > Data & privacy.
+  const shown = (users ?? []).filter(u => !blocks.isBlocked(u.id));
+  if (!shown.length) {
     return (
       <View style={{ paddingVertical: spacing.xl, alignItems: 'center' }}>
         <Text style={{ fontFamily: fontFamily.sans, fontSize: fontSize.sm, color: colors.textMuted }}>{empty}</Text>
@@ -135,7 +139,7 @@ export function UserList({
   }
   return (
     <View>
-      {users.map(u => (
+      {shown.map(u => (
         <UserRow key={u.id} user={u} viewerId={viewerId} onNavigate={onNavigate} surface={surface} blocks={blocks} />
       ))}
     </View>

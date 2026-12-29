@@ -10,7 +10,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { availableImportSources } from '@plot/core/onboardingSetup.js';
 import { createImportReporter, IMPORT_ENTRY_POINTS } from '@plot/core/importPipeline.js';
-import { LETTERBOXD_IMPORT_ABANDON } from '@plot/core/letterboxdImportPrompt.js';
+import { LETTERBOXD_IMPORT_ABANDON, letterboxdImportPromptOpen } from '@plot/core/letterboxdImportPrompt.js';
 import { importFinishedNotice, importsStageBRows } from '@plot/core/importsStageB.js';
 import { getConfig } from '@plot/core/config.js';
 import { FREE_PLAN } from '@plot/core/copy/freePlan.js';
@@ -52,6 +52,7 @@ export default function ImportsStageB({ userId }) {
 
   // "Finish your Letterboxd import": left on this device when they opened Letterboxd or left the
   // file step without uploading (useImportStart, ImportView). Re-read when the account changes.
+  // A Letterboxd import queued since then closes it (letterboxdImportPromptOpen).
   const [letterboxdPrompt, setLetterboxdPrompt] = useState(() => readLetterboxdImportPrompt(userId));
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- re-read the device reminder when the signed-in user changes
@@ -82,7 +83,7 @@ export default function ImportsStageB({ userId }) {
         onFinish={(row) => navigate(`/import?job=${row.jobId}&from=${IMPORT_ENTRY_POINTS.SETTINGS}`)}
         notice={notice}
         locked={readOnly ? FREE_PLAN.readOnly.screen : null}
-        reminder={letterboxdPrompt && !readOnly ? {
+        reminder={letterboxdImportPromptOpen(letterboxdPrompt, start.jobs) && !readOnly ? {
           title: IMPORT_VIEW.letterboxdFinishTitle,
           sub: IMPORT_VIEW.letterboxdFinishSub,
           cta: IMPORT_VIEW.letterboxdFinishCta,

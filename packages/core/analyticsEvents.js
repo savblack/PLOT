@@ -90,6 +90,25 @@ export const EVENTS = Object.freeze({
   // and are not comparable to the cohort.
   ACTIVATED: 'activated',
   TITLE_SHARED: 'title_shared',
+  // A post on Home's news shelf was opened: the publication's article, in a
+  // new tab on web and the system's in-app browser on iPhone. Carries
+  // { source_id, tmdb_id, media_type }, built by newsOpenedProps in news.js so
+  // both apps send the same shape. Never the headline or the link.
+  NEWS_POST_OPENED: 'news_post_opened',
+  // A post's link to the publication's article was shared (the system share
+  // sheet, or copied on web). Same props as NEWS_POST_OPENED plus the share
+  // helper's `method`.
+  NEWS_POST_SHARED: 'news_post_shared',
+  // A post was saved to the reading list, or taken off it, from Home's news
+  // shelf or the profile's Reading list shelf. Fired from useReadingList.js
+  // through the onNewsSave seam, after the server kept the change. Same props
+  // as NEWS_POST_OPENED.
+  NEWS_POST_SAVED: 'news_post_saved',
+  NEWS_POST_UNSAVED: 'news_post_unsaved',
+  // Home's news shelf came on screen (scrolled to, not merely loaded), once
+  // per session. Carries { post_count }. Fired by countNewsShelfSeen in
+  // news.js from both apps, so opens can be read against people who saw it.
+  NEWS_SHELF_VIEWED: 'news_shelf_viewed',
   // A genre or keyword chip on a title page was tapped to browse more like it.
   // Carries { kind: 'genre' | 'keyword', id, name, media_type, source }, built
   // by browseTapProps in browse.js so both apps send the same shape. Fires on
@@ -119,6 +138,9 @@ export const EVENTS = Object.freeze({
   // Carries { premium: boolean, source: 'web' | 'mobile' }. Fires once per
   // visit, on both apps, from insightsOpenedProps in @plot/core/insights.js.
   INSIGHTS_OPENED: 'insights_opened',
+  // iPhone's profile tab: someone switched between Library, Activity and
+  // Insights. `view` is the one they switched to.
+  PROFILE_VIEW_CHANGED: 'profile_view_changed',
   // Someone closed the Library's Sort and filter panel with at least one
   // filter on (iPhone's one-page Library). Carries { decade, rating, genre,
   // services, sort, kind, matches }: the choices, and how many titles they
@@ -297,6 +319,11 @@ export const EVENTS = Object.freeze({
   // list_item_removed, and a failed one its own action_failed, so this is the
   // "used bulk select" signal, not a removal count to add to those.
   LIST_ITEMS_BULK_REMOVED: 'list_items_bulk_removed',
+  // Favourites are their own signal: a favourite is a stronger endorsement than
+  // a watchlist save, and the two tables are unrelated. Spelled to match the
+  // user_favourites table rather than the useFavorites hook.
+  FAVOURITE_ADDED: 'favourite_added',
+  FAVOURITE_REMOVED: 'favourite_removed',
   USER_FOLLOWED: 'user_followed',
   // An actor or director followed for alerts about their new work (Premium;
   // usePeopleFollows.js through the onPersonFollow seam).
@@ -380,6 +407,10 @@ export const EVENTS = Object.freeze({
   //   the New chip. Not sent for the chip a link opened with.
   FOR_YOU_VIEWED: 'for_you_viewed',
   FOR_YOU_FILTER_CHANGED: 'for_you_filter_changed',
+  // Pull down on For You for new picks (iPhone). { filter, passed: how many picks were shown before it }.
+  FOR_YOU_REFRESHED: 'for_you_refreshed',
+  // A For You pick's trailer started playing on its card (iPhone). { media_type }. Once per pick shown.
+  FOR_YOU_TRAILER_PLAYED: 'for_you_trailer_played',
   FOR_YOU_DISMISSED: 'for_you_dismissed',
   FOR_YOU_LESS_ASKED: 'for_you_less_asked',
   FOR_YOU_PREMIUM_CONTROL_OPENED: 'for_you_premium_control_opened',

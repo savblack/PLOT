@@ -16,7 +16,7 @@
  * first (usePushAlerts), falling back to alerts inside the app.
  */
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Image, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, Image, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { useRouter, type Href } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { DEFAULT_REGION } from '@plot/core/regions.js';
@@ -27,9 +27,9 @@ import { logLastEpisodeSeen } from '@plot/core/watchingProgress.js';
 import { titleForView } from '@plot/core/navigation.js';
 import { localDateStr } from '@plot/core/date.js';
 import {
-  countOwnTitles, deriveHomeSetup, greetingPart, homeForYouPicks,
-  homeSetupKey, homeStageBMode, homeUpNextRows, parseHomeSetup, serialiseHomeSetup, outThisWeek, railTitles, runtimeLabel, savedSeed, serviceForTitle,
-  serviceNames, upNextText, weekdayShort, HOME_SETUP_TITLE_TARGET,
+  countOwnTitles, deriveHomeSetup, homeForYouPicks,
+  homeSetupKey, homeStageBMode, homeUpNextRows, parseHomeSetup, serialiseHomeSetup, outThisWeek, runtimeLabel, serviceForTitle,
+  serviceNames, upNextText, weekdayShort,
   HOME_UP_NEXT_MIXED_LIMIT, homeMediaCount, homeMediaReleases, homeMediaUpNext, homeUpNextMixed, mergeReleases,
   type HomeSetupStep, type HomeUpNextRow, type HomeMediaRow,
 } from '@plot/core/homeStageB.js';
@@ -47,8 +47,7 @@ import { tmdb } from '../../lib/tmdb';
 import { readStorage, writeStorage } from '../../lib/storage';
 import { registerPushToken } from '../../lib/pushNotifications';
 import { TAB_BAR_CLEARANCE } from '../../lib/tabBar';
-import { DISPLAY_MAX_FONT_SCALE } from '../../lib/a11y';
-import { backdropUrl, posterUrl, Palette, alpha, fontFamily, fontSize, radii, spacing } from '../../lib/tokens';
+import { posterUrl, Palette, alpha, fontFamily, fontSize, radii, spacing } from '../../lib/tokens';
 import { track, EVENTS } from '../../lib/analytics';
 import { useTheme } from '../../contexts/ThemeContext';
 import { useAppData } from '../../contexts/AppDataContext';
@@ -60,15 +59,14 @@ import ScreenHeaderBar, { SCREEN_HEADER_H } from '../ScreenHeaderBar';
 import { useDialog } from '../Dialog';
 import Icon from '../Icon';
 import ServicesSheet, { type Service } from './ServicesSheet';
-import HomeFeedStageB from './HomeFeedStageB';
+import { useDescribeOpen } from './DescribeButton';
 import { useHomeTopCard } from './HomeTopCard';
 import GlassSurface from '../GlassSurface';
-import { getLanguageModelStatus } from '../../modules/plot-language-model';
+import Button from '../Button';
 import HomeShelvesStageB from './HomeShelvesStageB';
-import { CustomizeHomeLink } from './CustomizeHomeSheet';
 import { ImageCard, PosterShelf, type CardAction, type ShelfTile } from './HomeSections';
 import { useUserArtwork } from '@plot/core/useUserArtwork.js';
-import { forYouPrefsKey, hideCard, parseForYouPrefs, serialiseForYouPrefs, starsByTitle } from '@plot/core/forYou.js';
+import { starsByTitle } from '@plot/core/forYou.js';
 
 const H = HOME_STAGE_B;
 const KINDS: Record<'movie' | 'tv' | 'anime', string> = ONBOARDING_FLOW.pick5.kinds;
@@ -77,9 +75,7 @@ const RECS_STORAGE = { getItem: (key: string) => readStorage(key), setItem: writ
 const NO_SERVICES: Service[] = [];
 const CARD_W = 148;
 
-type Mode = 'skipped' | 'new' | 'returning';
 type Title = { id: number; media_type: 'movie' | 'tv'; title: string; poster_path?: string | null; backdrop_path?: string | null };
-type Rail = { id: string; title: string; sub: string; items: Title[]; seeAll?: string; onSeeAll?: () => void };
 type ScreenUpNextRow = HomeUpNextRow & { eyebrow: string; meta: string; readOnly: boolean };
 type MediaUpNextRow = HomeMediaRow & { eyebrow: string; meta: string; progress: number | null };
 type UpNextRow = ScreenUpNextRow | MediaUpNextRow;
@@ -89,6 +85,8 @@ export default function HomeStageB() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const glass = useGlassOnScroll();
+  // The wordmark is gone within the first short stretch of scrolling.
+  const logoOpacity = useMemo(() => glass.scrollY.interpolate({ inputRange: [0, 40], outputRange: [1, 0], extrapolate: 'clamp' }), [glass.scrollY]);
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const { open: openPanel } = useMediaPanel();
@@ -109,13 +107,19 @@ export default function HomeStageB() {
     () => countOwnTitles(watchlist.items, watching.items, history.entries),
     [watchlist.items, watching.items, history.entries],
   );
+  // The same read the Library makes, shared with it (useMediaLibrary userId).
+  const media = useMediaLibrary({ enabled: MEDIA_CATALOG_ENABLED, signedIn: Boolean(userId), userId });
+  // The setup card and Home's face count books, games and anime too (Savannah,
+  // 27 Dec 2026). The tips keep the two counts apart (appHints.js).
+  // rows, not homeMediaCount: the rows stay up through a reload, so the count never dips.
+  const ownCount = titlesCount + media.rows.length;
   const setup = useMemo(
-    () => deriveHomeSetup({ titlesCount, servicesCount: services.length, alertsOn: alerts.on }),
-    [titlesCount, services.length, alerts.on],
+    () => deriveHomeSetup({ titlesCount: ownCount, servicesCount: services.length, alertsOn: alerts.on, servicesStep: false }),
+    [ownCount, services.length, alerts.on],
   );
   // Until the lists and the alerts choice have loaded nobody is "new": the
   // card would flash for someone who finished it long ago.
-  const settled = listsReady && !history.loading && !alerts.loading;
+  const settled = listsReady && !history.loading && !alerts.loading && !(media.loading && media.rows.length === 0);
   // The X on the card, stored per account as web stores it (homeSetupKey).
   // Without it someone who never picked services or turned on alerts kept
   // the card for good and never reached Finishing touches or Rate Plot.
@@ -136,8 +140,10 @@ export default function HomeStageB() {
     void writeStorage(homeSetupKey(userId), serialiseHomeSetup({ dismissed: true }));
     track(EVENTS.HOME_SETUP_DISMISSED, { done_count: setup.doneCount });
   }, [userId, setup.doneCount]);
-  const mode: Mode = settled && dismissedRead ? homeStageBMode({ setup, state: { dismissed }, titlesCount, readOnly: !!screenReadOnly }) : 'returning';
-  const isNew = mode !== 'returning';
+  // Whether the setup card shows. The page under it is the full Home from day
+  // one (Savannah, 27 Dec 2026: "it should be the full version"); the shorter
+  // pages new accounts used to get are gone from iPhone. Web still has them.
+  const isNew = settled && dismissedRead && homeStageBMode({ setup, state: { dismissed }, titlesCount: ownCount, readOnly: !!screenReadOnly }) !== 'returning';
   const [servicesOpen, setServicesOpen] = useState(false);
   const [alertsBusy, setAlertsBusy] = useState(false);
 
@@ -175,8 +181,6 @@ export default function HomeStageB() {
   }, [router, turnOnAlerts]);
 
   /* ── Books, games and anime ── */
-  // The same read the Library makes, shared with it (useMediaLibrary userId).
-  const media = useMediaLibrary({ enabled: MEDIA_CATALOG_ENABLED, signedIn: Boolean(userId), userId });
   const openMediaItem = useCallback((id: string) => {
     router.push({ pathname: '/(app)/media/[id]', params: { id } } as unknown as Href);
   }, [router]);
@@ -200,9 +204,6 @@ export default function HomeStageB() {
   const upNextRows: UpNextRow[] = useMemo(() => upNextMixed.map((row): UpNextRow => (row.source === 'media'
     ? { ...(row as HomeMediaRow), eyebrow: row.kindLabel, meta: H.upNext.mediaMeta(row.status, row.percent), progress: row.percent == null ? null : row.percent / 100 }
     : { ...row, ...upNextText(row, upNextDetails.get(row.key), { isNew, kinds: KINDS, copy: H.upNext }) })), [upNextMixed, upNextDetails, isNew]);
-  // The full-screen Up next cards are for movies and TV (their actions are
-  // Watched, Save and Share); books, games and anime are on the page's shelf.
-  const screenUpNextRows = useMemo(() => upNextRows.filter((row): row is ScreenUpNextRow => !isMediaRow(row)), [upNextRows]);
   const [markBusy, setMarkBusy] = useState<string | null>(null);
   const [markFailed, setMarkFailed] = useState(false);
   const markRow = useCallback(async (row: HomeUpNextRow) => {
@@ -238,15 +239,14 @@ export default function HomeStageB() {
     () => ownedKeys(history.entries, watchlist.items, watching.items),
     [history.entries, watchlist.items, watching.items],
   );
-  const seed = useMemo(() => (isNew ? savedSeed(watchlist.items) : null), [isNew, watchlist.items]);
-  const sources = useHomeRailSources({ tmdb, seed, popular: true });
+  const sources = useHomeRailSources({ tmdb, seed: null, popular: true });
   const recs = useRecommendationShelves({
     history: history.entries ?? [],
     watchlist: watchlist.items,
     watching: watching.items,
     fetchDetails: fetchHomeTitle,
     today: todayStr,
-    enabled: settled && !isNew,
+    enabled: settled,
     userId,
     storage: RECS_STORAGE,
   });
@@ -258,39 +258,13 @@ export default function HomeStageB() {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- frozen once, when the lists first settle
     if (settled && !railOwned) setRailOwned(owned);
   }, [settled, railOwned, owned]);
-  const rails: Rail[] = useMemo(() => {
-    if (!railOwned) return [];
-    const popular = (): Rail => ({ id: 'popular', title: H.popular.title, sub: H.popular.sub, items: railTitles(sources.popular, { owned: railOwned }) });
-    if (mode === 'skipped') return [popular()];
-    if (mode === 'new') {
-      const similar = railTitles(sources.similar, { owned: railOwned, fallbackType: seed?.media_type ?? 'tv' });
-      return similar.length && seed
-        ? [{ id: 'because-saved', title: H.becauseSaved.title(seed.title), sub: H.becauseSaved.sub, items: similar }]
-        : [popular()];
-    }
-    return recs.because
-      ? [{ id: 'because-loved', title: H.becauseLoved.title(recs.because.seed.title), sub: H.becauseLoved.sub, items: railTitles(recs.because.items, { owned: railOwned }), seeAll: H.becauseLoved.seeAll, onSeeAll: () => router.push('/(app)/for-you' as Href) }]
-      : [];
-  }, [railOwned, mode, sources.popular, sources.similar, seed, recs.because, router]);
-
   const picks = useMemo(
-    () => (mode === 'returning' && railOwned ? homeForYouPicks({ forYou: recs.forYou, because: recs.because, popular: sources.popular, owned: railOwned }) : []),
-    [mode, railOwned, recs.forYou, recs.because, sources.popular],
+    () => (railOwned ? homeForYouPicks({ forYou: recs.forYou, because: recs.because, popular: sources.popular, owned: railOwned }) : []),
+    [railOwned, recs.forYou, recs.because, sources.popular],
   );
-  // The one card at the top of Home (HomeTopCard.tsx). null until the person
-  // picks: Home then opens on the Up next cards, unless a card that should be
-  // seen now (an import, a first week of Premium) is waiting on the page.
-  const [view, setView] = useState<'feed' | 'page' | null>(null);
-  // The typed-sentence search lives on the Up next cards (HomeFeedStageB's
-  // Describe bar), and only where the phone's own model runs.
-  const [modelReady, setModelReady] = useState(false);
-  useEffect(() => {
-    let alive = true;
-    getLanguageModelStatus().then(status => { if (alive) setModelReady(status === 'available'); }).catch(() => {});
-    return () => { alive = false; };
-  }, []);
-  const hasFeed = mode === 'returning' && upNextRows.length > 0;
-  const openDescribe = useMemo(() => (modelReady && hasFeed ? () => setView('feed') : null), [modelReady, hasFeed]);
+  // The typed-sentence search is the floating button's (DescribeButton.tsx);
+  // the tip that offers it opens the same sheet. null where the phone cannot run it.
+  const openDescribe = useDescribeOpen();
   const topCard = useHomeTopCard({
     settled: settled && dismissedRead,
     setupDone: setup.allDone || dismissed,
@@ -301,10 +275,6 @@ export default function HomeStageB() {
     describe: openDescribe,
     mediaCount: homeMediaCount(media),
   });
-  useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- latched, so closing the card does not swap the page for the feed under the reader
-    if (view === null && topCard.ready && topCard.opensPage) setView('page');
-  }, [view, topCard.ready, topCard.opensPage]);
   const [pickIndex, setPickIndex] = useState(0);
   const pick = picks.length ? picks[pickIndex % picks.length] : null;
   const pickKey = pick ? recKey(pick.item.media_type, pick.item.id) : '';
@@ -320,17 +290,8 @@ export default function HomeStageB() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pickKey]);
   const [wantBusy, setWantBusy] = useState(false);
-  const hasNext = picks.length > 1;
-
-  /* ── Greeting ── */
-  const head = useMemo(() => {
-    // Every account gets the same greeting, standing alone: no line above or
-    // below it (Savannah, 23 Dec 2026). The mockup's headline is not used.
-    return { title: H.greeting[greetingPart(new Date())](profile?.first_name || '') };
-  }, [profile?.first_name]);
 
   const releases = useMemo(() => {
-    if (mode !== 'returning') return null;
     const names = serviceNames(services);
     // Saved books, games and anime out this week sit with the movies and shows, by day.
     const merged = mergeReleases(outThisWeek(events, todayStr), homeMediaReleases(media.rows, todayStr));
@@ -342,79 +303,13 @@ export default function HomeStageB() {
           meta: H.outThisWeek.meta(KINDS[card.kind], card.label, weekdayShort(card.date)), open: () => openPanel(card.tmdbId, card.mediaType, { enter: 'right' }) })),
       sub: names.length ? H.outThisWeek.subServices(names) : H.outThisWeek.subPlain,
     };
-  }, [mode, services, events, todayStr, media.rows, openMediaItem, openPanel, art]);
+  }, [services, events, todayStr, media.rows, openMediaItem, openPanel, art]);
 
-  const shelfBelow = rails.some(rail => rail.items.length > 0);
   const HEADER_H = insets.top + SCREEN_HEADER_H;
 
-  const forYouCard = () => {
-    if (!pick) return null;
-    const item: Title = pick.item;
-    const details = pickDetails.key === pickKey ? pickDetails.details as { runtime?: number } | null : null;
-    const service = serviceForTitle(details, region, services);
-    const length = item.media_type === 'movie' ? runtimeLabel(details?.runtime) : '';
-    const detail = [length, service ? H.forYou.onService(service) : ''].filter(Boolean).join(' · ');
-    const reason = pick.because ? H.forYou.because(pick.because) : H.forYou.popular;
-    const saved: boolean = watchlist.isInList(item.id);
-    const backdrop = backdropUrl(art.path(item.media_type, item.id, 'backdrop') || item.backdrop_path, 'w780');
-    const off = saved || wantBusy;
-    return (
-      <View style={styles.forYou}>
-        {backdrop ? <Image source={{ uri: backdrop }} style={StyleSheet.absoluteFill} resizeMode="cover" /> : null}
-        {/* A scrim so the words stay readable over any artwork. */}
-        <View style={[StyleSheet.absoluteFill, styles.forYouScrim]} />
-        <View style={styles.forYouTop}>
-          <View style={styles.forYouStack} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-            {hasNext ? <View style={[styles.forYouPeek, styles.forYouPeekFar]} /> : null}
-            {hasNext ? <View style={styles.forYouPeek} /> : null}
-            <Cover path={posterFor(item.media_type, item.id, item.poster_path)} title={item.title} kind={KINDS[pickKind(item)]} width={96} styles={styles} />
-          </View>
-          <View style={styles.forYouTitles}>
-            <Text style={styles.forYouEyebrow}>{H.forYou.eyebrow.toUpperCase()}</Text>
-            <Text
-              style={styles.forYouTitle}
-              numberOfLines={3}
-              onPress={() => openPanel(item.id, item.media_type)}
-              accessibilityRole="button"
-              accessibilityLabel={H.forYou.open(item.title)}
-            >
-              {item.title}
-            </Text>
-          </View>
-        </View>
-        <Text style={styles.forYouReason}>{[reason, detail].filter(Boolean).join(' ')}</Text>
-        <View style={styles.forYouActions}>
-          {/* Movies and TV read-only on this free plan (core freeType.js screenReadOnly): no Want. */}
-          {screenReadOnly ? null : (
-          <TouchableOpacity
-            style={[styles.btn, styles.btnAccent, off && styles.btnOff]}
-            activeOpacity={0.75}
-            disabled={off}
-            onPress={async () => {
-              setWantBusy(true);
-              await watchlist.addToList(item, { source: 'home_for_you' });
-              setWantBusy(false);
-            }}
-            accessibilityRole="button"
-            accessibilityState={{ disabled: off }}
-          >
-            <Icon name={saved ? 'check' : 'bookmark'} size={16} color={colors.onAccentFill} />
-            <Text style={styles.btnAccentText} numberOfLines={1}>{saved ? H.forYou.saved : H.forYou.want}</Text>
-          </TouchableOpacity>
-          )}
-          {hasNext ? (
-            <TouchableOpacity style={[styles.btn, styles.btnGlass]} activeOpacity={0.75} onPress={() => setPickIndex(i => i + 1)} accessibilityRole="button">
-              <Text style={styles.btnGlassText} numberOfLines={1}>{H.forYou.nextMobile}</Text>
-            </TouchableOpacity>
-          ) : null}
-        </View>
-      </View>
-    );
-  };
-
   // The returning page (Figma "Home page"): the For You card is an image card
-  // with Save, Seen it and Not for me; Out this week is a poster shelf with the
-  // title on the poster. New accounts keep the cards above.
+  // with Save and Seen it (no Not for me here; Savannah, 28 Dec 2026); Out this week is a poster shelf with the
+  // title on the poster.
   const forYouImage = (() => {
     if (!pick) return null;
     const item: Title = pick.item;
@@ -445,14 +340,6 @@ export default function HomeStageB() {
             { icon: 'check', label: H.page.seenIt, spoken: H.upNext.markWatched(item.title),
               onPress: () => { void history.logWatched({ id: item.id, media_type: item.media_type, title: item.title, poster_path: item.poster_path }); next(); } },
           ] satisfies CardAction[]),
-          { icon: 'close', label: H.page.notForMe, spoken: H.page.notForMe,
-            onPress: () => {
-              if (userId) {
-                const key = forYouPrefsKey(userId);
-                void readStorage(key).then(raw => writeStorage(key, serialiseForYouPrefs(hideCard(parseForYouPrefs(raw), recKey(item.media_type, item.id)))));
-              }
-              next();
-            } },
         ]}
       />
     );
@@ -469,32 +356,13 @@ export default function HomeStageB() {
         title: card.title,
         posterPath: card.posterPath,
         artUri: card.artUri,
-        label: card.kindLabel,
         caption: card.meta,
         onOpen: card.open,
       }))}
     />
   ) : null;
 
-  // Returning accounts with something to watch next get the full-screen Up next
-  // cards first (up to three); a swipe up past the last lands on this page, and
-  // the pill at its top goes back. New accounts keep the page: setup comes first.
-  const feedRows = mode === 'returning' ? screenUpNextRows.slice(0, 3) : [];
-  if (feedRows.length > 0 && (view === 'feed' || (view === null && topCard.ready && !topCard.opensPage))) {
-    return (
-      <HomeFeedStageB
-        rows={feedRows}
-        picks={picks}
-        markBusy={markBusy}
-        markFailed={markFailed}
-        onMark={row => { void markRow(row); }}
-        isSaved={id => watchlist.isInList(id)}
-        onSave={item => { void watchlist.addToList(item, { source: 'home_feed' }); }}
-        onOpen={(id, mediaType) => openPanel(id, mediaType, { enter: 'right' })}
-        onPage={() => setView('page')}
-      />
-    );
-  }
+  const tipNode = !isNew || topCard.opensPage ? topCard.node : null;
 
   return (
     <View style={styles.screen}>
@@ -505,58 +373,25 @@ export default function HomeStageB() {
         scrollEventThrottle={16}
         onScroll={glass.onScroll}
       >
-        {feedRows.length > 0 ? (
-          <TouchableOpacity
-            style={styles.backPill}
-            activeOpacity={0.8}
-            onPress={() => setView('feed')}
-            accessibilityRole="button"
-            accessibilityLabel={H.feed.backToFeedLabel}
-          >
-            <View style={styles.backIcon}><Icon name="chevronRight" size={14} color={colors.textPrimary} /></View>
-            <Text style={styles.backText}>{H.feed.backToFeed}</Text>
-          </TouchableOpacity>
-        ) : null}
-        <View style={styles.greeting}>
-          {/* A display heading grows on iOS's Large Title curve, so "afternoon," stays one word. */}
-          <Text style={styles.headline} accessibilityRole="header" maxFontSizeMultiplier={DISPLAY_MAX_FONT_SCALE}>{head.title}</Text>
-        </View>
+        {/* No "Good evening" heading on iPhone: the page opens on its content (Savannah, 27 Dec 2026). */}
 
         {/* The tip (or other top card) sits close above Get set up, not a page gap away. */}
-        {topCard.node || isNew ? (
+        {/* One card at a time: a tip waits while the setup card is showing, but a card
+            that must be seen now (an import, a first week of Premium) still shows. */}
+        {tipNode || isNew ? (
           <View style={styles.topGroup}>
-            {topCard.node}
+            {tipNode}
 
             {isNew ? (
-              <GlassSurface radius={24} style={styles.setup}>
-                <View style={styles.setupHead}>
-                  <Text style={styles.shelfTitle} accessibilityRole="header">{H.setup.title}</Text>
-                  <View style={styles.setupEnd}>
-                    <Text style={styles.setupCount} accessibilityLabel={H.setup.progress(setup.doneCount, setup.total)}>
-                      {H.setup.progressShort(setup.doneCount, setup.total)}
-                    </Text>
-                    <TouchableOpacity style={styles.setupClose} onPress={dismissSetup} accessibilityRole="button" accessibilityLabel={COMMON.dismiss} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
-                      <Icon name="close" size={16} color={colors.textSecondary} />
-                    </TouchableOpacity>
-                  </View>
-                </View>
-                <View style={styles.steps}>
-                  {setup.steps.map(step => (
-                    <SetupStep
-                      key={step.id}
-                      step={step}
-                      titlesCount={setup.titlesCount}
-                      servicesCount={services.length}
-                      shelfBelow={shelfBelow}
-                      alertsBusy={alertsBusy || alerts.busy}
-                      alertsFailed={alerts.failed}
-                      onStep={onStep}
-                      styles={styles}
-                      colors={colors}
-                    />
-                  ))}
-                </View>
-              </GlassSurface>
+              <SetupNext
+                setup={setup}
+                alertsBusy={alertsBusy || alerts.busy}
+                alertsFailed={alerts.failed}
+                onStep={onStep}
+                onDismiss={dismissSetup}
+                styles={styles}
+                colors={colors}
+              />
             ) : null}
           </View>
         ) : null}
@@ -565,7 +400,7 @@ export default function HomeStageB() {
           <View style={styles.shelf}>
             <ShelfHeader
               title={H.upNext.title}
-              sub={isNew ? H.upNext.subNew(titlesCount) : H.upNext.subReturning}
+              sub={isNew ? undefined : H.upNext.subReturning}
               seeAll={isNew ? undefined : titleForView('my-lists')}
               onSeeAll={() => router.push('/(app)/my-lists' as Href)}
               styles={styles}
@@ -589,7 +424,7 @@ export default function HomeStageB() {
                         <Text style={styles.nextTitle} numberOfLines={1}>{row.title}</Text>
                         <Text style={styles.nextMeta} numberOfLines={1}>{row.meta}</Text>
                         {row.progress != null ? (
-                          <View style={styles.bar}>
+                          <View style={[styles.bar, styles.nextBar]}>
                             <View style={[styles.barFill, { width: `${Math.round(Math.max(0, Math.min(1, row.progress)) * 100)}%` }]} />
                           </View>
                         ) : null}
@@ -622,73 +457,23 @@ export default function HomeStageB() {
           </View>
         ) : null}
 
-        {mode === 'returning' ? (
-          <HomeShelvesStageB
-            hideKids={!(profile?.include_kids_content ?? true)}
-            todayStr={todayStr}
-            events={events}
-            upNextRows={upNextRows}
-            forYou={forYouImage}
-            outThisWeekShelf={outShelf}
-            reminders={{ on: alerts.on, busy: alerts.busy, turnOn: alerts.turnOn, notify }}
-          />
-        ) : (
-          <>
-            {forYouCard()}
-
-            {releases && releases.cards.length > 0 ? (
-              <View style={styles.shelf}>
-                <ShelfHeader title={H.outThisWeek.title} sub={releases.sub} seeAll={titleForView('calendar')} onSeeAll={() => router.push('/(app)/calendar' as Href)} styles={styles} colors={colors} />
-                <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.railBleed} contentContainerStyle={styles.rail}>
-                  {releases.cards.map(card => (
-                    <PosterCard
-                      key={card.key}
-                      title={card.title}
-                      path={card.posterPath}
-                      uri={card.artUri}
-                      kind={card.kindLabel}
-                      meta={card.meta}
-                      onOpen={card.open}
-                      styles={styles}
-                      colors={colors}
-                    />
-                  ))}
-                </ScrollView>
-              </View>
-            ) : null}
-
-            {rails.filter(rail => rail.items.length > 0).map(rail => (
-              <View key={rail.id} style={styles.shelf}>
-                <ShelfHeader title={rail.title} sub={rail.sub} seeAll={rail.seeAll} onSeeAll={rail.onSeeAll} styles={styles} colors={colors} />
-                <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.railBleed} contentContainerStyle={styles.rail}>
-                  {rail.items.map(item => {
-                    const kind = KINDS[pickKind(item)];
-                    return (
-                      <PosterCard
-                        key={`${item.media_type}-${item.id}`}
-                        title={item.title}
-                        path={posterFor(item.media_type, item.id, item.poster_path)}
-                        kind={kind}
-                        meta={kind}
-                        saved={watchlist.isInList(item.id)}
-                        onOpen={() => openPanel(item.id, item.media_type)}
-                        onToggleSave={screenReadOnly ? undefined : () => watchlist.toggle(item, { source: 'home_rail', undo: true })}
-                        styles={styles}
-                        colors={colors}
-                      />
-                    );
-                  })}
-                </ScrollView>
-              </View>
-            ))}
-            {/* Customize Home before Get set up is finished, not only after (iPhone test pass, 22 Dec 2026). */}
-            <CustomizeHomeLink />
-          </>
-        )}
+        <HomeShelvesStageB
+          hideKids={!(profile?.include_kids_content ?? true)}
+          todayStr={todayStr}
+          events={events}
+          upNextRows={upNextRows}
+          forYou={forYouImage}
+          outThisWeekShelf={outShelf}
+          reminders={{ on: alerts.on, busy: alerts.busy, turnOn: alerts.turnOn, notify }}
+          onPickServices={() => setServicesOpen(true)}
+          scrollY={glass.scrollY}
+        />
       </ScrollView>
 
-      <GlassHeader scrollY={glass.scrollY} height={HEADER_H}>
-        <ScreenHeaderBar title={titleForView('home')} logo />
+      {/* No bar: the bell and Search are glass themselves, and the wordmark
+          leaves as the page scrolls (Savannah, 28 Dec 2026). */}
+      <GlassHeader scrollY={glass.scrollY} height={HEADER_H} bare>
+        <ScreenHeaderBar title={titleForView('home')} logo glassButtons logoOpacity={logoOpacity} />
       </GlassHeader>
 
 
@@ -713,11 +498,12 @@ export default function HomeStageB() {
 
 type Styles = ReturnType<typeof makeStyles>;
 
-function Cover({ path, uri = null, title, kind, width, radius = radii.md, size = 'w342', styles }: {
+// No Movie or TV tag in the poster's corner: the line under the poster says it (Savannah, 26 Dec 2026).
+function Cover({ path, uri = null, title, width, radius = radii.md, size = 'w342', styles }: {
   path: string | null | undefined;
   /** A whole image address (a book, game or anime cover), used instead of path. */
   uri?: string | null;
-  title: string; kind?: string; width: number; radius?: number; size?: string; styles: Styles;
+  title: string; width: number; radius?: number; size?: string; styles: Styles;
 }) {
   const img = uri || posterUrl(path, size);
   return (
@@ -725,12 +511,6 @@ function Cover({ path, uri = null, title, kind, width, radius = radii.md, size =
       {img
         ? <Image source={{ uri: img }} style={StyleSheet.absoluteFill} resizeMode="cover" />
         : title ? <Text style={styles.coverTitle} numberOfLines={3}>{title}</Text> : null}
-      {kind ? (
-        // A scrim behind the kind label only, so it reads on any poster.
-        <View style={[styles.kindWrap, !!img && styles.kindScrim]}>
-          <Text style={[styles.kind, !img && styles.kindBare]} numberOfLines={1}>{kind.toUpperCase()}</Text>
-        </View>
-      ) : null}
     </View>
   );
 }
@@ -754,94 +534,46 @@ function ShelfHeader({ title, sub, seeAll, onSeeAll, styles, colors }: {
   );
 }
 
-function SetupStep({ step, titlesCount, servicesCount, shelfBelow, alertsBusy, alertsFailed, onStep, styles, colors }: {
-  step: HomeSetupStep;
-  titlesCount: number;
-  servicesCount: number;
-  shelfBelow: boolean;
+/**
+ * The setup card: the one next thing to do, said as what you get, with one
+ * button (Savannah, 27 Dec 2026: "it just needs to engage the user and make
+ * them take an action"). Done steps are not listed; the count says where you are.
+ */
+function SetupNext({ setup, alertsBusy, alertsFailed, onStep, onDismiss, styles, colors }: {
+  setup: { steps: HomeSetupStep[]; doneCount: number; total: number };
   alertsBusy: boolean;
   alertsFailed: boolean;
   onStep: (id: HomeSetupStep['id']) => void;
+  onDismiss: () => void;
   styles: Styles;
   colors: Palette;
 }) {
+  const step = setup.steps.find(s => s.current);
+  if (!step) return null;
   const S = H.setup.steps;
-  let title: string;
-  let sub: string;
-  if (step.id === 'titles') {
-    title = S.titles.title(HOME_SETUP_TITLE_TARGET);
-    // With no shelf under the card the phone's way in is Search, not a field on the card.
-    sub = (step.done ? S.titles.subDone : shelfBelow ? S.titles.subOpen : S.titles.subOpenSearch)(titlesCount, HOME_SETUP_TITLE_TARGET);
-  } else if (step.id === 'services') {
-    title = S.services.title;
-    sub = step.done ? S.services.subDone(servicesCount) : S.services.sub;
-  } else {
-    title = S.alerts.title;
-    sub = alertsFailed ? S.alerts.error : step.done ? S.alerts.subDone : S.alerts.sub;
-  }
-  const body = (
-    <>
-      <View style={[styles.stepDot, step.current && styles.stepDotCurrent, step.done && styles.stepDotDone]}>
-        {step.done
-          ? <Icon name="check" size={16} color={colors.surface} strokeWidth={2.25} />
-          : <Text style={[styles.stepNumber, step.current && styles.stepNumberCurrent]}>{step.number}</Text>}
-      </View>
-      <View style={styles.stepText}>
-        <Text style={[styles.stepTitle, step.done && styles.stepTitleDone]} numberOfLines={1}>{title}</Text>
-        <Text style={styles.stepSub} numberOfLines={2}>{sub}</Text>
-      </View>
-      {step.current ? <Icon name="arrowRight" size={20} color={colors.textPrimary} /> : null}
-    </>
-  );
-  // A finished step has nothing to open.
-  if (step.done) {
-    return (
-      <View style={styles.step} accessible accessibilityLabel={`${H.setup.stepNumber(step.number)}, ${title}, ${H.setup.done}`}>
-        {body}
-      </View>
-    );
-  }
-  const off = step.id === 'alerts' && alertsBusy;
+  const copy = step.id === 'titles'
+    ? { title: S.titles.title, sub: S.titles.subOpenSearch, action: S.titles.action }
+    : step.id === 'services'
+      ? { title: S.services.title, sub: S.services.sub, action: S.services.action }
+      : { title: S.alerts.title, sub: alertsFailed ? S.alerts.error : S.alerts.sub, action: S.alerts.action };
+  const busy = step.id === 'alerts' && alertsBusy;
   return (
-    <TouchableOpacity
-      style={[styles.step, step.current && styles.stepCurrent]}
-      activeOpacity={0.75}
-      onPress={() => onStep(step.id)}
-      disabled={off}
-      accessibilityRole="button"
-      accessibilityState={{ disabled: off }}
-    >
-      {body}
-    </TouchableOpacity>
-  );
-}
-
-function PosterCard({ title, path, uri = null, kind, meta, saved = false, onOpen, onToggleSave, styles, colors }: {
-  title: string; path: string | null | undefined; uri?: string | null; kind: string; meta: string; saved?: boolean;
-  onOpen: () => void; onToggleSave?: () => void; styles: Styles; colors: Palette;
-}) {
-  return (
-    <View style={styles.card}>
-      <View>
-        <TouchableOpacity activeOpacity={0.85} onPress={onOpen} accessibilityRole="button" accessibilityLabel={H.forYou.open(title)}>
-          <Cover path={path} uri={uri} title={title} kind={kind} width={CARD_W} styles={styles} />
-        </TouchableOpacity>
-        {onToggleSave ? (
-          <TouchableOpacity
-            style={styles.badge}
-            onPress={onToggleSave}
-            hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
-            accessibilityRole="button"
-            accessibilityState={{ selected: saved }}
-            accessibilityLabel={saved ? H.unsave(title) : H.save(title)}
-          >
-            <Icon name={saved ? 'check' : 'plus'} size={18} color={colors.onAccentFill} strokeWidth={2.25} />
-          </TouchableOpacity>
-        ) : null}
+    <GlassSurface radius={20} style={styles.setup}>
+      {/* One row (Savannah, 29 Dec 2026): what and why, then a round pink
+          button with the step's glyph, like the plus under the Top 10 chart.
+          No step count. */}
+      <View style={styles.setupText}>
+        <Text style={styles.setupTitle} accessibilityRole="header">{copy.title}</Text>
+        <Text style={styles.setupSub}>{copy.sub}</Text>
       </View>
-      <Text style={styles.cardTitle} numberOfLines={1}>{title}</Text>
-      <Text style={styles.cardMeta} numberOfLines={1}>{meta}</Text>
-    </View>
+      <TouchableOpacity style={styles.setupAction} activeOpacity={0.75} onPress={() => onStep(step.id)} disabled={busy}
+        hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }} accessibilityRole="button" accessibilityLabel={copy.action} accessibilityState={{ busy }}>
+        {busy ? <ActivityIndicator size="small" color={colors.onAccentFill} /> : <Icon name={step.id === 'alerts' ? 'bell' : 'plus'} size={18} color={colors.onAccentFill} />}
+      </TouchableOpacity>
+      <TouchableOpacity style={styles.setupClose} onPress={onDismiss} accessibilityRole="button" accessibilityLabel={COMMON.dismiss} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
+        <Icon name="close" size={16} color={colors.textSecondary} />
+      </TouchableOpacity>
+    </GlassSurface>
   );
 }
 
@@ -849,35 +581,19 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
   page: { paddingHorizontal: spacing.lg, gap: 32 },
 
-  // The pill under the header that goes back to the Up next cards.
-  backPill: { alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 32, paddingVertical: 4, paddingLeft: spacing.sm, paddingRight: spacing.md, borderRadius: radii.pill, backgroundColor: colors.surfaceRaised, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.border },
-  backIcon: { transform: [{ rotate: '-90deg' }] },
-  backText: { fontFamily: fontFamily.sansBold, fontSize: fontSize.sm, lineHeight: 18, color: colors.textPrimary },
-  greeting: { gap: spacing.sm },
   eyebrow: { fontFamily: fontFamily.sansBold, fontSize: fontSize.xs, lineHeight: 14, letterSpacing: 0.88, color: colors.textMuted },
   eyebrowAccent: { color: colors.accentText },
   headline: { fontFamily: fontFamily.display, fontSize: 30, lineHeight: 34, letterSpacing: -0.75, color: colors.textPrimary },
 
   // Apple glass (GlassSurface draws the material and its edge; Savannah, 23 Dec 2026).
-  setup: { gap: spacing.lg, paddingVertical: 20, paddingHorizontal: spacing.lg },
+  // Apple glass (GlassSurface draws the material and its edge; Savannah, 23 Dec 2026).
+  setup: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingVertical: spacing.md, paddingLeft: spacing.lg, paddingRight: spacing.md },
+  setupAction: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.accentFill },
   topGroup: { gap: spacing.md },
-  setupHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.md },
-  setupEnd: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  setupClose: { width: 28, height: 28, marginRight: -4, alignItems: 'center', justifyContent: 'center' },
-  setupCount: { fontFamily: fontFamily.sansMedium, fontSize: fontSize.sm, lineHeight: 18, color: colors.textMuted },
-  steps: { gap: 4 },
-  step: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 14, paddingHorizontal: spacing.lg, borderWidth: 1, borderColor: 'transparent', borderRadius: 16 },
-  stepCurrent: { backgroundColor: colors.surfaceRaised, borderColor: colors.borderStrong },
-  stepDot: { width: 28, height: 28, borderRadius: 14, borderWidth: 2, borderColor: colors.borderStrong, alignItems: 'center', justifyContent: 'center' },
-  stepDotCurrent: { borderColor: 'transparent', backgroundColor: colors.accentFill },
-  // Done is the sage green, the quieter second voice.
-  stepDotDone: { borderColor: 'transparent', backgroundColor: colors.accentSecondary },
-  stepNumber: { fontFamily: fontFamily.sansMedium, fontSize: fontSize.sm, lineHeight: 18, color: colors.textMuted },
-  stepNumberCurrent: { color: colors.onAccentFill },
-  stepText: { flex: 1, minWidth: 0, gap: 2 },
-  stepTitle: { fontFamily: fontFamily.sansBold, fontSize: fontSize.md, lineHeight: 22, color: colors.textPrimary },
-  stepTitleDone: { color: colors.textSecondary },
-  stepSub: { fontFamily: fontFamily.sansMedium, fontSize: fontSize.sm, lineHeight: 18, color: colors.textMuted },
+  setupClose: { width: 28, height: 28, alignItems: 'center', justifyContent: 'center' },
+  setupText: { flex: 1, minWidth: 0, gap: 2 },
+  setupTitle: { fontFamily: fontFamily.displaySemi, fontSize: 18, lineHeight: 22, letterSpacing: -0.2, color: colors.textPrimary },
+  setupSub: { fontFamily: fontFamily.sansMedium, fontSize: fontSize.sm, lineHeight: 18, color: colors.textSecondary },
 
   shelf: { gap: spacing.lg },
   shelfHead: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', gap: spacing.lg },
@@ -898,8 +614,10 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
   nextList: { gap: spacing.md },
   next: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: 100, paddingVertical: spacing.md, paddingLeft: spacing.md, paddingRight: spacing.sm, borderWidth: 1, borderColor: colors.border, borderRadius: 20, backgroundColor: colors.surface },
   nextOpen: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: spacing.lg },
-  nextBody: { flex: 1, minWidth: 0, gap: 6 },
-  nextTitle: { fontFamily: fontFamily.displaySemi, fontSize: 18, lineHeight: 24, letterSpacing: -0.18, color: colors.textPrimary },
+  // The three lines sit close together and the bar a little apart under them (Savannah, 28 Dec 2026).
+  nextBody: { flex: 1, minWidth: 0, gap: 2 },
+  nextBar: { marginTop: 6 },
+  nextTitle: { fontFamily: fontFamily.displaySemi, fontSize: 18, lineHeight: 22, letterSpacing: -0.18, color: colors.textPrimary },
   nextMeta: { fontFamily: fontFamily.sansMedium, fontSize: fontSize.sm, lineHeight: 18, color: colors.textMuted },
   bar: { height: 4, borderRadius: radii.pill, backgroundColor: colors.borderStrong, overflow: 'hidden' },
   barFill: { height: 4, borderRadius: radii.pill, backgroundColor: colors.accentFill },
@@ -911,7 +629,8 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
   railBleed: { marginHorizontal: -spacing.lg },
   rail: { paddingHorizontal: spacing.lg, gap: spacing.md },
   card: { width: CARD_W },
-  badge: { position: 'absolute', top: 10, right: 10, width: 34, height: 34, borderRadius: 17, backgroundColor: colors.accentFill, alignItems: 'center', justifyContent: 'center' },
+  badge: { position: 'absolute', top: 10, right: 10, width: 34, height: 34 },
+  badgeHit: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   cardTitle: { marginTop: spacing.sm, fontFamily: fontFamily.sansBold, fontSize: fontSize.md, lineHeight: 22, color: colors.textPrimary },
   cardMeta: { marginTop: 2, fontFamily: fontFamily.sansMedium, fontSize: fontSize.sm, lineHeight: 18, color: colors.textMuted },
 

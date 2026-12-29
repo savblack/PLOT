@@ -12,7 +12,7 @@
  * `fromTrial` counts `afterDays` from the start of the account's 14 days
  * instead of from signup. The 14 days start at the later of signup and
  * LIFECYCLE_TRIAL_START (1 Jan 2027, free_type_rule.starts_at, migration
- * 20261226100000), so someone who signed up on 28 Dec hears about their days
+ * 20261230090000), so someone who signed up on 28 Dec hears about their days
  * ending on 11 and 15 Jan, when they do, not on 7 and 11 Jan.
  *
  * `graceDays` is how long after its day a missed step may still be sent. The

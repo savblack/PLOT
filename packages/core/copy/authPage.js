@@ -136,6 +136,9 @@ export const AUTH_PAGE = {
   // An auth request timed out or never reached the server (see
   // @plot/core/authTimeout.js). Said instead of a spinner that never stops.
   connectionFailed: "We couldn't reach Plot. Check your connection and try again.",
+  // Where a deleted account lands: the sign-in page on the web, an alert on
+  // iPhone (accountDeletedNotice.js).
+  accountDeleted: 'Your account has been deleted.',
 };
 
 /**

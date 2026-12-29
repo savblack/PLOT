@@ -1,7 +1,7 @@
 /**
  * The part of the phone's Home page under the Up next cards (Figma "Proposal /
  * Home feed · 4 After the 3, Home page"), for returning accounts: For You,
- * Out this week, Library, Top TV, On this day, Movies of the moment, Top 20,
+ * Out this week, Library, Top TV, On this day, In the news, Movies of the moment, Top 20,
  * Now on streaming, Calendar, Most anticipated and Top 10 by platform (the
  * "Because you loved" row is not on the returning page: Savannah, 16 Dec 2026).
  * HomeStageB.tsx hands over the cards it already builds (For You, Out this
@@ -13,33 +13,35 @@
  * decides which of the four movable shelves (Top 20, Now on streaming, Most
  * anticipated, Top 10 by platform) fill their places and in what order, and a
  * Premium viewer's pinned Want to Watch or lists sit above Library. The
- * Customize link at the foot of the page opens CustomizeHomeSheet.
+ * Customize Home is opened from Settings (Savannah, 28 Dec 2026: off the foot of Home).
  */
 import { ReactNode, useMemo, useState } from 'react';
-import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { type Animated, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { useRouter, type Href } from 'expo-router';
+import * as WebBrowser from 'expo-web-browser';
 import { stageBShelfSlots } from '@plot/core/homeLayout.js';
 import { useHomeLayout } from '@plot/core/useHomeLayout.js';
 import { usePinnedShelves } from '@plot/core/usePinnedShelves.js';
 import { DEFAULT_REGION } from '@plot/core/regions.js';
 import { DISCOVER_VIEW } from '@plot/core/copy/discoverView.js';
 import { useDiscover } from '@plot/core/useDiscover.js';
-import { usePlatformCharts } from '@plot/core/usePlatformCharts.js';
+import { chartsForServices, usePlatformCharts } from '@plot/core/usePlatformCharts.js';
+import { shortDayMonth } from '@plot/core/date.js';
+import { useNews } from '@plot/core/useNews.js';
+import { countNewsShelfSeen } from '@plot/core/news.js';
+import { useNewsTiles } from './newsTiles';
 import { outThisWeek, weekdayShort } from '@plot/core/homeStageB.js';
 import { HOME_STAGE_B } from '@plot/core/copy/homeStageB.js';
 import { SHARING } from '@plot/core/copy/sharing.js';
 import { buildTitleShareUrl } from '@plot/core/sharing.js';
 import { shareLink } from '../../lib/share';
-import { EVENTS } from '../../lib/analytics';
+import { EVENTS, track } from '../../lib/analytics';
 import { useMediaPanel } from '../../contexts/MediaPanelContext';
 import { useAppData } from '../../contexts/AppDataContext';
 import { useTheme } from '../../contexts/ThemeContext';
-import { useLinkOutAllowed } from '../../lib/useLinkOutAllowed';
-import { PREMIUM_SETTINGS_PATH } from '../../lib/premium';
-import { fontFamily, fontSize, spacing } from '../../lib/tokens';
-import CustomizeHomeSheet from './CustomizeHomeSheet';
+import { fontFamily, fontSize } from '../../lib/tokens';
 import ReleasesDaySheet from './ReleasesDaySheet';
-import { CaughtUpCard, ImageCard, PlatformChartCard, PosterShelf, WeekStrip, type CardAction, type ChartPlatform, type ShelfTile } from './HomeSections';
+import { CaughtUpCard, ImageCard, NewsShelf, PlatformChartCard, PosterShelf, WeekStrip, type CardAction, type ChartPlatform, type NewsTile, type ShelfTile } from './HomeSections';
 
 const P = HOME_STAGE_B.page;
 
@@ -62,8 +64,12 @@ function weekDays(todayStr: string, eventDates: Set<string>) {
 }
 
 export default function HomeShelvesStageB({
-  hideKids, todayStr, events, upNextRows, forYou, outThisWeekShelf, reminders,
+  hideKids, todayStr, events, upNextRows, forYou, outThisWeekShelf, reminders, onPickServices, scrollY,
 }: {
+  /** Home's scroll position, so the news shelf can tell when it has come on screen. */
+  scrollY?: Animated.Value;
+  /** Opens the services picker, from the Top 10 chart's banner. */
+  onPickServices: () => void;
   hideKids: boolean;
   todayStr: string;
   events: any[];
@@ -83,11 +89,9 @@ export default function HomeShelvesStageB({
   const { data } = useDiscover({ hideKids });
   // Customize Home: the saved layout web reads too. One hook for the page and the sheet.
   const homeLayout = useHomeLayout({ userId, saved: profile?.home_layout, onPersisted: refreshProfile });
-  const [customizing, setCustomizing] = useState(false);
   // A Premium extra: members and the 14 days (core freeType.js premiumExtrasOn).
   const premium = premiumExtras === true;
   // Only a Free viewer is ever shown a way to Premium, and only where a link to buy is allowed.
-  const canUpgrade = useLinkOutAllowed(!premium && !!userId);
   const lists: { id: string; name?: string }[] = customLists?.lists ?? [];
   const pinned = usePinnedShelves({
     userId,
@@ -100,8 +104,15 @@ export default function HomeShelvesStageB({
     today: todayStr,
   });
   const [dayOpen, setDayOpen] = useState<{ key: string; label: string } | null>(null);
-  const platforms = usePlatformCharts() as ChartPlatform[];
+  // The default platforms until services are picked, then theirs.
+  const services: { name?: string }[] = profile?.streaming_providers ?? [];
+  const platforms = chartsForServices(usePlatformCharts() as ChartPlatform[], services);
   const open = (id: number, mediaType: 'movie' | 'tv') => openPanel(id, mediaType, { enter: 'right' });
+  // In the news (off until NEWS_ENABLED: useNews returns nothing). What a card
+  // does is in newsTiles.ts, shared with the profile's Reading list.
+  const newsPosts = useNews({ userId });
+  const { toTile } = useNewsTiles({ userId, openTitle: open });
+  const news: NewsTile[] = newsPosts.map(toTile);
   const share = (id: number, mediaType: string, name: string) => shareLink({
     url: buildTitleShareUrl({ tmdbId: id, mediaType, source: 'home' }),
     title: name,
@@ -110,10 +121,17 @@ export default function HomeShelvesStageB({
     eventProps: { tmdb_id: id, media_type: mediaType, source: 'home' },
   });
 
-  const tiles = (items: Item[] | undefined, caption: (item: Item) => string, label: (item: Item, i: number) => string): ShelfTile[] =>
+  // `label` is the poster's top-left corner, and only a rank goes there now: the
+  // Movie or TV tag said what the caption under the poster already says (Savannah, 26 Dec 2026).
+  const tiles = (items: Item[] | undefined, caption: (item: Item) => string, label?: (item: Item, i: number) => string): ShelfTile[] =>
     (items ?? []).slice(0, 12).map((item, i) => {
       const title = item.title || item.name || '';
-      return { key: `${item.media_type}-${item.id}`, title, posterPath: item.poster_path, label: label(item, i), caption: caption(item), onOpen: () => open(item.id, item.media_type), artworkOf: { id: item.id, mediaType: item.media_type } };
+      return {
+        key: `${item.media_type}-${item.id}`, title, posterPath: item.poster_path, label: label?.(item, i), caption: caption(item), onOpen: () => open(item.id, item.media_type), artworkOf: { id: item.id, mediaType: item.media_type },
+        // A bookmark on every poster (Savannah, 28 Dec 2026). Not on a read-only account.
+        saved: watchlist.isInList(item.id),
+        onToggleSave: screenReadOnly ? undefined : () => { void watchlist.toggle({ id: item.id, media_type: item.media_type, title, poster_path: item.poster_path }, { source: 'home_shelf' }); },
+      };
     });
   const kindWord = (item: Item) => (item.media_type === 'tv' ? P.captions.tv : P.captions.movie);
 
@@ -139,12 +157,13 @@ export default function HomeShelvesStageB({
   const slots = stageBShelfSlots(homeLayout.layout);
   const movable: Record<string, ReactNode> = {
     weekly: <PosterShelf key="weekly" title={P.weekly.title} sub={P.weekly.sub} tiles={tiles(data.weekly, kindWord, (_item, i) => `#${i + 1}`)} />,
-    streaming: <PosterShelf key="streaming" title={P.streaming.title} sub={P.streaming.sub} tiles={tiles(data.streamingMovies, () => P.captions.rentOrBuy, () => P.captions.movie)} />,
-    anticipated: <PosterShelf key="anticipated" title={P.anticipated.title} sub={P.anticipated.sub} tiles={tiles(data.anticipatedMovies, () => P.captions.comingSoon, () => P.captions.movie)} />,
-    platforms: <PlatformChartCard key="platforms" platforms={platforms} onOpen={open} />,
+    streaming: <PosterShelf key="streaming" title={P.streaming.title} sub={P.streaming.sub} tiles={tiles(data.streamingMovies, () => P.captions.rentOrBuy)} />,
+    anticipated: <PosterShelf key="anticipated" title={P.anticipated.title} sub={P.anticipated.sub} note={P.anticipated.note} tiles={tiles(data.anticipatedMovies, item => shortDayMonth(item.release_date ?? '') || P.captions.movie)} />,
+    platforms: <PlatformChartCard key="platforms" platforms={platforms} onOpen={open} onCustomize={services.length === 0 ? onPickServices : undefined}
+      isSaved={row => watchlist.isInList(row.id)}
+      onToggleSave={screenReadOnly ? undefined : row => { void watchlist.toggle({ id: row.id, media_type: row.media_type, title: row.title, poster_path: row.poster_path }, { source: 'home_shelf' }); }} />,
   };
   const at = (i: number) => (slots[i] ? movable[slots[i] as string] ?? null : null);
-  const shelfLabels: Record<string, string> = { weekly: P.weekly.title, streaming: P.streaming.title, anticipated: P.anticipated.title, platforms: P.charts.title };
   // People pins need Follows, which is off: no person shelf is drawn.
   const pinnedShelves = pinned.shelves.filter(shelf => shelf.kind !== 'person');
 
@@ -155,7 +174,7 @@ export default function HomeShelvesStageB({
       {outThisWeekShelf}
 
       {pinnedShelves.map(shelf => (shelf.titles.length ? (
-        <PosterShelf key={shelf.key} title={shelf.label} tiles={tiles(shelf.titles as Item[], kindWord, kindWord)} />
+        <PosterShelf key={shelf.key} title={shelf.label} tiles={tiles(shelf.titles as Item[], kindWord)} />
       ) : (
         <View key={shelf.key} style={styles.pinnedEmpty}>
           <Text style={[styles.pinnedTitle, { color: colors.textPrimary }]} accessibilityRole="header" numberOfLines={2}>{shelf.label}</Text>
@@ -179,8 +198,10 @@ export default function HomeShelvesStageB({
         />
       ) : null}
 
-      <PosterShelf title={P.topTv.title} sub={P.topTv.sub} tiles={tiles(data.bingedShows, () => P.captions.tv, () => P.captions.tv)} />
+      <PosterShelf title={P.topTv.title} sub={P.topTv.sub} tiles={tiles(data.bingedShows, () => P.captions.tv)} />
 
+      <PosterShelf title={P.cinema.title} sub={P.cinema.sub} tiles={tiles(data.cinemaMovies, () => P.captions.movie)} />
+      {/* On this day sits just above the Top 20, and has no Details button: a tap on the card opens the title (Savannah, 26 Dec 2026). */}
       {onThisDay && dayTitle ? (
         <ImageCard
           badge={P.badges.onThisDay}
@@ -198,13 +219,12 @@ export default function HomeShelvesStageB({
             ...(screenReadOnly ? [] : [
               { icon: 'bookmark', label: P.save, spoken: HOME_STAGE_B.save(dayTitle), onPress: () => save(onThisDay, dayTitle, onThisDay.poster_path, 'home_on_this_day'), filled: watchlist.isInList(onThisDay.id) },
             ] satisfies CardAction[]),
-            { icon: 'more', label: P.details, spoken: P.details, onPress: () => open(onThisDay.id, 'movie') },
             { icon: 'upload', label: P.share, spoken: P.share, onPress: () => { void share(onThisDay.id, 'movie', dayTitle); } },
           ]}
         />
       ) : null}
 
-      <PosterShelf title={P.cinema.title} sub={P.cinema.sub} tiles={tiles(data.cinemaMovies, () => P.captions.movie, () => P.captions.movie)} />
+      <NewsShelf posts={news} scrollY={scrollY} onSeen={() => countNewsShelfSeen({ userId, posts: newsPosts, track })} />
       {at(0)}
       {at(1)}
 
@@ -242,29 +262,6 @@ export default function HomeShelvesStageB({
       {at(2)}
       {at(3)}
 
-      {userId ? (
-        <TouchableOpacity
-          style={styles.customize}
-          activeOpacity={0.7}
-          onPress={() => setCustomizing(true)}
-          hitSlop={{ top: 8, bottom: 8 }}
-          accessibilityRole="button"
-          accessibilityLabel={DISCOVER_VIEW.customize.title}
-        >
-          <Text style={[styles.customizeText, { color: colors.textSecondary }]}>{DISCOVER_VIEW.customize.title}</Text>
-        </TouchableOpacity>
-      ) : null}
-      <CustomizeHomeSheet
-        visible={customizing}
-        onClose={() => setCustomizing(false)}
-        homeLayout={homeLayout}
-        shelfLabels={shelfLabels}
-        premium={premium}
-        canUpgrade={canUpgrade}
-        lists={lists}
-        onCompare={() => { setCustomizing(false); router.push(PREMIUM_SETTINGS_PATH as Href); }}
-      />
-
       {dayOpen ? (
         <ReleasesDaySheet
           day={dayOpen}
@@ -283,6 +280,4 @@ const styles = StyleSheet.create({
   pinnedEmpty: { gap: 4 },
   pinnedTitle: { fontFamily: fontFamily.displaySemi, fontSize: 22, lineHeight: 26, letterSpacing: -0.33 },
   pinnedNote: { fontFamily: fontFamily.sans, fontSize: fontSize.sm, lineHeight: 18 },
-  customize: { alignSelf: 'center', minHeight: 44, justifyContent: 'center', paddingHorizontal: spacing.md },
-  customizeText: { fontFamily: fontFamily.sansMedium, fontSize: fontSize.sm },
 });

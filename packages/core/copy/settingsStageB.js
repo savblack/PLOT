@@ -41,6 +41,13 @@ export const SETTINGS_STAGE_B = {
     export: 'Export',
     more: APP_SHELL.more,
     danger: 'Danger zone',
+    // One heading over the watchlist and episode alert switches, both apps
+    // (Savannah, 29 Dec 2026). Push notifications keeps its own group.
+    alerts: 'Alerts',
+    // iPhone's single-list Settings (28 Dec 2026): Appearance with Customize
+    // Home, and the one row that holds the legal pages and credits.
+    look: 'Look and layout',
+    legal: 'Terms, privacy and credits',
   },
 
   rows: {
@@ -96,7 +103,7 @@ export const SETTINGS_STAGE_B = {
     intro: 'Bring in what you logged somewhere else. Each import runs once and copies your history into Plot. Nothing stays connected, and Plot never writes back to the other app.',
     sourcesLabel: 'Apps you can import from',
     idle: { connect: ONBOARDING_FLOW.pick5.express.connect, upload: ONBOARDING_FLOW.pick5.express.upload },
-    importAction: 'Import',
+    importAction: COMMON.import,
     importFrom: (name) => `Import from ${name}`,
     // An import runs on Plot's side, so the page can be closed.
     keepsGoing: 'You can leave, it keeps going.',

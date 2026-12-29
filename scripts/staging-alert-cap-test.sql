@@ -23,11 +23,11 @@ delete from public.billing_customers
 insert into public.billing_customers (user_id, stripe_customer_id, stripe_subscription_id, subscription_status, current_period_end, last_event_at)
 values ('467ce784-39eb-480e-8593-4632667fc9c3', 'cus_alert_cap_test', 'sub_alert_cap_test', 'active', now() + interval '1 month', now());
 -- C is made by staging-test-fixtures.sql with created_at now(), so it is inside
--- its 14 days, when every Premium feature is on (20261226100000). Move it past
+-- its 14 days, when every Premium feature is on (20261230090000). Move it past
 -- them so it is an ordinary free account here.
 update auth.users set created_at = now() - interval '60 days' where id = '6afcff23-4194-4724-af1b-08328ff81f48';
 -- And the rule's start too: the 14 days run from the later of the two
--- (on production the rule starts 1 Jan 2027, 20261226100000).
+-- (on production the rule starts 1 Jan 2027, 20261230090000).
 update public.free_type_rule set starts_at = now() - interval '60 days';
 
 \echo ''

@@ -1,15 +1,14 @@
 /**
- * Home as a vertical feed (Figma "Proposal / Home feed", iPhone): up to three
- * Up next cards, one full screen at a time, then a swipe up lands on the Home
- * page. A second tab, "More like this", pages through the day's picks. The
- * rows, the picks and the buttons' actions are the ones Home already works
- * out (HomeStageB.tsx hands them in), so the feed and the page cannot disagree.
- * Shown only to returning accounts with something to watch next.
+ * The answers to a described request ("a funny movie under two hours"), one
+ * full-screen card at a time. Opened by the floating button on Home and For
+ * You (DescribeButton.tsx), which hands over the sentence that was typed
+ * (Savannah, 28 Dec 2026). The bar on each card takes a follow-up; its cross
+ * goes back.
  *
- * On phones with Apple Intelligence, Home accepts follow-up requests.
- * Only a refused turn shows the cap. Checkout follows the storefront rule.
+ * Only on phones with Apple Intelligence. Only a refused turn shows the daily
+ * cap. Checkout follows the storefront rule.
  */
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'expo-router';
 import SmartListDialog from '../smart/SmartListDialog';
 import { asNamedLists, asRules, type SmartRules } from '../../lib/smartListModel';
@@ -29,7 +28,9 @@ import { useDescribeSearch } from '@plot/core/useDescribeSearch.js';
 import { noteRatePlotTrouble } from '@plot/core/ratePlot.js';
 import { DEFAULT_REGION } from '@plot/core/regions.js';
 import { fillForm, getLanguageModelStatus } from '../../modules/plot-language-model';
+import { TONIGHT_PICKER } from '@plot/core/copy/tonightPicker.js';
 import { useAppData } from '../../contexts/AppDataContext';
+import { useMediaPanel } from '../../contexts/MediaPanelContext';
 import { EVENTS } from '../../lib/analytics';
 import { shareLink } from '../../lib/share';
 import { usePremiumCheckout } from '../../lib/usePremiumCheckout';
@@ -38,39 +39,26 @@ import Icon from '../Icon';
 import { useUserArtwork } from '@plot/core/useUserArtwork.js';
 import { useTheme } from '../../contexts/ThemeContext';
 import FeedCard, { FeedFooterText, type FeedAction, type FeedTab } from './FeedCard';
-import DescribeBar from './DescribeBar';
+import DescribeBar, { rememberDescribeRequest } from './DescribeBar';
 
 const H = HOME_STAGE_B.feed;
 const KINDS: Record<'movie' | 'tv' | 'anime', string> = ONBOARDING_FLOW.pick5.kinds;
 const D = SEARCH_STAGE_B.describe;
 
-export type FeedRow = {
-  key: string; tmdbId: number; mediaType: 'movie' | 'tv'; title: string; posterPath?: string | null;
-  eyebrow: string; meta: string;
-};
-export type FeedPick = {
-  item: { id: number; media_type: 'movie' | 'tv'; title: string; poster_path?: string | null };
-  because?: string | null;
-};
-
-export default function HomeFeedStageB<T extends FeedRow>({
-  rows, picks, markBusy, markFailed, onMark, isSaved, onSave, onOpen, onPage,
-}: {
-  rows: T[];
-  picks: FeedPick[];
-  markBusy: string | null;
-  markFailed: boolean;
-  onMark: (row: T) => void;
-  isSaved: (id: number) => boolean;
-  onSave: (item: FeedPick['item']) => void;
-  onOpen: (id: number, mediaType: 'movie' | 'tv') => void;
-  /** A swipe up past the last Up next card. */
-  onPage: () => void;
+export default function DescribeMatchesStageB({ query, turn }: {
+  /** The sentence typed on the floating button's sheet. */
+  query: string;
+  /** Changes with every press of go, so the same sentence can be asked twice. */
+  turn: string;
 }) {
   const { colors } = useTheme();
   const art = useUserArtwork();
   const router = useRouter();
   const { userId, profile, watchlist, history, customLists, screenReadOnly, premiumExtras } = useAppData();
+  const { open: openPanel } = useMediaPanel();
+  const isSaved = (id: number): boolean => watchlist.isInList(id);
+  const onSave = (item: { id: number; media_type: 'movie' | 'tv'; title: string; poster_path?: string | null }) => { void watchlist.addToList(item, { source: 'home_feed' }); };
+  const onOpen = (id: number, mediaType: 'movie' | 'tv') => openPanel(id, mediaType, { enter: 'right' });
   // Movies and TV read-only on the free plan: no Watched and no Save, as on the
   // title page. They were still drawn here, and pressing one answered "Couldn't
   // save that. Try again in a moment." (seen on an iPhone, 22 Dec 2026).
@@ -83,11 +71,11 @@ export default function HomeFeedStageB<T extends FeedRow>({
   // The typed request's daily limit lifts with Premium's extras, as the server's
   // search_allowance() does in the 14 days (core premiumExtrasOn).
   const premium = premiumExtras === true;
-  const [tab, setTab] = useState<'next' | 'more' | 'matches'>('next');
   const [index, setIndex] = useState(0);
 
   // The typed request and its matches.
-  const [modelReady, setModelReady] = useState(false);
+  // null until the phone has said whether its model can be used.
+  const [modelReady, setModelReady] = useState<boolean | null>(null);
   const search = useDescribeSearch({
     platform: 'ios',
     userId,
@@ -111,7 +99,7 @@ export default function HomeFeedStageB<T extends FeedRow>({
   const [gone, setGone] = useState<number[]>([]);
   useEffect(() => {
     let alive = true;
-    getLanguageModelStatus().then(status => { if (alive) setModelReady(status === 'available'); });
+    getLanguageModelStatus().then(status => { if (alive) setModelReady(status === 'available'); }).catch(() => { if (alive) setModelReady(false); });
     return () => { alive = false; };
   }, []);
   const matches = useMemo(() => picker.results.filter(item => !gone.includes(item.id)), [picker.results, gone]);
@@ -120,32 +108,41 @@ export default function HomeFeedStageB<T extends FeedRow>({
     // Could not be read: the sheet stays up and says so.
     if (outcome === 'missed' || outcome === 'empty' || outcome === 'working') return false;
     setAsked(text.trim());
+    // Offered again on the sheet, under "Recent searches".
+    void rememberDescribeRequest(userId, text);
+    setMissed(false);
     setGone([]);
-    setTab('matches');
     setIndex(0);
     return true;
   };
-  const clearRequest = () => {
+  // The sentence from the button, asked once the phone's model has answered for itself.
+  const [missed, setMissed] = useState(false);
+  const started = useRef('');
+  const live = useRef(describe);
+  useEffect(() => { live.current = describe; });
+  useEffect(() => {
+    if (modelReady === null || !query || started.current === turn) return;
+    started.current = turn;
+    void live.current(query).then(ok => { if (!ok) { setAsked(query); setMissed(true); } });
+  }, [modelReady, query, turn]);
+  const close = () => {
     setAsked(null);
+    setMissed(false);
     setGone([]);
     search.clear();
-    setTab('next');
     setIndex(0);
+    if (router.canGoBack()) router.back(); else router.replace('/(app)');
   };
-  const bar = modelReady && <DescribeBar request={request} onSubmit={describe} onClear={clearRequest} />;
+  const bar = <DescribeBar request={request ?? asked ?? query} onSubmit={describe} onClear={close} />;
 
-  const list = tab === 'next' ? rows.length : tab === 'more' ? picks.length : matches.length;
-  // A tick can drop a row from under the viewer: stay on the last card left.
+  const list = matches.length;
+  // An answer can drop a card from under the viewer: stay on the last card left.
   useEffect(() => {
     if (index > 0 && index >= list) setIndex(Math.max(0, list - 1)); // eslint-disable-line react-hooks/set-state-in-effect -- clamp when the list shrinks
   }, [index, list]);
   const at = Math.min(index, Math.max(0, list - 1));
 
-  const tabs: FeedTab[] = useMemo(() => [
-    { id: 'next', label: H.tabs.upNext, selected: tab === 'next', onPress: () => { setTab('next'); setIndex(0); } },
-    ...(picks.length > 0 ? [{ id: 'more', label: H.tabs.moreLikeThis, selected: tab === 'more', onPress: () => { setTab('more'); setIndex(0); } }] : []),
-    ...(request ? [{ id: 'matches', label: H.tabs.matches, selected: tab === 'matches', onPress: () => { setTab('matches'); setIndex(0); } }] : []),
-  ], [tab, picks.length, request]);
+  const tabs: FeedTab[] = useMemo(() => [{ id: 'matches', label: H.tabs.matches, selected: true, onPress: () => {} }], []);
 
   const share = (id: number, mediaType: string, name: string) => shareLink({
     url: buildTitleShareUrl({ tmdbId: id, mediaType, source: 'home_feed' }),
@@ -156,42 +153,15 @@ export default function HomeFeedStageB<T extends FeedRow>({
   });
 
   let card;
-  if (tab === 'next') {
-    const row = rows[at];
-    if (!row) return null;
-    const saved = isSaved(row.tmdbId);
-    const last = at >= rows.length - 1;
-    const actions: FeedAction[] = [
-      { icon: 'check', label: H.watched, spoken: HOME_STAGE_B.upNext.markWatched(row.title), onPress: () => onMark(row), disabled: markBusy === row.key },
-      { icon: 'bookmark', label: saved ? H.saved : H.save, spoken: saved ? H.saved : FOR_YOU.wantLabel(row.title), onPress: () => onSave({ id: row.tmdbId, media_type: row.mediaType, title: row.title, poster_path: row.posterPath }), disabled: saved, filled: saved },
-      { icon: 'upload', label: H.share, spoken: FOR_YOU.shareLabel(row.title), onPress: () => { void share(row.tmdbId, row.mediaType, row.title); } },
-      { icon: 'more', label: H.more, spoken: H.open(row.title), onPress: () => onOpen(row.tmdbId, row.mediaType) },
-    ];
-    card = (
-      <FeedCard
-        artUri={posterUrl(art.path(row.mediaType, row.tmdbId, 'poster') || row.posterPath, 'w780')}
-        tabs={tabs}
-        bar={bar}
-        actions={allowed(actions)}
-        eyebrow={row.eyebrow}
-        title={row.title}
-        meta={markFailed ? HOME_STAGE_B.upNext.markError : row.meta}
-        footer={<FeedFooterText>{last ? H.counterLast(at + 1, rows.length) : H.counter(at + 1, rows.length)}</FeedFooterText>}
-        onOpen={() => onOpen(row.tmdbId, row.mediaType)}
-        openLabel={H.open(row.title)}
-        onNext={last ? onPage : () => setIndex(at + 1)}
-        onPrevious={at > 0 ? () => setIndex(at - 1) : undefined}
-      />
-    );
-  } else if (tab === 'matches') {
+  {
     const item = matches[at];
-    if (!limited && picker.phase === 'results' && item) {
+    if (!missed && !limited && picker.phase === 'results' && item) {
       const rules = screenReadOnly ? null : asRules(smartListFromSearch(picker.options, picker.hasServices));
       const saved = isSaved(item.id);
       const leave = () => setGone(ids => [...ids, item.id]);
       const actions: FeedAction[] = [
-        { icon: 'check', label: HOME_STAGE_B.page.seenIt, spoken: FOR_YOU.seenLabel(item.title), onPress: () => { void history.logWatched(item).then((done: unknown) => { if (done) leave(); }); } },
         { icon: 'bookmark', label: saved ? H.saved : H.save, spoken: saved ? H.saved : FOR_YOU.wantLabel(item.title), onPress: () => onSave(item), disabled: saved, filled: saved },
+        { icon: 'check', label: HOME_STAGE_B.page.seenIt, spoken: FOR_YOU.seenLabel(item.title), onPress: () => { void history.logWatched(item).then((done: unknown) => { if (done) leave(); }); } },
         { icon: 'upload', label: H.share, spoken: FOR_YOU.shareLabel(item.title), onPress: () => { void share(item.id, item.media_type, item.title); } },
         { icon: 'close', label: HOME_STAGE_B.page.notForMe, spoken: FOR_YOU.notForMeLabel(item.title), onPress: leave },
       ];
@@ -235,8 +205,8 @@ export default function HomeFeedStageB<T extends FeedRow>({
           bar={bar}
           actions={[]}
           eyebrow={H.tabs.matches}
-          title={locked ? D.limitTitle : busy ? D.busy : waiting ? D.working : picker.phase === 'error' ? D.loadError : D.emptyTitle}
-          line={locked ? (canUpgrade ? D.limitBody : D.limitBodyPlain) : !busy && (picker.phase === 'results' || picker.phase === 'empty') ? D.emptyBody : undefined}
+          title={missed ? TONIGHT_PICKER.describe.notUnderstood : locked ? D.limitTitle : busy ? D.busy : waiting ? D.working : picker.phase === 'error' ? D.loadError : D.emptyTitle}
+          line={missed ? undefined : locked ? (canUpgrade ? D.limitBody : D.limitBodyPlain) : !busy && (picker.phase === 'results' || picker.phase === 'empty') ? D.emptyBody : undefined}
           extra={canUpgrade ? (
             <TouchableOpacity style={styles.upgrade} activeOpacity={0.75} onPress={upgrade} accessibilityRole="button">
               <Text style={[styles.upgradeText, { color: colors.imageTextPrimary }]}>{D.goPremium}</Text>
@@ -248,31 +218,6 @@ export default function HomeFeedStageB<T extends FeedRow>({
         />
       );
     }
-  } else {
-    const pick = picks[at];
-    if (!pick) return null;
-    const { item } = pick;
-    const saved = isSaved(item.id);
-    const actions: FeedAction[] = [
-      { icon: 'bookmark', label: saved ? H.saved : H.save, spoken: saved ? H.saved : FOR_YOU.wantLabel(item.title), onPress: () => onSave(item), disabled: saved, filled: saved },
-      { icon: 'upload', label: H.share, spoken: FOR_YOU.shareLabel(item.title), onPress: () => { void share(item.id, item.media_type, item.title); } },
-      { icon: 'more', label: H.more, spoken: H.open(item.title), onPress: () => onOpen(item.id, item.media_type) },
-    ];
-    card = (
-      <FeedCard
-        artUri={posterUrl(art.path(item.media_type, item.id, 'poster') || item.poster_path, 'w780')}
-        tabs={tabs}
-        bar={bar}
-        actions={allowed(actions)}
-        eyebrow={KINDS[pickKind(item)]}
-        title={item.title}
-        meta={pick.because ? HOME_STAGE_B.forYou.because(pick.because) : HOME_STAGE_B.forYou.popular}
-        onOpen={() => onOpen(item.id, item.media_type)}
-        openLabel={H.open(item.title)}
-        onNext={at < picks.length - 1 ? () => setIndex(at + 1) : undefined}
-        onPrevious={at > 0 ? () => setIndex(at - 1) : undefined}
-      />
-    );
   }
 
   return (

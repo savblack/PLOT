@@ -37,9 +37,9 @@ update public.profiles set is_public = true where id in (:B, :C);
 insert into public.follows (follower_id, following_id) values (:B, :A);
 update public.follows set status = 'accepted' where follower_id = :B and following_id = :A;
 
-insert into public.lists (user_id, name) values (:A, 'My List') on conflict (user_id, name) do nothing;
+insert into public.lists (user_id, name) values (:A, 'Watchlist') on conflict (user_id, name) do nothing;
 insert into public.list_items (list_id, user_id, tmdb_id, media_type, title)
-  select l.id, :A, :t1, :'m1', :'n1' from public.lists l where l.user_id = :A and l.name = 'My List'
+  select l.id, :A, :t1, :'m1', :'n1' from public.lists l where l.user_id = :A and l.name = 'Watchlist'
   on conflict (list_id, tmdb_id) do nothing;
 
 \echo '=== A private, setting unset (only me) ==='
@@ -138,7 +138,7 @@ select case when count(*) = 0 then 'PASS' else 'FAIL' end || '  "everyone" then 
 \echo ''
 \echo '=== Legacy lists.is_public no longer opens it ==='
 reset role; set local request.jwt.claims = '{"role":"service_role"}';
-update public.lists set is_public = true where user_id = :A and name = 'My List';
+update public.lists set is_public = true where user_id = :A and name = 'Watchlist';
 set local role authenticated; set local request.jwt.claims = :C_CLAIMS;
 select case when count(*) = 0 then 'PASS' else 'FAIL' end || '  stranger C cannot read items of a list flagged is_public'
   from public.list_items where user_id = :A;
@@ -148,7 +148,7 @@ select case when count(*) = 0 then 'PASS' else 'FAIL' end || '  nor the list row
 \echo ''
 \echo '=== Nothing crosses a block ==='
 reset role; set local request.jwt.claims = '{"role":"service_role"}';
-update public.lists set is_public = false where user_id = :A and name = 'My List';
+update public.lists set is_public = false where user_id = :A and name = 'Watchlist';
 update public.profiles set is_public = true, watchlist_visibility = 'followers' where id = :A;
 insert into public.user_blocks (blocker_id, blocked_id) values (:A, :B);
 set local role authenticated; set local request.jwt.claims = :B_CLAIMS;

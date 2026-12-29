@@ -64,7 +64,7 @@ Deno.serve(async (req) => {
   const db = createClient<Database>(SUPABASE_URL, serviceKey());
   const [follow, premium] = await Promise.all([
     db.from('person_alerts').select('name').eq('user_id', user.id).eq('tmdb_person_id', personId).maybeSingle(),
-    // Premium, or the account's 14 days (20261226100000 premium_extras_user_ids).
+    // Premium, or the account's 14 days (20261230090000 premium_extras_user_ids).
     db.rpc('premium_extras_user_ids', { p_users: [user.id] }),
   ]);
   if (follow.error || premium.error) return json({ error: 'Could not check the follow' }, 500);

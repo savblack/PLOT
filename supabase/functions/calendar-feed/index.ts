@@ -127,7 +127,7 @@ Deno.serve(async (req) => {
 
   // Calendar apps poll this URL with no JWT. premium_extras_on() is the
   // entitlement: Premium, or the account's 14 days, when every Premium
-  // feature is on (20261226100000; @plot/core/freeType.js premiumExtrasOn).
+  // feature is on (20261230090000; @plot/core/freeType.js premiumExtrasOn).
   // Only a confirmed entitlement may expose events through this public token
   // URL. A definite "no" (the 14 days over without Premium, or a lapsed
   // member) is an empty calendar (200), not a 401: clients keep the

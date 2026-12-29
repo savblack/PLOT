@@ -90,6 +90,10 @@ configure({
       { list_id, tmdb_id, media_type }),
   onCustomListVisibility: ({ list_id, visibility, is_public }) =>
     track(EVENTS.LIST_VISIBILITY_CHANGED, { list_id, visibility, is_public }),
+  onNewsSave: ({ saved, ...post }) =>
+    track(saved ? EVENTS.NEWS_POST_SAVED : EVENTS.NEWS_POST_UNSAVED, post),
+  onFavourite: ({ tmdb_id, media_type, favourited }) =>
+    track(favourited ? EVENTS.FAVOURITE_ADDED : EVENTS.FAVOURITE_REMOVED, { tmdb_id, media_type }),
   onFollowRequestDecision: ({ target_user_id, approved }) =>
     track(approved ? EVENTS.FOLLOW_REQUEST_APPROVED : EVENTS.FOLLOW_REQUEST_DECLINED, { target_user_id }),
   onBlock: ({ blocked }) =>

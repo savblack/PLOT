@@ -63,6 +63,16 @@ export const LIBRARY_STAGE_B = {
   // every shelf is a row of covers, with your picture, Sort and filter, New
   // list and a search box at the top. On iPhone and on web.
   page: {
+    // The profile tab on iPhone (Savannah, 27 Dec 2026, "option B"): your
+    // picture and name over a switch between your Library, your Activity
+    // (what you finished, by month) and Insights.
+    you: {
+      tab: APP_SHELL.profile,
+      viewsLabel: 'Show',
+      library: CUSTOM_LISTS.backToMyLists,
+      activity: 'Activity',
+      insights: INSIGHTS_VIEW.title,
+    },
     heading: 'Your library',
     openProfile: APP_SHELL.viewYourProfile,
     search: 'Search your library',
@@ -136,5 +146,8 @@ export const LIBRARY_STAGE_B = {
       typeLabel: 'Your watching type',
       typeUnknown: 'See how you watch',
     },
+    // Under the Favorites heading while there are none (Savannah, 29 Dec 2026).
+    // Leaves out the word itself, so it needs no regional spelling.
+    favoritesEmpty: 'Tap the heart on any title to keep it here.',
   },
 };

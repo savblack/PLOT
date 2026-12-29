@@ -6,7 +6,7 @@ grant select on list_fixture to authenticated;
 insert into public.billing_customers(user_id,stripe_customer_id,subscription_status,current_period_end)
 select user_id,'list-proof-'||user_id::text,'cancelled',now()-interval '30 days' from list_fixture
 on conflict(user_id) do update set subscription_status='cancelled',current_period_end=now()-interval '30 days';
--- Past its 14 days (20261226100000: every Premium feature is on inside them),
+-- Past its 14 days (20261230090000: every Premium feature is on inside them),
 -- so the five-list stop applies. Rolled back with everything else.
 update auth.users set created_at = now() - interval '60 days' where id in (select user_id from list_fixture);
 update public.free_type_rule set starts_at = now() - interval '60 days';

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   episodeTickPlan, splitTitleOffers, titleDateLabel, titleDetailRows, titleEpisodeRows, titleFacts,
-  titleInTheaters, titleOpeningSeason, titleSeasonNumbers, titleStageBKind, titleStatus, titleTrailerKey, titleWriting,
+  titleInTheaters, titleOpeningSeason, titleSeasonNumbers, titleStageBKind, titleStatus, titleStatusChoices, titleTrailerKey, titleTrailerKeys, titleWriting,
   titleWritingBoxes,
 } from '../../titleStageB.js';
 
@@ -73,6 +73,22 @@ test('titleStatus shows the furthest the viewer has got', () => {
   assert.equal(titleStatus({ inList: true, isWatching: true }), 'watching');
   assert.equal(titleStatus({ isWatching: true, watched: true }), 'watched');
   assert.equal(titleStatus({ watched: true, dnf: true }), 'dnf');
+});
+
+test('titleStatusChoices: every other status is one tap away', () => {
+  // Nothing chosen: Want to watch has its own button, so the menu leaves it out.
+  assert.deepEqual(titleStatusChoices({ status: 'none', isMovie: true }), ['watched', 'dnf']);
+  assert.deepEqual(titleStatusChoices({ status: 'want', isMovie: false }), ['watching', 'watched', 'dnf']);
+  // A status that is set can be changed to any other, or cleared.
+  assert.deepEqual(titleStatusChoices({ status: 'watched', isMovie: true }), ['want', 'dnf', 'clear']);
+  assert.deepEqual(titleStatusChoices({ status: 'dnf', isMovie: false }), ['want', 'watching', 'watched', 'clear']);
+  assert.deepEqual(titleStatusChoices({ status: 'watching', isMovie: false }), ['want', 'watched', 'dnf', 'clear']);
+});
+
+test('titleStatusChoices: read-only only takes away', () => {
+  assert.deepEqual(titleStatusChoices({ status: 'none', readOnly: true }), []);
+  assert.deepEqual(titleStatusChoices({ status: 'want', readOnly: true }), []);
+  assert.deepEqual(titleStatusChoices({ status: 'watched', readOnly: true }), ['clear']);
 });
 
 test('splitTitleOffers puts each service in one group, once', () => {
@@ -189,6 +205,10 @@ test('the trailer is an official Trailer, then a Teaser, then any YouTube clip',
   assert.equal(titleTrailerKey(videos({ site: 'YouTube', type: 'Trailer', key: '"><script>' }, clip)), 'clip_clip-1');
   assert.equal(titleTrailerKey({}), null);
   assert.equal(titleTrailerKey(null), null);
+  // Every candidate, best first, so a refused video can be followed by the next.
+  assert.deepEqual(titleTrailerKeys(videos(clip, teaser, trailer, teaser)), ['trailer_tr1', 'teaser-tea1', 'clip_clip-1']);
+  assert.deepEqual(titleTrailerKeys(videos(clip, teaser, trailer), 2), ['trailer_tr1', 'teaser-tea1']);
+  assert.deepEqual(titleTrailerKeys(null), []);
 });
 
 test("titleWriting: a review needs watched or didn't finish, a private note works any time", () => {

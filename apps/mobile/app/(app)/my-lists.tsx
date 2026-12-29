@@ -1,5 +1,5 @@
-import LibraryStageB from '../../components/stageB/LibraryStageB';
+import YouStageB from '../../components/stageB/YouStageB';
 
 export default function MyListsRoute() {
-  return <LibraryStageB />;
+  return <YouStageB />;
 }

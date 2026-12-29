@@ -11,7 +11,7 @@
  * Who gets alerts: people with an opt-in row (person_alerts /
  * season_ready_alerts) who have Premium's extras at the time of the run:
  * Premium, or inside their 14 days, asked of premium_extras_on() through
- * premium_extras_user_ids() (20261226100000). A lapsed subscription, or 14
+ * premium_extras_user_ids() (20261230090000). A lapsed subscription, or 14
  * days over without Premium, keeps its opt-ins and simply stops receiving
  * alerts.
  *

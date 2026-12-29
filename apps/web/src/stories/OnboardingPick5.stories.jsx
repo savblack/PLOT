@@ -73,23 +73,21 @@ export const ThreePicked = {
 export const Loading = { render: () => <Preview loading /> };
 export const LoadFailed = { render: () => <Preview loadFailed /> };
 
-// Five answers unlock Continue; taking one back locks it again.
+// One answer unlocks Continue; taking it back locks it again. There is no number to reach.
 export const UnlocksAtFive = {
   tags: ['interaction-test'],
   render: () => <Preview />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     // One of the two is drawn at a time: the side box on desktop, the foot bar on phones.
-    const continueButton = () => canvas.getByRole('button', { name: /more to go|^Continue$/ });
+    const continueButton = () => canvas.getByRole('button', { name: P.continue });
     await expect(continueButton()).toBeDisabled();
-    for (const title of ['The Quiet Night', 'Quiet Days', 'A Loud Morning', 'Paper Lanterns']) {
-      await userEvent.click(canvas.getByRole('button', { name: P.wantLabel(title), pressed: false }));
-    }
-    await expect(continueButton()).toHaveTextContent(P.moreToGo(1));
     await userEvent.click(canvas.getByRole('button', { name: P.seenLabel('Rainy Sunday') }));
     await expect(continueButton()).toBeEnabled();
-    await expect(continueButton()).toHaveTextContent(P.continue);
-    // The same answer again takes the pick back.
+    await userEvent.click(canvas.getByRole('button', { name: P.wantLabel('The Quiet Night'), pressed: false }));
+    await expect(continueButton()).toBeEnabled();
+    // The same answer again takes a pick back.
+    await userEvent.click(canvas.getByRole('button', { name: P.wantLabel('The Quiet Night') }));
     await userEvent.click(canvas.getByRole('button', { name: P.seenLabel('Rainy Sunday') }));
     await expect(continueButton()).toBeDisabled();
   },

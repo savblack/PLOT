@@ -4,7 +4,6 @@ import { MemoryRouter } from 'react-router-dom';
 import ForYouView from '../components/stageB/ForYouView.jsx';
 import { ONBOARDING_FLOW } from '../copy/onboardingFlow.js';
 import { FOR_YOU } from '@plot/core/copy/forYou.js';
-import { FREE_PLAN } from '@plot/core/copy/freePlan.js';
 import { PLANS_PAGE } from '@plot/core/copy/plansPage.js';
 import { firstSentence, forYouMeta, FOR_YOU_FILTERS } from '@plot/core/forYou.js';
 import { useForYou } from '@plot/core/useForYou.js';
@@ -61,7 +60,7 @@ const memoryStorage = (seed = []) => {
   return { getItem: (k) => map.get(k) ?? null, setItem: (k, v) => { map.set(k, v); } };
 };
 
-function Preview({ mode = 'ready', personal = false, showPersonal = false, readOnly = false, keeps = null, onLocked = null, initialFilter = null }) {
+function Preview({ mode = 'ready', personal = false, showPersonal = false, keeps = null, onLocked = null, initialFilter = null }) {
   const tmdb = useMemo(() => fakeTmdb(mode), [mode]);
   // `keeps`: the free plan keeps this group, and the day's catalog picks are
   // already on the device, so a book is dealt with no request.
@@ -105,7 +104,6 @@ function Preview({ mode = 'ready', personal = false, showPersonal = false, readO
           showPersonal={showPersonal}
           onOpen={() => {}}
           onHome={() => {}}
-          readOnlyNote={readOnly ? FREE_PLAN.readOnly.screen : null}
           onLocked={onLocked}
           art={noArt}
         />
@@ -124,8 +122,6 @@ export default {
 
 export const FirstSession = { render: () => <Preview /> };
 export const Personal = { render: () => <Preview personal showPersonal /> };
-// Movies and TV are read-only on the free plan: nothing here saves.
-export const ReadOnly = { render: () => <Preview personal readOnly /> };
 export const Loading = { render: () => <Preview mode="loading" /> };
 export const Empty = { render: () => <Preview mode="empty" /> };
 export const LoadError = { render: () => <Preview mode="error" /> };
@@ -265,20 +261,6 @@ export const NoLockedControls = {
     await expect(canvas.queryByText(/Premium/)).toBeNull();
     // All, New, Movies, TV, Anime, Books, Games.
     await expect(canvasElement.querySelectorAll('.fy-side button').length).toBe(FOR_YOU_FILTERS.length);
-  },
-};
-
-export const ReadOnlyHidesSaving = {
-  tags: ['interaction-test'],
-  render: () => <Preview readOnly />,
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    await waitFor(() => expect(canvas.getByRole('heading', { name: 'Past Summers' })).toBeInTheDocument());
-    await expect(canvas.queryByRole('button', { name: F.wantLabel('Past Summers') })).toBeNull();
-    await expect(canvas.queryByRole('button', { name: F.seenLabel('Past Summers') })).toBeNull();
-    // Hiding a pick is kept on this device, so it stays.
-    await expect(beside(canvasElement).getByRole('button', { name: F.notForMeLabel('Past Summers') })).toBeInTheDocument();
-    await expect(canvas.getByRole('link', { name: PLANS_PAGE.goPremium.plain })).toBeInTheDocument();
   },
 };
 

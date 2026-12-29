@@ -58,7 +58,7 @@ export const STATUS_LABELS = {
     paused: 'Paused', dropped: "Didn't finish",
   },
   game: {
-    planned: 'Want to play', in_progress: 'Playing', finished: 'Beaten',
+    planned: 'Want to play', in_progress: 'Playing', finished: 'Finished',
     paused: 'Shelved', dropped: 'Dropped',
   },
   anime: {

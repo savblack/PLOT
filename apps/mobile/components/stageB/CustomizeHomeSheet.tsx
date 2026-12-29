@@ -229,17 +229,16 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
 });
 
 /**
- * The "Customize Home" link and its sheet, for a Home page that does not draw
- * the shelves itself: the Get set up page, which used to have no way in until
- * setup was finished or closed. The returning page (HomeShelvesStageB) keeps
- * its own, sharing its useHomeLayout with the shelves it draws.
+ * The Customize Home sheet with everything it needs, for a screen that does
+ * not draw Home's shelves itself: Settings, which is the one way in since
+ * 28 Dec 2026 (Savannah: off the foot of Home, into Settings). It saves
+ * through the same useHomeLayout Home reads, so Home has re-flowed by the time
+ * it is next seen.
  */
-export function CustomizeHomeLink() {
-  const { colors } = useTheme();
+export function CustomizeHomeHost({ open, onClose }: { open: boolean; onClose: () => void }) {
   const router = useRouter();
   const { customLists, profile, userId, refreshProfile, premiumExtras } = useAppData();
   const homeLayout = useHomeLayout({ userId, saved: profile?.home_layout, onPersisted: refreshProfile });
-  const [open, setOpen] = useState(false);
   // A Premium extra: members and the 14 days (core freeType.js premiumExtrasOn).
   const premium = premiumExtras === true;
   const canUpgrade = useLinkOutAllowed(!premium && !!userId);
@@ -248,33 +247,15 @@ export function CustomizeHomeLink() {
   const shelfLabels: Record<string, string> = { weekly: P.weekly.title, streaming: P.streaming.title, anticipated: P.anticipated.title, platforms: P.charts.title };
   if (!userId) return null;
   return (
-    <>
-      <TouchableOpacity
-        style={linkStyles.customize}
-        activeOpacity={0.7}
-        onPress={() => setOpen(true)}
-        hitSlop={{ top: 8, bottom: 8 }}
-        accessibilityRole="button"
-        accessibilityLabel={C.title}
-      >
-        <Text style={[linkStyles.customizeText, { color: colors.textSecondary }]}>{C.title}</Text>
-      </TouchableOpacity>
-      <CustomizeHomeSheet
-        visible={open}
-        onClose={() => setOpen(false)}
-        homeLayout={homeLayout}
-        shelfLabels={shelfLabels}
-        premium={premium}
-        canUpgrade={canUpgrade}
-        lists={lists}
-        onCompare={() => { setOpen(false); router.push(PREMIUM_SETTINGS_PATH as Href); }}
-      />
-    </>
+    <CustomizeHomeSheet
+      visible={open}
+      onClose={onClose}
+      homeLayout={homeLayout}
+      shelfLabels={shelfLabels}
+      premium={premium}
+      canUpgrade={canUpgrade}
+      lists={lists}
+      onCompare={() => { onClose(); router.push(PREMIUM_SETTINGS_PATH as Href); }}
+    />
   );
 }
-
-// The same as the returning page's link (HomeShelvesStageB.tsx).
-const linkStyles = StyleSheet.create({
-  customize: { alignSelf: 'center', minHeight: 44, justifyContent: 'center', paddingHorizontal: spacing.md },
-  customizeText: { fontFamily: fontFamily.sansMedium, fontSize: fontSize.sm },
-});

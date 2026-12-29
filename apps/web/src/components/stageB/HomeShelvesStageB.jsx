@@ -15,10 +15,15 @@ import { DEFAULT_REGION } from '@plot/core/regions.js';
 import { HOME_STAGE_B } from '@plot/core/copy/homeStageB.js';
 import { pickKind } from '@plot/core/onboardingPick5.js';
 import { titleForView } from '@plot/core/navigation.js';
+import { useNews } from '@plot/core/useNews.js';
+import { countNewsShelfSeen } from '@plot/core/news.js';
+import { shortDayMonth } from '@plot/core/date.js';
+import { track, EVENTS } from '../../lib/analytics.js';
 import { useApp } from '../../hooks/useApp.js';
 import { useDiscover } from '../../hooks/useDiscover.js';
-import { usePlatformCharts } from '../../hooks/usePlatformCharts.js';
+import { chartsForServices, usePlatformCharts } from '../../hooks/usePlatformCharts.js';
 import { useShareTitle } from '../../hooks/useShareTitle.js';
+import { useNewsCards } from './useNewsCards.js';
 import HomeShelvesStageBView from './HomeShelvesStageBView.jsx';
 import ReleasesDayDialog from './ReleasesDayDialog.jsx';
 import HomeLayoutSheet from '../HomeLayoutSheet.jsx';
@@ -53,7 +58,7 @@ function weekDays(todayStr) {
  *   navigateTo: (view: string) => void,
  * }} props
  */
-export default function HomeShelvesStageB({ todayStr, events, kinds, hideKids, watchlist, reminders, openPanel, openSearch, navigateTo, canSave = true }) {
+export default function HomeShelvesStageB({ todayStr, events, kinds, hideKids, watchlist, reminders, openPanel, openSearch, navigateTo, onPickServices = undefined, canSave = true }) {
   const { data } = useDiscover();
   const { user, profile, refreshProfile, uiPrefs, customLists, watching, premiumExtras } = useApp();
   // Pins are a Premium extra: members and the 14 days (core freeType.js premiumExtrasOn).
@@ -61,7 +66,18 @@ export default function HomeShelvesStageB({ todayStr, events, kinds, hideKids, w
   // Customize Home: the saved layout is the one the iPhone app reads. Only the
   // four movable shelves are offered here, so a move is counted among them.
   const homeLayout = useHomeLayout({ userId: user?.id, saved: profile?.home_layout, onPersisted: refreshProfile });
-  const [customizing, setCustomizing] = useState(false);
+  // Opened from Settings (the Customize Home row sends ?customize=1), as on
+  // iPhone; Home no longer has a button for it (Savannah, 30 Dec 2026).
+  const [customizing, setCustomizing] = useState(() => typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('customize') === '1');
+  const closeCustomize = () => {
+    setCustomizing(false);
+    // Drop the marker so a refresh does not reopen the sheet.
+    const url = new URL(window.location.href);
+    if (url.searchParams.has('customize')) {
+      url.searchParams.delete('customize');
+      window.history.replaceState(window.history.state, '', `${url.pathname}${url.search}${url.hash}`);
+    }
+  };
   const [pinUpgrade, setPinUpgrade] = useState(false);
   // Pinned shelves (Premium): the viewer's own lists, drawn above the other shelves.
   const pinned = usePinnedShelves({
@@ -79,8 +95,15 @@ export default function HomeShelvesStageB({ todayStr, events, kinds, hideKids, w
   const shelfLabels = { weekly: P.weekly.title, streaming: P.streaming.title, anticipated: P.anticipated.title, platforms: P.charts.title };
   const customizable = stageBShelfOrder(homeLayout.layout).map(id => ({ id, label: shelfLabels[id] }));
   const moveShelf = (id, toIndex) => { const to = stageBMoveIndex(homeLayout.layout, id, toIndex); if (to >= 0) homeLayout.move(id, to); };
-  const platforms = usePlatformCharts();
+  // The default set of charts until services are picked, then only theirs
+  // (Savannah, 27 Dec 2026; the same rule as iPhone).
+  const services = profile?.streaming_providers ?? [];
+  const platforms = chartsForServices(usePlatformCharts(), services);
+  // In the news (off until NEWS_ENABLED: useNews returns nothing).
+  const newsPosts = useNews({ userId: user?.id });
   const { shareTitle } = useShareTitle();
+  // What a news card does is in useNewsCards.js, shared with the profile's Reading list.
+  const { toCard } = useNewsCards({ userId: user?.id, openPanel });
   const [status, setStatus] = useState('');
   const [dayOpen, setDayOpen] = useState(/** @type {{ key: string, label: string } | null} */ (null));
 
@@ -96,8 +119,11 @@ export default function HomeShelvesStageB({ todayStr, events, kinds, hideKids, w
     cinema: tiles(data.cinemaMovies, () => P.captions.movie),
     weekly: tiles(data.weekly, kindWord),
     streaming: tiles(data.streamingMovies, () => P.captions.rentOrBuy),
-    anticipated: tiles(data.anticipatedMovies, () => P.captions.comingSoon),
+    // The day each one opens: the shelf is all movies, so the kind says nothing.
+    anticipated: tiles(data.anticipatedMovies, (item) => shortDayMonth(item.release_date) || P.captions.movie),
   };
+
+  const news = newsPosts.map(toCard);
 
   const pinnedShelves = pinned.shelves.filter(shelf => shelf.kind !== 'person').map(shelf => ({
     key: shelf.key,
@@ -176,11 +202,13 @@ export default function HomeShelvesStageB({ todayStr, events, kinds, hideKids, w
       platforms={platforms}
       cards={itemCards}
       onOpenTitle={(item) => openPanel(item.id, item.media_type, 'home_chart')}
+      onPickServices={services.length === 0 ? onPickServices : undefined}
       slots={stageBShelfSlots(homeLayout.layout)}
       pinned={pinnedShelves}
-      onCustomize={user ? () => setCustomizing(true) : undefined}
+      news={news}
+      onNewsSeen={() => countNewsShelfSeen({ userId: user?.id, posts: newsPosts, track })}
     />
-    {customizing && (
+    {customizing && user && (
       <HomeLayoutSheet
         sections={customizable}
         layout={homeLayout.layout}
@@ -190,7 +218,7 @@ export default function HomeShelvesStageB({ todayStr, events, kinds, hideKids, w
         onNudge={(id, delta) => moveShelf(id, customizable.findIndex(s => s.id === id) + delta)}
         onToggle={(id) => homeLayout.setVisible(id)}
         onReset={homeLayout.resetShelves}
-        onClose={() => setCustomizing(false)}
+        onClose={closeCustomize}
         prefs={uiPrefs.prefs}
         onDensity={uiPrefs.chooseDensity}
         onCardStyle={uiPrefs.chooseCardStyle}

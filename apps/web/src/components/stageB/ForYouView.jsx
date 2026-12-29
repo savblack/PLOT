@@ -110,18 +110,17 @@ function SeenLabel({ feed }) {
   return <span>{kind ? F.doneFor(kind) : F.seen}</span>;
 }
 
-// Beside the pick on desktop. `canSave` false (movies and TV read-only on the
-// free plan) leaves out the two that save; "Not for me" is kept on this device
-// and saves nothing to the account.
-function Actions({ feed, title, canSave, onLocked }) {
+// Beside the pick on desktop. "Not for me" is kept on this device and saves
+// nothing to the account.
+function Actions({ feed, title, onLocked }) {
   const { state } = feed;
   if (state.hidden) return <div className="fy-actions" />;
   const locked = feed.locked && onLocked;
   return (
     <div className="fy-actions">
       {locked && <LockButton title={title} onLocked={onLocked} />}
-      {canSave && !feed.locked && <WantButton feed={feed} title={title} />}
-      {canSave && !feed.locked && (
+      {!feed.locked && <WantButton feed={feed} title={title} />}
+      {!feed.locked && (
         <button type="button" className="btn btn-secondary btn-on-image" onClick={feed.seen} disabled={feed.busy || !!state.seen} aria-label={feed.current?.catalog ? F.doneForLabel(feed.current.item.kind, title) : F.seenLabel(title)}>
           <Icon name="check" size={18} />
           <SeenLabel feed={feed} />
@@ -136,10 +135,10 @@ function Actions({ feed, title, canSave, onLocked }) {
 }
 
 // On the pick itself on phones, where there is no room beside it.
-function RoundActions({ feed, title, canSave }) {
+function RoundActions({ feed, title }) {
   return (
     <div className="fy-round">
-      {canSave && !feed.locked && (
+      {!feed.locked && (
         <button type="button" onClick={feed.seen} disabled={feed.busy} aria-label={feed.current?.catalog ? F.doneForLabel(feed.current.item.kind, title) : F.seenLabel(title)}>
           <span className="fy-round-icon"><Icon name="check" size={20} /></span>
           <SeenLabel feed={feed} />
@@ -153,8 +152,7 @@ function RoundActions({ feed, title, canSave }) {
   );
 }
 
-function Pick({ feed, kinds, meta, overview, showPersonal, onOpen, art, readOnlyNote, onLocked }) {
-  const canSave = !readOnlyNote;
+function Pick({ feed, kinds, meta, overview, showPersonal, onOpen, art, onLocked }) {
   const { current: card, state } = feed;
   const title = card.item.title;
   const poster = artFor(card.item, art, 'w780');
@@ -183,13 +181,12 @@ function Pick({ feed, kinds, meta, overview, showPersonal, onOpen, art, readOnly
         {state.seen && !state.hidden && <RateBox feed={feed} title={title} />}
         {state.hidden && <HiddenBox feed={feed} />}
         {feed.saveFailed && <p className="fy-error" role="alert">{F.saveError}</p>}
-        {!quiet && canSave && !feed.locked && <div className="fy-card-actions"><WantButton feed={feed} title={title} /></div>}
+        {!quiet && !feed.locked && <div className="fy-card-actions"><WantButton feed={feed} title={title} /></div>}
         {!quiet && feed.locked && onLocked && <div className="fy-card-actions"><LockButton title={title} onLocked={onLocked} /></div>}
         {/* On the pick on phones; beside it on desktop. */}
-        {readOnlyNote && <ReadOnlyLine className="read-only-line fy-readonly" text={readOnlyNote} />}
-        {!readOnlyNote && feed.locked && feed.lockedGroup && <ReadOnlyLine className="read-only-line fy-readonly" text={F.locked.line(feed.lockedGroup)} />}
+        {feed.locked && feed.lockedGroup && <ReadOnlyLine className="read-only-line fy-readonly" text={F.locked.line(feed.lockedGroup)} />}
       </div>
-      {!quiet && <RoundActions feed={feed} title={title} canSave={canSave} />}
+      {!quiet && <RoundActions feed={feed} title={title} />}
     </article>
   );
 }
@@ -215,17 +212,12 @@ function Message({ icon, title, body, action, onAction, primary = false }) {
  *   showPersonal: boolean,
  *   onOpen: (item: any) => void,
  *   onHome: () => void,
- *   readOnlyNote?: string | null,
  *   onLocked?: (() => void) | null,
  *   art?: (path: string | null | undefined, size: string) => string | null,
  * }} props  `onLocked` opens the Premium sheet from a pick the free plan does
  *   not keep (`feed.locked`); without it a locked pick shows no saves at all.  `art` turns a poster path into an address; stories pass one that draws nothing.
- *   `readOnlyNote`: movies and TV are read-only on this person's free plan
- *   (FREE_PLAN.readOnly.screen). The buttons that save are left out and the
- *   note is shown once, with its link to the plans.
  */
-export default function ForYouView({ feed, kinds, meta, overview, taste, showPersonal, onOpen, onHome, readOnlyNote = null, onLocked = null, art = posterUrl }) {
-  const canSave = !readOnlyNote;
+export default function ForYouView({ feed, kinds, meta, overview, taste, showPersonal, onOpen, onHome, onLocked = null, art = posterUrl }) {
   const { next, previous, hasNext, hasPrevious } = feed;
 
   // Arrow keys move through the picks, unless the viewer is typing or a dialog is open.
@@ -284,11 +276,10 @@ export default function ForYouView({ feed, kinds, meta, overview, taste, showPer
           <Message title={feed.filter === 'new' ? F.empty.newNone : F.empty.filtered} action={F.empty.showAll} onAction={() => feed.setFilter('all')} />
         ) : (
           <div className="fy-pick" onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
-            <Pick feed={feed} kinds={kinds} meta={meta} overview={overview} showPersonal={showPersonal} onOpen={onOpen} art={art} readOnlyNote={readOnlyNote} onLocked={onLocked} />
+            <Pick feed={feed} kinds={kinds} meta={meta} overview={overview} showPersonal={showPersonal} onOpen={onOpen} art={art} onLocked={onLocked} />
             <div className="fy-beside">
-              <Actions feed={feed} title={card.item.title} canSave={canSave} onLocked={onLocked} />
-              {readOnlyNote && <ReadOnlyLine className="read-only-line" text={readOnlyNote} />}
-              {!readOnlyNote && feed.locked && feed.lockedGroup && <ReadOnlyLine className="read-only-line" text={F.locked.line(feed.lockedGroup)} />}
+              <Actions feed={feed} title={card.item.title} onLocked={onLocked} />
+              {feed.locked && feed.lockedGroup && <ReadOnlyLine className="read-only-line" text={F.locked.line(feed.lockedGroup)} />}
               <p className="fy-moves">
                 <button type="button" onClick={next} disabled={!hasNext} aria-label={F.nextLabel}><span aria-hidden="true">↓</span> {F.next}</button>
                 <button type="button" onClick={previous} disabled={!hasPrevious} aria-label={F.previousLabel}><span aria-hidden="true">↑</span> {F.previous}</button>

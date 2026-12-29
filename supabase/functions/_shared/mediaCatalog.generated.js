@@ -21,7 +21,7 @@ var STATUS_LABELS = {
   game: {
     planned: "Want to play",
     in_progress: "Playing",
-    finished: "Beaten",
+    finished: "Finished",
     paused: "Shelved",
     dropped: "Dropped"
   },

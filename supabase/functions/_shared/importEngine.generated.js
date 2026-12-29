@@ -27,6 +27,8 @@ var defaults = {
   onCustomListChange: void 0,
   onCustomListItemChange: void 0,
   onCustomListVisibility: void 0,
+  onFavourite: void 0,
+  onNewsSave: void 0,
   onFollowRequestDecision: void 0,
   onHistoryRemove: void 0,
   onWatchProgress: void 0,
@@ -169,9 +171,14 @@ var IMPORT_VIEW = {
   accountImportSubtitle: "Import from your account",
   fileImportSubtitle: "Drop your viewing history",
   connectionImportHint: "Connect once to copy your watch history into Plot. This does not turn on automatic or two-way sync.",
-  simklSyncHint: "Connect Simkl to bring your existing history into Plot and keep changes in step when you choose Sync now. Automatic sync is not turned on.",
-  simklConnectedReady: "Simkl is connected. Use Sync now whenever you want to exchange watch history with Plot.",
-  simklSyncedSummary: (imported, existing, pushed) => `${imported} title${imported !== 1 ? "s" : ""} added to Plot${existing ? `, ${existing} already in your history` : ""}. ${pushed} Plot title${pushed !== 1 ? "s" : ""} sent to Simkl.`,
+  // Plot follows Simkl: a sync brings Simkl's watches in and sends nothing back
+  // (26 Dec 2026). Automatic sync is Premium; Sync now is free.
+  simklSyncHint: "Connect Simkl to bring what you\u2019ve watched and plan to watch there into Plot, then catch up whenever you choose Sync now. Automatic sync is part of Premium.",
+  simklConnectedReady: "Simkl is connected. Use Sync now whenever you want to bring in new watches and anything new you plan to watch.",
+  // The watchlist sentence appears only when Simkl's plan-to-watch titles were added.
+  // The last sentence appears only when Simkl has watched titles Plot could not
+  // place. Sync now has no list to show them in; the full import does.
+  simklSyncedSummary: (imported, existing, watchlist = 0, unplaced = 0) => `${imported} title${imported !== 1 ? "s" : ""} added to Plot${existing ? `, ${existing} already in your history` : ""}.${watchlist ? ` ${watchlist} title${watchlist !== 1 ? "s" : ""} added to your watchlist.` : ""}${unplaced ? ` ${unplaced} title${unplaced !== 1 ? "s" : ""} couldn\u2019t be matched. Choose \u201CImport history and watchlist\u201D in Settings to match ${unplaced !== 1 ? "them" : "it"}.` : ""}`,
   // Trakt's Sync now brings in new watches and the watchlist. Changes only go
   // back to Trakt when sending is turned on for the account, so that part of
   // the summary appears only when something was sent.
@@ -2570,6 +2577,8 @@ var FAILED_ACTIONS = Object.freeze({
   HISTORY_UPDATE: "history_update",
   HISTORY_REMOVE: "history_remove",
   HISTORY_CLEAR: "history_clear",
+  FAVOURITE_ADD: "favourite_add",
+  FAVOURITE_REMOVE: "favourite_remove",
   CUSTOM_LIST_CREATE: "custom_list_create",
   CUSTOM_LIST_RENAME: "custom_list_rename",
   CUSTOM_LIST_DELETE: "custom_list_delete",
@@ -2588,6 +2597,9 @@ var FAILED_ACTIONS = Object.freeze({
   PROFILE_UPDATE: "profile_update",
   // "Turn on alerts" on Stage B Home's Get set up card (useHomeSetupAlerts.js).
   HOME_SETUP_ALERTS: "home_setup_alerts",
+  // Saving a news story to the reading list, and taking it off (useReadingList.js).
+  NEWS_POST_SAVE: "news_post_save",
+  NEWS_POST_UNSAVE: "news_post_unsave",
   FOLLOW: "follow",
   // Following or unfollowing an actor or director (usePeopleFollows.js).
   // The Premium refusal is not a failure: it opens the upgrade sheet.
@@ -2631,6 +2643,7 @@ var FAILED_LOADS = Object.freeze({
   CUSTOM_LISTS: "custom_lists",
   HISTORY: "history",
   WATCHING: "watching",
+  FAVOURITES: "favourites",
   MEDIA_LIBRARY: "media_library",
   // One book or game's own page (mediaLibrary.js, loadCatalogItem).
   MEDIA_ITEM: "media_item",
@@ -2819,7 +2832,16 @@ async function writeImportedList({ userId, resolved, onProgress, retry = createI
         source_rating: row.rating ?? null,
         source_rated_at: row.ratedAt || null,
         source_metadata: row.sourceMetadata || null,
-        summary: { tmdb_id: row.tmdbId, media_type: row.mediaType, title: row.tmdbTitle, poster_path: row.posterPath || null }
+        // release_date and genre_ids ride along so a watchlist row is saved like
+        // one saved in the app (import_saved_list reads them when present).
+        summary: {
+          tmdb_id: row.tmdbId,
+          media_type: row.mediaType,
+          title: row.tmdbTitle,
+          poster_path: row.posterPath || null,
+          release_date: /^\d{4}-\d{2}-\d{2}$/.test(row.releaseDate || "") ? row.releaseDate : null,
+          genre_ids: Array.isArray(row.genreIds) ? row.genreIds.filter((id) => Number.isInteger(id) && id > 0) : []
+        }
       }));
     } catch {
       records = null;
@@ -2933,6 +2955,7 @@ function chooseImportMatch(entry, candidateKey) {
     tmdbTitle: match.title || match.name,
     posterPath: match.poster_path ?? null,
     genreIds: genreIdsFromItem(match),
+    releaseDate: match.release_date || match.first_air_date || null,
     duplicateDecision: null
   };
   if (entry.episodeTitle && entry.episodeResolvedFor !== match.id) chosen.episodeNumber = void 0;
@@ -3440,7 +3463,7 @@ function pickBookMatch(entry, results = []) {
 
 // packages/core/features.js
 var INSIGHTS_ENABLED = true;
-var FOLLOWS_ENABLED = false;
+var FOLLOWS_ENABLED = true;
 var CUSTOM_LOOKS_ENABLED = true;
 var PERSON_ALERTS_ENABLED = true;
 var SEASON_READY_ALERTS_ENABLED = false;
@@ -3455,8 +3478,9 @@ var HIDDEN_UPGRADE_REASONS = Object.freeze([
 var HIDDEN_NOTIFICATION_TYPES = Object.freeze([
   ...FOLLOWS_ENABLED ? [] : ["follow_request", "new_follower", "follow_accepted"],
   // Person alerts are made on the device now (type person_work, never in the
-  // table). The paused server job's person_release rows say "today" about a
-  // day long gone, so they stay hidden whatever the switch says.
+  // table). The server job's person_release rows would repeat them (and its
+  // older ones say "today" about a day long gone), so they stay hidden
+  // whatever the switch says.
   "person_release",
   ...SEASON_READY_ALERTS_ENABLED ? [] : ["season_ready"]
 ]);

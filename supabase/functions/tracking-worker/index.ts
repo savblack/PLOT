@@ -7,7 +7,12 @@ import { clientSafeError } from '../_shared/safeError.ts';
 import { trackingRequest, trackingPilotUsers } from '../_shared/trackingApi.ts';
 import { SCREEN_READ_ONLY_MESSAGE } from '../_shared/freeTypeGuard.ts';
 import { decryptToken, encryptToken, refreshAccessToken } from '../_shared/traktAuth.ts';
-import { retryDelay, traktWatchRecord, traktWatchlistRecord } from '../_shared/trackingPolicy.ts';
+import { retryDelay, traktWatchRecord, traktWatchlistRecord, watchlistRecordsWithFacts } from '../_shared/trackingPolicy.ts';
+import { tmdbTitleFacts } from '../_shared/tmdbTitleFacts.ts';
+
+// Time one page may spend asking TMDB about its watchlist titles (up to 100).
+// What is not answered by then is saved without those facts, as before.
+const WATCHLIST_FACTS_MS = 20_000;
 
 /** The account keeps Books, Games or Anime for free: movies and TV cannot be brought in. */
 class ScreenReadOnly extends Error {
@@ -89,8 +94,15 @@ async function runPage(job: Record<string, any>) {
   if (pages != null && (!Number.isSafeInteger(pages) || pages < 0)) throw new Error('Trakt returned invalid pagination.');
   const done = pages == null ? items.length < 100 : checkpoint.page >= pages;
   if (!done && !items.length) throw new Error('Trakt returned an incomplete page.');
-  const records = items.map(item => phase === 'history' ? traktWatchRecord(item, account) :
-    traktWatchlistRecord(item, account, phase === 'watchlist_movies' ? 'movie' : 'show')).filter(Boolean);
+  const parsed = items.map(item => phase === 'history' ? traktWatchRecord(item, account) :
+    traktWatchlistRecord(item, account, phase === 'watchlist_movies' ? 'movie' : 'show')).filter(Boolean) as Array<{ kind: string; summary?: { tmdb_id: unknown; media_type: string } }>;
+  // A watchlist row is saved with its poster, release date and genres, the way
+  // the app saves one. Trakt sends none of them, so TMDB is asked by the id
+  // Trakt gave. History rows are untouched.
+  const records = phase === 'history' ? parsed : watchlistRecordsWithFacts(parsed, await tmdbTitleFacts(
+    parsed.map(record => ({ tmdb_id: Number(record.summary!.tmdb_id), media_type: record.summary!.media_type })),
+    Date.now() + WATCHLIST_FACTS_MS,
+  ));
   // Only remote IDs are used. Missing or unsupported identity is reported as
   // skipped, never resolved by a guessed TMDB title/episode ID.
   checkpoint.page++;

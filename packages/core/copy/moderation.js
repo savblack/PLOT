@@ -53,4 +53,9 @@ export const MODERATION = {
     { id: 'spam',          label: 'Spam' },
     { id: 'other',         label: 'Something else' },
   ],
+  // A username, name, bio or link the server refused to save because it
+  // matched the screened terms (isScreenedTextError in profileFields.js).
+  // Here, not in common.js: common.js is bundled into edge functions, and a
+  // new key there redeploys them for a string they never show.
+  textNotAllowed: 'That isn’t allowed on Plot. Please change it and try again.',
 };

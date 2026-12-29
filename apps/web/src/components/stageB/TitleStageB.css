@@ -56,6 +56,7 @@
   cursor: pointer;
 }
 .tb-round:hover { background: color-mix(in srgb, var(--image-scrim-solid) 75%, transparent); }
+.tb-round--on, .tb-round--on:hover { background: var(--accent-fill); color: var(--on-accent-fill); }
 .tb-round--back svg { transform: rotate(180deg); }
 /* Its z-index stays KebabMenu's own (100): the menu's click-away layer is 99. */
 .tb-hero .kebab-menu-panel { top: calc(100% + 8px); }

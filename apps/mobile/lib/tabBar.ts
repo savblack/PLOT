@@ -7,6 +7,9 @@ import { spacing } from './tokens';
 
 export const TAB_BAR_HEIGHT = 60;
 
+/** The bar's distance from each side of the screen. What sits just above it (Home's describe field) lines up with it. */
+export const TAB_BAR_INSET = spacing.xxl;
+
 /** Bar's offset from the bottom screen edge, given the safe-area bottom inset. */
 export const tabBarBottom = (insetBottom: number) => Math.max(insetBottom - 8, spacing.md);
 

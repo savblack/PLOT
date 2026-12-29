@@ -155,7 +155,7 @@ Optional function secret (off until set):
 
 One-off watch-history imports from Plex and Trakt are Free. Public copy does not list automatic Plex or Trakt sync as a Premium benefit. Plex tokens are handled by `media-sync`; Trakt OAuth tokens are handled by `trakt-sync`. Both are encrypted server-side and are never shown in the browser.
 
-Simkl uses a manual two-way sync: users connect their account, then choose Sync now to exchange movie and TV history. It does not run automatically. Keep the Simkl surfaces disabled until the OAuth application is approved, any required commercial licence is agreed, and the client ID is configured in both apps. Simkl access tokens are encrypted by `simkl-sync` and never exposed to either client.
+Plot follows Simkl: users connect their account, then choose Sync now to bring their Simkl movie and TV history into Plot. Nothing is sent to Simkl. Premium accounts also get automatic sync, which runs when Plot opens (`auto-sync` in `simkl-sync`), never on a timer. Keep the Simkl surfaces disabled until the OAuth application is approved, any required commercial licence is agreed, and the client ID is configured in both apps. Simkl access tokens are encrypted by `simkl-sync` and never exposed to either client.
 
 ```sh
 supabase secrets set PLEX_TOKEN_SECRET=your-long-random-secret

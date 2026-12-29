@@ -1,6 +1,7 @@
 import { usePrivateNotes } from '@plot/core/usePrivateNotes.js';
 import { ArtworkProvider } from '@plot/core/useUserArtwork.js';
 import { isPremiumProfile } from '@plot/core/premium.js';
+import { useSimklAutoSync } from '@plot/core/simklSync.js';
 import { useFreePlan } from '@plot/core/useFreePlan.js';
 import { premiumExtrasOn, premiumExtrasStatus, premiumLooksOn, screenReadOnly as isScreenReadOnly, type FreePlan, type PremiumExtrasStatus, type TypeAccess } from '@plot/core/freeType.js';
 /**
@@ -19,9 +20,11 @@ import { shouldRecheckAccountSession, useAccountSession } from '@plot/core/accou
 import { useAccountValue } from '@plot/core/useAccountValue.js';
 import { premiumTrialPromptKey, PREMIUM_TRIAL_PROMPT_SEEN } from '@plot/core/premiumTrialPrompt.js';
 import { readStorage } from '../lib/storage';
+import { track } from '../lib/analytics';
 import { useCurrentUser } from '../hooks/useCurrentUser';
 import { useWatchlist } from '../hooks/useWatchlist';
 import { useWatching } from '../hooks/useWatching';
+import { useFavorites } from '../hooks/useFavorites';
 import { useCustomLists } from '../hooks/useCustomLists';
 import { useTopLists } from '../hooks/useTopLists';
 import { useHistory } from '../hooks/useHistory';
@@ -38,6 +41,7 @@ interface AppData {
   privateNotes: ReturnType<typeof usePrivateNotes>;
   watchlist: any;
   watching: any;
+  favorites: any;
   customLists: any;
   topLists: any;
   history: any;
@@ -128,9 +132,12 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
     }));
     return () => setRemovalAsker(null);
   }, [screenReadOnly]);
+  // Premium: bring new Simkl watches in when Plot opens or comes back on screen.
+  useSimklAutoSync({ userId, isPremium: !!profile && profile.id === userId && isPremiumProfile(profile), track });
   const watchlist   = useWatchlist(userId);
   const privateNotes = usePrivateNotes(userId);
   const watching    = useWatching(userId);
+  const favorites   = useFavorites(userId, { watching, watchlist });
   const customLists = useCustomLists(userId, { includeShared: SHOW_SHARED_LISTS });
   // Top 5 is hidden with TOP_FIVE_ENABLED (@plot/core/features.js): not read while off.
   const topLists    = useTopLists(TOP_FIVE_ENABLED ? userId : null);
@@ -145,8 +152,8 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
   // object on every render, so this only holds the value steady between
   // renders once they are memoised at the source (packages/core).
   const value = useMemo<AppData>(
-    () => ({ userId, user, profile, refreshProfile, privateNotes, watchlist, watching, customLists, topLists, history, accountValue, screenReadOnly, planAccess, premiumExtras, premiumLooks, premiumStatus, freePlan, freePlanPending }),
-    [userId, user, profile, refreshProfile, privateNotes, watchlist, watching, customLists, topLists, history, accountValue, screenReadOnly, planAccess, premiumExtras, premiumLooks, premiumStatus, freePlan, freePlanPending],
+    () => ({ userId, user, profile, refreshProfile, privateNotes, watchlist, watching, favorites, customLists, topLists, history, accountValue, screenReadOnly, planAccess, premiumExtras, premiumLooks, premiumStatus, freePlan, freePlanPending }),
+    [userId, user, profile, refreshProfile, privateNotes, watchlist, watching, favorites, customLists, topLists, history, accountValue, screenReadOnly, planAccess, premiumExtras, premiumLooks, premiumStatus, freePlan, freePlanPending],
   );
 
   return (

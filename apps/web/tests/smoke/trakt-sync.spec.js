@@ -60,14 +60,17 @@ test('Import page: Sync now and the full history import are both offered', async
 test('Settings: Simkl offers Sync now like Trakt, with the full import as a second choice', async ({ page }) => {
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
-  const actions = await answerSync(page, { json: { ok: true, importedCount: 2, alreadyCount: 1, pushedCount: 0 } }, SIMKL_FUNCTION);
+  const actions = await answerSync(page, { json: { ok: true, importedCount: 2, alreadyCount: 1 } }, SIMKL_FUNCTION);
   await page.goto('/tests/smoke/fixtures/trakt-sync.html?view=settings');
   await page.getByRole('button', { name: 'Open Simkl' }).click();
   const detail = page.getByRole('dialog', { name: 'Simkl' });
   await expect(detail.getByText('Last synced Dec 21')).toBeVisible();
+  // A Free account sees what automatic sync is, and the way to Premium.
+  await expect(detail.getByText(SETTINGS_VIEW.sources.simklAutoPremiumHint)).toBeVisible();
+  await expect(detail.getByRole('button', { name: SETTINGS_VIEW.premium.upgradeButton })).toBeVisible();
   await expect(detail.getByRole('button', { name: SETTINGS_VIEW.sources.importHistory })).toBeVisible();
   await detail.getByRole('button', { name: SETTINGS_VIEW.integrations.syncNow }).click();
-  await expect(detail.getByText(IMPORT_VIEW.simklSyncedSummary(2, 1, 0))).toBeVisible();
+  await expect(detail.getByText(IMPORT_VIEW.simklSyncedSummary(2, 1))).toBeVisible();
   expect(actions).toEqual(['sync']);
   expect(errors).toEqual([]);
 });

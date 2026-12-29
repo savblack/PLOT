@@ -97,6 +97,8 @@ export default function SettingsStageB() {
     const more = settingsStageBMoreSection(rowId);
     if (more) { go(more, { all: FULL.has(more) }); return; }
     switch (rowId) {
+      // Home holds the layout and the sheet, so the row opens it there.
+      case 'customizeHome': navigate('/home?customize=1'); break;
       case 'appearance': if (themesHint) navigate('/settings/themes'); else go('account', { all: true }); break;
       case 'email': go('account', { all: true }); break;
       case 'region': go('viewing'); break;
@@ -138,7 +140,6 @@ export default function SettingsStageB() {
         groups={groups}
         dataGroups={settingsStageBDataGroups()}
         account={{ ...summary, avatarUrl: profile?.avatar_url || null }}
-        onSection={(id) => go(id)}
         // From a section, back to the list. From the list, back to where you came from.
         onBack={() => {
           if (mode !== 'home') go('account');

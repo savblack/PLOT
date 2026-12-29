@@ -61,6 +61,15 @@ test('Most Anticipated keeps only English-origin movies opening after today, at 
   assert.deepEqual(anticipatedMoviesFrom(null, { today: '2026-11-15' }), []);
 });
 
+test('Most Anticipated runs soonest first', () => {
+  const upcoming = [
+    item(1, { release_date: '2027-01-14' }),
+    item(2, { release_date: '2026-12-31' }),
+    item(3, { release_date: '2027-01-01' }),
+  ];
+  assert.deepEqual(anticipatedMoviesFrom(upcoming, { today: '2026-12-28' }).map(movie => movie.id), [2, 3, 1]);
+});
+
 test('Now on Streaming keeps digital releases that also had a cinema release', () => {
   const releases = {
     digital: [

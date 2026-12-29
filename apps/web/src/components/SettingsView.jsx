@@ -20,11 +20,12 @@ import { track, EVENTS } from '../lib/analytics.js';
 import { useCalendar } from '../hooks/useCalendar.js';
 import { useShare } from '../hooks/useShare.js';
 import { deleteAccountAndSignOut } from '../utils/deleteAccount.js';
+import { markAccountDeleted } from '@plot/core/accountDeletedNotice.js';
 import { clearWatchHistory, clearSavedAndWatching } from '@plot/core/userMedia.js';
 import { updateProfile } from '@plot/core/profile.js';
 import { loadLifecycleEmails, setLifecycleEmails } from '@plot/core/lifecycleEmailsStore.js';
 import {
-  AVATAR_MAX_MB, validateAvatarFile, isDuplicateUsernameError,
+  AVATAR_MAX_MB, validateAvatarFile, isDuplicateUsernameError, isScreenedTextError,
 } from '@plot/core/profileFields.js';
 import { fetchUserDataExport, downloadDataExport, downloadCsvExport } from '../utils/exportData.js';
 import { FEEDBACK_MAX, submitFeedback } from '@plot/core/feedback.js';
@@ -51,8 +52,10 @@ import GoPremiumLink from './GoPremiumLink.jsx';
 import SettingsThemeRows from './SettingsThemeRows.jsx';
 import UpgradeSheet from './UpgradeSheet.jsx';
 import PremiumAlertsSettings from './PremiumAlertsSettings.jsx';
-import StreamingAlertsSettings from './StreamingAlertsSettings.jsx';
+import StreamingAlertsSettings, { MutedFilmsSettings } from './StreamingAlertsSettings.jsx';
 import EpisodeAlertsSettings from './EpisodeAlertsSettings.jsx';
+import { SETTINGS_STAGE_B } from '@plot/core/copy/settingsStageB.js';
+import { APP_SHELL } from '@plot/core/copy/appShell.js';
 import ResponsiveDialog from './ResponsiveDialog.jsx';
 import DialogActions from './DialogActions.jsx';
 import ConfirmModal from './ConfirmModal.jsx';
@@ -1370,7 +1373,10 @@ export default function SettingsView() {
           confirmationPhrase: typedPhrase,
           onDeleted: async () => {
             track(EVENTS.ACCOUNT_DELETED, {});
-            window.location.href = '/';
+            // The sign-in page says the account is gone. "/" would leave for the
+            // marketing site, which cannot read this tab's note.
+            markAccountDeleted(globalThis.sessionStorage);
+            window.location.href = '/login';
           },
         });
 
@@ -1479,7 +1485,7 @@ export default function SettingsView() {
     if (chkErr) { setUsernameStatus('error'); return; }
     if (!free) { setUsernameStatus('taken'); return; }
     const { error } = await updateProfile({ userId: user.id, patch: { username: candidate } });
-    if (error) { setUsernameStatus(isDuplicateUsernameError(error) ? 'taken' : 'error'); return; }
+    if (error) { setUsernameStatus(isScreenedTextError(error) ? 'notAllowed' : isDuplicateUsernameError(error) ? 'taken' : 'error'); return; }
     setUsernameDraft(null);
     setUsernameStatus('saved');
     setTimeout(() => setUsernameStatus(null), 2000);
@@ -1503,7 +1509,7 @@ export default function SettingsView() {
     setNameError(null);
     const { error } = await updateProfile({ userId: user.id, patch: { display_name: next } });
     setSavingName(false);
-    if (error) { setNameError(error.message || SETTINGS_VIEW.errors.couldNotUpdateName); return; }
+    if (error) { setNameError(isScreenedTextError(error) ? MODERATION.textNotAllowed : (error.message || SETTINGS_VIEW.errors.couldNotUpdateName)); return; }
     setNameDraft(null);
     refreshProfile();
   };
@@ -1638,12 +1644,13 @@ export default function SettingsView() {
                   <div style={{
                     fontSize: '0.72rem', marginTop: '0.3rem', minHeight: '1rem',
                     color: usernameStatus === 'available' || usernameStatus === 'saved' ? 'var(--accent)'
-                      : usernameStatus === 'taken' || usernameStatus === 'invalid' || usernameStatus === 'error' ? 'var(--danger)'
+                      : usernameStatus === 'taken' || usernameStatus === 'notAllowed' || usernameStatus === 'invalid' || usernameStatus === 'error' ? 'var(--danger)'
                       : 'var(--text-muted)',
                   }}>
                     {usernameStatus === 'checking' && SETTINGS_VIEW.username.checkingAvailability}
                     {usernameStatus === 'available' && SETTINGS_VIEW.username.available}
                     {usernameStatus === 'taken' && SETTINGS_VIEW.username.taken}
+                    {usernameStatus === 'notAllowed' && MODERATION.textNotAllowed}
                     {usernameStatus === 'invalid' && SETTINGS_VIEW.username.formatHint}
                     {usernameStatus === 'saving' && COMMON.saving}
                     {usernameStatus === 'saved' && COMMON.saved}
@@ -1804,7 +1811,8 @@ export default function SettingsView() {
           isPremium={isPremiumProfile(profile)}
           onLocked={(id) => setThemeUpgrade(id)}
           onPreview={() => navigate('/settings/themes')}
-          premiumBadge={<PremiumMark className="settings-premium-mark" />}
+          // A small chip that says the word, as on iPhone (Savannah, 30 Dec 2026).
+          premiumBadge={<span className="settings-premium-chip">{APP_SHELL.premium}</span>}
         />
         {themeUpgrade && <UpgradeSheet reason="themes" family={themeUpgrade} onClose={() => setThemeUpgrade(null)} />}
 
@@ -1878,8 +1886,15 @@ export default function SettingsView() {
         </div>
 
       </div>
-      <StreamingAlertsSettings userId={user?.id} />
-      <EpisodeAlertsSettings userId={user?.id} />
+      {/* One Alerts group for the watchlist and episode switches (Savannah, 29 Dec 2026). */}
+      {user?.id ? (
+        <div className="settings-group">
+          <div className="settings-group-title">{SETTINGS_STAGE_B.groups.alerts}</div>
+          <StreamingAlertsSettings userId={user.id} />
+          <EpisodeAlertsSettings userId={user.id} />
+        </div>
+      ) : null}
+      <MutedFilmsSettings userId={user?.id} />
       {/* People you follow opens Your people (FOLLOWS_ENABLED); the shows list is season-ready alerts. Neither is on yet. */}
       {PERSON_ALERTS_ENABLED && (FOLLOWS_ENABLED || SEASON_READY_ALERTS_ENABLED) && <PremiumAlertsSettings userId={user?.id} isPremium={extrasOn} />}
         </>}
@@ -1924,7 +1939,7 @@ export default function SettingsView() {
           </div>
         )}
 
-      <SettingsSources userId={user?.id} premium={premium} showConfirm={showConfirm} onPremiumGate={() => setPremiumGate('autoImport')} />
+      <SettingsSources userId={user?.id} premium={premium} showConfirm={showConfirm} onPremiumGate={() => setPremiumGate('autoImport')} onSimklAutoSyncGate={() => setPremiumGate('simklAutoSync')} />
 
       {/* Calendar */}
       <div className="settings-group">

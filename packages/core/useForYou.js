@@ -9,7 +9,7 @@ import { useCatalogPicks } from './useCatalogPicks.js';
 import { localDateStr } from './date.js';
 import { getTmdbRegion } from './tmdb.js';
 import {
-  buildForYouDeck, buildForYouFeed, buildForYouNewCards, COMING_UP_COUNT, emptyForYouPrefs, filterForYou, forYouFilterFrom,
+  buildForYouDeck, buildForYouFeed, buildForYouNewCards, passedToBack, COMING_UP_COUNT, emptyForYouPrefs, filterForYou, forYouFilterFrom,
   forYouPrefsKey, FOR_YOU_NEW_DAYS, hideCard, isPersonalPick,
   noteMove, notForMeChips, parseForYouPrefs, RATE_LINGER_MS, serialiseForYouPrefs, showFewerKind, showLessGenre,
   showSwipeHint, starsByTitle, tasteTags, unhideCard,
@@ -150,6 +150,8 @@ export function useForYou({ tmdb, userId, storage, history, watchlist, watching,
 
   /* ── The deck ── */
   const sourcesReady = prefsReady && listsReady && savedReady && trending?.attempt === attempt && mediaReady && !catalog.loading;
+  // The picks a refresh has moved on from, for this visit.
+  const passedRef = useRef(/** @type {Set<string>} */ (new Set()));
   const [deck, setDeck] = useState(/** @type {{ attempt: number, cards: import('./forYou.js').ForYouCard[] } | null} */ (null));
   useEffect(() => {
     if (!sourcesReady || deck?.attempt === attempt) return;
@@ -163,7 +165,7 @@ export function useForYou({ tmdb, userId, storage, history, watchlist, watching,
     // eslint-disable-next-line react-hooks/set-state-in-effect -- dealt once per load, when every source has answered
     setDeck({
       attempt,
-      cards: buildForYouDeck({
+      cards: passedToBack(buildForYouDeck({
         screenCards: buildForYouFeed({
           forYou: recs.forYou,
           because: recs.because,
@@ -177,7 +179,7 @@ export function useForYou({ tmdb, userId, storage, history, watchlist, watching,
         share: catalogShare({ mediaCount: rows.length, screenCount: owned.size }),
         prefs: prefs.value,
         access,
-      }),
+      }), passedRef.current),
     });
     // Dealt from what the sources held when they settled.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -205,7 +207,7 @@ export function useForYou({ tmdb, userId, storage, history, watchlist, watching,
         setFresh({
           attempt,
           region: newRegion,
-          cards: buildForYouNewCards({ movies: data?.movies ?? [], tv: data?.tv ?? [], owned, prefs: prefs.value, today: localDateStr(), access, region: newRegion }),
+          cards: passedToBack(buildForYouNewCards({ movies: data?.movies ?? [], tv: data?.tv ?? [], owned, prefs: prefs.value, today: localDateStr(), access, region: newRegion }), passedRef.current),
         });
       });
     return () => { active = false; };
@@ -275,6 +277,16 @@ export function useForYou({ tmdb, userId, storage, history, watchlist, watching,
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   const reload = useCallback(() => { clearLinger(); setIndex(0); setActed({}); setAttempt(n => n + 1); }, []);
+  // Pull down for new picks: everything shown so far goes to the back of the
+  // next deal (passedToBack), then the sources are read again.
+  const refresh = useCallback(() => {
+    const shown = cards.slice(0, index + 1);
+    for (const card of shown) passedRef.current.add(card.key);
+    track(EVENTS.FOR_YOU_REFRESHED, { filter: filterRef.current, passed: shown.length });
+    setToast(null);
+    reload();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cards, index, reload]);
 
   /* ── Actions ── */
   // A book, game or anime is saved to the library (saveMediaItem reports its
@@ -411,5 +423,6 @@ export function useForYou({ tmdb, userId, storage, history, watchlist, watching,
     undoNotForMe,
     askLess,
     reload,
+    refresh,
   };
 }

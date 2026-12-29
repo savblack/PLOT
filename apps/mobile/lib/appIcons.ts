@@ -5,15 +5,16 @@ import type { ImageSourcePropType } from 'react-native';
 
 type IconOption = { name: string | null; label: string; image: ImageSourcePropType };
 
+// Wordmark icons only, named by colour (Savannah, 29 Dec 2026). The four "mark"
+// icons (the dots) are no longer offered. They stay registered in app.json and
+// in assets/alternate-icons: an installed app that already uses one keeps it
+// until the person picks another, and taking a registered icon out needs a new
+// native build.
 export const APP_ICON_OPTIONS: readonly IconOption[] = [
-  { name: null, label: 'Charcoal wordmark', image: require('../assets/icon.png') },
-  { name: 'MarkCharcoal', label: 'Charcoal icon', image: require('../assets/alternate-icons/MarkCharcoal.png') },
-  { name: 'MarkCream', label: 'Cream icon', image: require('../assets/alternate-icons/MarkCream.png') },
-  { name: 'WordmarkCream', label: 'Cream wordmark', image: require('../assets/alternate-icons/WordmarkCream.png') },
-  { name: 'MarkPink', label: 'Pink icon', image: require('../assets/alternate-icons/MarkPink.png') },
-  { name: 'WordmarkPink', label: 'Pink wordmark', image: require('../assets/alternate-icons/WordmarkPink.png') },
-  { name: 'MarkSage', label: 'Sage icon', image: require('../assets/alternate-icons/MarkSage.png') },
-  { name: 'WordmarkSage', label: 'Sage wordmark', image: require('../assets/alternate-icons/WordmarkSage.png') },
+  { name: null, label: 'Charcoal', image: require('../assets/icon.png') },
+  { name: 'WordmarkCream', label: 'Cream', image: require('../assets/alternate-icons/WordmarkCream.png') },
+  { name: 'WordmarkPink', label: 'Pink', image: require('../assets/alternate-icons/WordmarkPink.png') },
+  { name: 'WordmarkSage', label: 'Sage', image: require('../assets/alternate-icons/WordmarkSage.png') },
 ];
 
 type IconModule = typeof import('expo-alternate-app-icons');

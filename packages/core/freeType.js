@@ -308,7 +308,7 @@ export function premiumLooksOn(isPremium, plan, { planPending = false } = {}) {
  * shelves (homeLayout.js visibleHomePins), lists past the free five
  * (premium.js canCreateCustomList), following people and their alerts, the
  * live calendar feed, and the smart lists weekly roll-up. The database asks
- * the same question in premium_extras_on() (20261226100000), so its policies,
+ * the same question in premium_extras_on() (20261230090000), so its policies,
  * the calendar feed and the alert sweeps agree with the apps.
  *
  * When the 14 days end without Premium it answers false, and each extra falls

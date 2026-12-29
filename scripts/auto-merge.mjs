@@ -64,9 +64,10 @@ const REQUIRED = [
 
 /**
  * Whether one Actions run of the CI file vouches for this PR. A pull_request
- * run uses the workflow file of its BASE branch, so a second PR with the same
- * head and a decoy base (whose ci.yml just exits 0) would produce a green run
- * for the same commit. So a pull_request run counts only when it belongs to
+ * run uses the workflow file from the PR's merge commit (its head merged into
+ * its base), not from the head alone, so a second PR with the same head and a
+ * decoy base (whose ci.yml just exits 0) would produce a green run for the
+ * same commit. So a pull_request run counts only when it belongs to
  * this PR against main, and a push run only when it is a push to main.
  * workflow_dispatch and the like never count: anyone with write access can
  * start those.

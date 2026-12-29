@@ -22,7 +22,7 @@ async function setup(page, onboardingComplete = true) {
     const url = route.request().url();
     if (url.includes('/auth/v1/user')) return route.fulfill({ json: { id: userId, role: 'authenticated' } });
     if (url.includes('/rest/v1/profiles')) return route.fulfill({ json: { id: userId, onboarding_complete: onboardingComplete, username: 'import-recovery-test', region: 'US' } });
-    if (url.includes('/rest/v1/lists')) return route.fulfill({ json: { id: 'import-test-list', user_id: userId, name: '__watchlist__' } });
+    if (url.includes('/rest/v1/lists')) return route.fulfill({ json: { id: 'import-test-list', user_id: userId, name: 'Watchlist' } });
     return route.fulfill({ json: [] });
   });
 }
@@ -44,7 +44,9 @@ test('a bad Letterboxd file keeps the reminder and a full export can be retried'
   await input.setInputFiles({ name: 'diary.csv', mimeType: 'text/csv', buffer: Buffer.from('unexpected,columns\ninvalid,file') });
   await expect(page.getByText(/Couldn.t parse this file/)).toBeVisible();
   expect(await page.evaluate(key => !!localStorage.getItem(key), reminderKey)).toBe(true);
-  const archive = zipSync(Object.fromEntries(['diary', 'watched', 'watchlist'].map(name => [`${name}.csv`, strToU8(fixture(name))])));
+  // A timestamp whose DOS time byte is a quote (0x22), the case that once
+  // made a ZIP upload silently do nothing (core importListChoiceNeeded).
+  const archive = zipSync(Object.fromEntries(['diary', 'watched', 'watchlist'].map(name => [`${name}.csv`, strToU8(fixture(name))])), { mtime: new Date(2026, 11, 26, 4, 1, 4) });
   await input.setInputFiles({ name: 'letterboxd-export.zip', mimeType: 'application/zip', buffer: Buffer.from(archive) });
   await expect(page.getByText('Christine', { exact: true })).toBeVisible();
   await expect(page.getByText('Summer with Monika', { exact: true }).first()).toBeVisible();

@@ -29,6 +29,8 @@ test('getConfig starts with the documented defaults', () => {
     onCustomListChange: undefined,
     onCustomListItemChange: undefined,
     onCustomListVisibility: undefined,
+    onFavourite: undefined,
+    onNewsSave: undefined,
     onFollowRequestDecision: undefined,
     onHistoryRemove: undefined,
     onWatchProgress: undefined,

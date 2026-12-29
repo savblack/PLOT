@@ -17,7 +17,7 @@ const colorTokens = [
   ['--text-muted', 'Muted text', 'Metadata, hints, timestamps, and quiet counters.'],
   ['--border', 'Standard border', 'Separates structural surfaces without heavy outlines.'],
   ['--border-strong', 'Strong border', 'Higher-contrast separator for overlays, focused inputs, and modals.'],
-  ['--accent', 'Accent', 'Spent sparingly — consequential actions (save, delete, logout) and small hierarchy cues (save) only. Never decoration.'],
+  ['--accent', 'Accent', 'Spent sparingly — consequential actions (save, delete, logout) and small hierarchy cues (favorite, save) only. Never decoration.'],
   ['--accent-dim', 'Accent dim', 'Tinted accent fill for the few accented states (save confirmation, selected). Not a background color.'],
   ['--danger', 'Danger', 'Destructive actions, error states, and delete confirmations.'],
   ['--danger-dim', 'Danger dim', 'Danger background tint for warning banners and error input fills.'],
@@ -55,7 +55,7 @@ const spacingScale = [
 ];
 
 const accentRules = [
-  ['Actions and controls', 'Save, active tabs or indicators, and focus / hover states on interactive controls.'],
+  ['Actions and controls', 'Save, favorite, active tabs or indicators, and focus / hover states on interactive controls.'],
   ['Delete, remove and sign out are red', 'A control that takes something away uses the danger red, not pink: the confirm button in an "are you sure?" pop-up and the Sign out hover.'],
   ['Selection and progress', 'Selected filters and provider cards, onboarding / import / watching progress, completion, calendar today / selected days, and the EPG now line / active program.'],
   ['Status and hierarchy', 'List, profile, settings, featured, and chart status cues: ranks, official labels, Premium / public-list badges, and Discover hero actions.'],
@@ -722,7 +722,7 @@ export default function DesignSystemPage() {
             </div>
             <div className="ds-modal-demos">
               <div className="ds-modal-card">
-                <p className="ds-modal-title">Save to My List?</p>
+                <p className="ds-modal-title">Save to Watchlist?</p>
                 <p className="ds-modal-message">This title will appear in your saved list.</p>
                 <div className="ds-modal-actions">
                   <button className="btn btn-text ds-modal-btn">Cancel</button>

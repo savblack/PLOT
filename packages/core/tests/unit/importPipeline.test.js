@@ -324,6 +324,9 @@ test('identically titled remakes require explicit selection and preserve every w
   assert.equal(records[0].status, 'unmatched');
   const { chooseImportMatch } = await import('../../importPipeline.js');
   assert.equal(chooseImportMatch(records[0], `movie:${results[0].id}`).status, 'matched');
+  // The matched row keeps TMDB's date, so an imported watchlist title is saved with it.
+  assert.equal(chooseImportMatch(records[0], `movie:${results[0].id}`).releaseDate, results[0].release_date || results[0].first_air_date || null);
+  assert.match(results[0].release_date || results[0].first_air_date, /^\d{4}-\d{2}-\d{2}$/);
   assert.equal(chooseImportMatch(records[0], 'movie:not-in-response').status, 'unmatched');
 });
 

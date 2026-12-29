@@ -18,13 +18,13 @@ import { createInMemorySupabase } from '../support/inMemorySupabase.js';
 
 test('an injected client is what core reaches through the supabase proxy', async () => {
   const injected = createInMemorySupabase({
-    tables: { lists: [{ id: 'list-1', user_id: 'u1', name: 'My List' }] },
+    tables: { lists: [{ id: 'list-1', user_id: 'u1', name: 'Watchlist' }] },
   });
   configure({ supabaseClient: injected });
 
   const { data } = await supabase.from('lists').select('id').eq('user_id', 'u1').maybeSingle();
 
-  assert.deepEqual(data, { id: 'list-1', user_id: 'u1', name: 'My List' });
+  assert.deepEqual(data, { id: 'list-1', user_id: 'u1', name: 'Watchlist' });
 });
 
 test('injecting a different client replaces the previous one', async () => {

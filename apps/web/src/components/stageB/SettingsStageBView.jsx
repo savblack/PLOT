@@ -3,10 +3,11 @@
 // so Storybook can draw every state with a made-up account.
 // Shown at /settings.
 //
-// Desktop: the sections down the left, and one section's cards beside them.
-// A phone: every card in one list, and a tap opens one screen at a time with
-// a way back. Which cards and rows there are is decided in
-// @plot/core/settingsStageB.js.
+// Every card in one list, and a tap opens one screen at a time with a way
+// back, at every width (Savannah, 30 Dec 2026: the website matches the iPhone
+// app's single list; the menu of sections down the left on desktop is gone).
+// A wide window keeps the list in a centered column. Which cards and rows
+// there are is decided in @plot/core/settingsStageB.js.
 //
 // The frames draw Account and Your data. The other sections, and the editors
 // behind Email, Region and Appearance, are the live Settings sections, handed
@@ -14,7 +15,7 @@
 //
 // Mobile: apps/mobile/app/(app)/settings.tsx (still the live layout).
 import { SETTINGS_STAGE_B } from '@plot/core/copy/settingsStageB.js';
-import { SETTINGS_STAGE_B_SECTIONS, settingsStageBForWidth, settingsStageBMode, settingsStageBPhoneTitle } from '@plot/core/settingsStageB.js';
+import { settingsStageBForWidth, settingsStageBMode, settingsStageBPhoneTitle } from '@plot/core/settingsStageB.js';
 import { useWide } from '../../hooks/useWide.js';
 import Avatar from '../Avatar.jsx';
 import Icon from '../Icon.jsx';
@@ -76,7 +77,6 @@ function Group({ group, onRow, onToggle }) {
  *   groups: import('@plot/core/settingsStageB.js').SettingsStageBGroup[],
  *   dataGroups?: import('@plot/core/settingsStageB.js').SettingsStageBGroup[],
  *   account: { name: string, line: string, avatarUrl?: string | null },
- *   onSection: (id: import('@plot/core/settingsStageB.js').SettingsSectionId) => void,
  *   onBack: () => void,
  *   onRow: (rowId: string) => void,
  *   onToggle: (rowId: string) => void,
@@ -89,54 +89,42 @@ function Group({ group, onRow, onToggle }) {
  *   all: the section as Settings has it today, in full.
  *   groups: the cards on the first screen; dataGroups: the ones under the import list.
  *   imports: Import your history (ImportsStageB). live: the live Settings section.
- *   wide: desktop layout. Read from the window when not given.
+ *   wide: a wide window, so the list sits in a centered column. Read from the window when not given.
  */
-export default function SettingsStageBView({ section, all = false, groups, dataGroups = [], account, onSection, onBack, onRow, onToggle, onSummary, imports = null, live = null, error = null, wide }) {
+export default function SettingsStageBView({ section, all = false, groups, dataGroups = [], account, onBack, onRow, onToggle, onSummary, imports = null, live = null, error = null, wide }) {
   const windowWide = useWide();
-  const desktop = wide ?? windowWide;
-  const width = desktop ? 'desktop' : 'phone';
+  const column = wide ?? windowWide;
   const mode = settingsStageBMode({ section, all });
+  // The rows are the one-list ("phone") set at every width.
+  const cards = (list) => settingsStageBForWidth(list, 'phone').map(group => <Group key={group.id} group={group} onRow={onRow} onToggle={onToggle} />);
   return (
-    <div className={`st-page st-page--${mode}${desktop ? ' st-page--wide' : ''}`}>
+    <div className={`st-page st-page--${mode}${column ? ' st-page--wide' : ''}`}>
       <div className="st-head">
-        {!desktop && (
-          <button type="button" className="st-back" onClick={onBack} aria-label={C.back}>
-            <Icon name="chevronRight" size={20} className="st-flip" />
-          </button>
-        )}
-        <h1 className="st-heading">{desktop ? C.title : settingsStageBPhoneTitle({ section, all })}</h1>
+        <button type="button" className="st-back" onClick={onBack} aria-label={C.back}>
+          <Icon name="chevronRight" size={20} className="st-flip" />
+        </button>
+        <h1 className="st-heading">{settingsStageBPhoneTitle({ section, all })}</h1>
       </div>
       <div className="st-body">
-        {desktop && (
-          <nav className="st-sections" aria-label={C.navigation}>
-            {SETTINGS_STAGE_B_SECTIONS.map(item => (
-              <button key={item.id} type="button" className="st-section" aria-current={item.id === section ? 'page' : undefined} onClick={() => onSection(item.id)}>
-                {item.label}
-              </button>
-            ))}
-          </nav>
-        )}
         <div className="st-panel">
           {error && <p className="st-error" role="alert">{error}</p>}
           {mode === 'home' && (
             <>
-              {!desktop && (
-                <button type="button" className="st-summary" onClick={onSummary} aria-label={C.openAccount}>
-                  <Avatar src={account.avatarUrl} name={account.name} size={40} tone="raised" />
-                  <span className="st-summary-text">
-                    <span className="st-summary-name">{account.name}</span>
-                    {account.line && <span className="st-summary-line">{account.line}</span>}
-                  </span>
-                  <Icon name="chevronRight" size={18} className="st-chevron" />
-                </button>
-              )}
-              {settingsStageBForWidth(groups, width).map(group => <Group key={group.id} group={group} onRow={onRow} onToggle={onToggle} />)}
+              <button type="button" className="st-summary" onClick={onSummary} aria-label={C.openAccount}>
+                <Avatar src={account.avatarUrl} name={account.name} size={40} tone="raised" />
+                <span className="st-summary-text">
+                  <span className="st-summary-name">{account.name}</span>
+                  {account.line && <span className="st-summary-line">{account.line}</span>}
+                </span>
+                <Icon name="chevronRight" size={18} className="st-chevron" />
+              </button>
+              {cards(groups)}
             </>
           )}
           {mode === 'imports' && (
             <>
               {imports}
-              {settingsStageBForWidth(dataGroups, width).map(group => <Group key={group.id} group={group} onRow={onRow} onToggle={onToggle} />)}
+              {cards(dataGroups)}
             </>
           )}
           {mode === 'live' && <div className="st-live">{live}</div>}

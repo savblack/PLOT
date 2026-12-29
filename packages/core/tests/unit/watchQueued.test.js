@@ -33,6 +33,8 @@ test('a listener that throws does not stop the others or the save', () => {
 
 test('calendar saves stay on their surface while ordinary saves open a panel', () => {
   assert.equal(shouldOpenPendingWatchPanel(CALENDAR_SUGGESTIONS_SOURCE), false);
+  // A Home shelf bookmark saves and stays on Home.
+  assert.equal(shouldOpenPendingWatchPanel('home_shelf'), false);
   assert.equal(shouldOpenPendingWatchPanel('in_app'), true);
   assert.equal(shouldOpenPendingWatchPanel(undefined), true);
 });

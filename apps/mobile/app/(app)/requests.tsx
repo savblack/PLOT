@@ -33,6 +33,9 @@ function RequestsScreenBody() {
   // A follow request is a surface Guideline 1.2 names explicitly: it is how an
   // unwanted account reaches someone who has never interacted with them.
   const blocks = useBlocks(userId);
+  // A person blocked from this screen leaves it at once. Blocking removes
+  // their request on the server, but `requests` was read before that.
+  const shown = requests.filter((r: FollowRequester) => !blocks.isBlocked(r.follower_id));
 
   return (
     <View style={[styles.screen, { paddingTop: insets.top }]}>
@@ -46,10 +49,10 @@ function RequestsScreenBody() {
 
         {loading ? (
           <Loader fill={false} />
-        ) : requests.length === 0 ? (
+        ) : shown.length === 0 ? (
           <EmptyState title={PROFILE_PRIVACY.followRequestsEmptyTitle} body={PROFILE_PRIVACY.followRequestsEmptyBody} />
         ) : (
-          requests.map((r: FollowRequester) => (
+          shown.map((r: FollowRequester) => (
             <RequestRow key={r.follower_id} req={r} onApprove={() => approve(r.follower_id)} onDecline={() => decline(r.follower_id)} colors={colors} styles={styles} viewerId={userId} blocks={blocks} />
           ))
         )}

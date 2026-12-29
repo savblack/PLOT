@@ -15,13 +15,15 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
-  libraryFilterCount, libraryFiltersAppliedProps, libraryGenres, libraryKinds, libraryListCard, libraryPage, libraryPageUnderPickUp, libraryPrefsKey,
+  libraryFavorites, libraryFilterCount, libraryFiltersAppliedProps, libraryGenres, libraryKinds, libraryListCard, libraryPage, libraryPageUnderPickUp, libraryPrefsKey,
   libraryServiceCandidates, libraryShelvesWithMedia, parseLibraryPrefs, sameLibraryFilters, LIBRARY_TABS_B, NO_LIBRARY_FILTERS,
 } from '@plot/core/libraryStageB.js';
 import { collectionPath, customListKey } from '@plot/core/listCollections.js';
 import { canTrack } from '@plot/core/freeType.js';
 import { canCreateCustomList } from '@plot/core/premium.js';
-import { INSIGHTS_ENABLED, MEDIA_CATALOG_ENABLED } from '@plot/core/features.js';
+import { FAVOURITES_ENABLED, INSIGHTS_ENABLED, MEDIA_CATALOG_ENABLED } from '@plot/core/features.js';
+import { favoriteWords } from '@plot/core/spelling.js';
+import { useNewsCards } from './useNewsCards.js';
 import { insightsTypeKey } from '@plot/core/insights.js';
 import { mediaItemPath } from '@plot/core/navigation.js';
 import { DEFAULT_REGION } from '@plot/core/regions.js';
@@ -52,7 +54,7 @@ const getTVDetails = (id) => tmdb.getTVDetails(id);
 const KINDS = libraryKinds({ mediaCatalog: MEDIA_CATALOG_ENABLED });
 
 export default function LibraryStageB() {
-  const { openPanel, watchlist, watching, history, customLists, profile, user, screenReadOnly, planAccess, premiumExtras } = useApp();
+  const { openPanel, watchlist, watching, history, favorites, customLists, profile, user, screenReadOnly, planAccess, premiumExtras } = useApp();
   // The kinds their free plan has made read-only get a quiet tag on their chip.
   const readOnlyKinds = KINDS.filter(id => id !== 'all' && !canTrack(planAccess, id));
   const navigate = useNavigate();
@@ -109,6 +111,12 @@ export default function LibraryStageB() {
   const page = useMemo(
     () => libraryPage(shelves, { kind, query, filters, sort: prefs.sort, available: services.available }),
     [shelves, kind, query, filters, prefs.sort, services.available],
+  );
+  const { toCard, readingList } = useNewsCards({ userId: user?.id, openPanel, source: 'reading_list' });
+  // The Favorites shelf: the same chip, search, filters and sort, without the services lookup.
+  const favoriteItems = useMemo(
+    () => (FAVOURITES_ENABLED ? libraryFavorites(favorites?.favorites, { kind, query, filters, sort: prefs.sort }) : []),
+    [favorites?.favorites, kind, query, filters, prefs.sort],
   );
   // The Genre filter offers only genres a title here carries.
   const { genres } = useGenres();
@@ -202,6 +210,8 @@ export default function LibraryStageB() {
         onClear={() => { setFilters(NO_LIBRARY_FILTERS); setQuery(''); }}
         page={shownPage}
         saved={{ want: shelves.want.length, watching: shelves.watching.length, watched: shelves.watched.length }}
+        readingList={readingList.map(toCard)}
+        favorites={FAVOURITES_ENABLED ? { title: favoriteWords(profile?.region).plural, items: favoriteItems, none: !screenReadOnly && favorites?.loading === false && (favorites?.favorites?.length ?? 0) === 0 } : null}
         lists={lists}
         pickUp={pickUp}
         insights={insights}

@@ -126,9 +126,9 @@ export default function MediaItemView({ itemId }: { itemId: string }) {
             {!item.cover_url && <View style={styles.blank}><Text style={styles.initial}>{String(item.title).charAt(0).toUpperCase()}</Text></View>}
           </PosterArt>
           <View style={styles.info}>
-            {!!kindLabel && <Tag label={kindLabel} style={styles.tag} />}
+            {/* No kind chip (Savannah, 27 Dec 2026): the kind leads the line under the title, as on a movie's page. */}
             <Text style={styles.title} accessibilityRole="header">{item.title}</Text>
-            <Text style={styles.meta}>{[year, ...credits].filter(Boolean).join(' · ')}</Text>
+            <Text style={styles.meta}>{[kindLabel, year, ...credits].filter(Boolean).join(' · ')}</Text>
             {facts.length > 0 && <Text style={styles.meta}>{facts.join(' · ')}</Text>}
           </View>
         </View>
@@ -267,7 +267,6 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
   head: { flexDirection: 'row', gap: spacing.lg, alignItems: 'flex-start' },
   info: { flex: 1, minWidth: 0 },
-  tag: { alignSelf: 'flex-start' },
   blank: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, alignItems: 'center', justifyContent: 'center' },
   initial: { fontFamily: fontFamily.display, fontSize: fontSize.hero, color: colors.textMuted },
   title: { marginTop: spacing.sm, marginBottom: spacing.xs, fontFamily: fontFamily.display, fontSize: fontSize.xxl, lineHeight: 30, color: colors.textPrimary },

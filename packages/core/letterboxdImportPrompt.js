@@ -60,3 +60,20 @@ export function letterboxdLeaveDecision(visit) {
   if (!visit || visit.reported || visit.uploaded || visit.exportOpened) return null;
   return LETTERBOXD_IMPORT_ABANDON.LEFT;
 }
+
+/** Whether the "Finish your Letterboxd import" reminder still has work to
+ * point at. A Letterboxd import queued since the reminder was left (on this
+ * device or another) means the files went in, so the reminder is done, even
+ * if this device never cleared it. A cancelled one does not count. Device and
+ * server clocks can disagree, so a job up to a minute "before" the start
+ * still counts as after it.
+ * @param {LetterboxdImportPrompt | null | undefined} prompt
+ * @param {ReadonlyArray<{ source?: string, status?: string, created_at?: string | null }>} [jobs]  import_jobs rows
+ * @returns {boolean}
+ */
+export function letterboxdImportPromptOpen(prompt, jobs = []) {
+  if (!prompt) return false;
+  const since = prompt.startedAt - 60_000;
+  return !jobs.some(job => job.source === 'letterboxd' && job.status !== 'cancelled'
+    && Date.parse(job.created_at || '') >= since);
+}
