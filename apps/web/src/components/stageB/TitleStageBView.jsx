@@ -45,7 +45,7 @@ function DetailPeople({ people, actions }) {
   );
 }
 
-function Hero({ title, share, menu, onBack }) {
+function Hero({ title, share, menu, favorite = null, onBack }) {
   return (
     <header className="tb-hero">
       {title?.backdrop && <img className="tb-hero-art" src={title.backdrop} alt="" />}
@@ -55,6 +55,13 @@ function Hero({ title, share, menu, onBack }) {
           <Icon name="chevronRight" size={20} />
         </button>
         <div className="tb-hero-actions">
+          {/* The heart beside Share (Savannah, 29 Dec 2026), the same place as on iPhone.
+              It takes the accent once the title is a favorite. */}
+          {favorite && (
+            <button type="button" className={`tb-round${favorite.on ? ' tb-round--on' : ''}`} onClick={favorite.onToggle} aria-label={favorite.label} aria-pressed={favorite.on}>
+              <Icon name="heart" size={20} filled={favorite.on} />
+            </button>
+          )}
           {share && (
             <button type="button" className="tb-round" onClick={share.onShare} aria-label={share.copied ? T.copied : T.share}>
               <Icon name={share.copied ? 'check' : 'upload'} size={20} />
@@ -433,6 +440,7 @@ export function TitleReviewDialog({ review, saving = false, error = '', onSave, 
  *   title?: { name: string, kind: import('@plot/core/titleStageB.js').TitleKind, facts: string, backdrop: string | null, genres: string[], overview: string },
  *   share?: { onShare: () => void, copied: boolean } | null,
  *   menu?: Array<{ label: string, onClick: () => void, danger?: boolean }>,
+ *   favorite?: { on: boolean, label: string, onToggle: () => void } | null,
  *   status?: {
  *     value: import('@plot/core/titleStageB.js').TitleStatus, isMovie: boolean, readOnly: boolean, busy: boolean, error: string,
  *     rating: number, publicProfile?: boolean,
@@ -465,11 +473,11 @@ export function TitleReviewDialog({ review, saving = false, error = '', onSave, 
  *   pageRef?: import('react').Ref<HTMLDivElement>,
  * }} props  `episodes` is null for a movie. `status.writing` is titleWritingBoxes' answer (null signed out: no boxes); `status.publicProfile` picks who the review is visible to. `alerts` is the alert cards under the episodes (TitleStageB.jsx).
  */
-export default function TitleStageBView({ state, closing = false, onBack, onRetry, title, share = null, menu = [], status, details = [], cast = [], people = null, watch, episodes = null, similar, alerts = null, trailer = null, pageRef }) {
+export default function TitleStageBView({ state, closing = false, onBack, onRetry, title, share = null, menu = [], favorite = null, status, details = [], cast = [], people = null, watch, episodes = null, similar, alerts = null, trailer = null, pageRef }) {
   const ready = state === 'ready' && title;
   return (
     <div ref={pageRef} className={`tb-page${closing ? ' is-closing' : ''}`} role="region" aria-label={ready ? title.name : T.loading} tabIndex={-1}>
-      <Hero title={ready ? title : null} share={ready ? share : null} menu={ready ? menu : []} onBack={onBack} />
+      <Hero title={ready ? title : null} share={ready ? share : null} menu={ready ? menu : []} favorite={ready ? favorite : null} onBack={onBack} />
 
       {state === 'loading' && <div className="tb-content tb-content--wait" role="status" aria-label={T.loading}><span className="tb-wait" /><span className="tb-wait tb-wait--short" /></div>}
 

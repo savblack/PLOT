@@ -357,6 +357,7 @@ export default function TitleStageB({ itemId, itemType, initialListOpen = false,
           overview: details.overview || '',
         } : undefined}
         share={{ onShare: () => shareTitle({ tmdbId: itemId, mediaType: itemType, title: name }), copied }}
+        favorite={FAVOURITES_ENABLED && (!screenReadOnly || isFavorite) ? { on: isFavorite, label: isFavorite ? favoriteLabels.un : favoriteLabels.noun, onToggle: () => favorites.toggleFavorite(item) } : null}
         menu={menu}
         status={{
           value: status,

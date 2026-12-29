@@ -206,7 +206,7 @@ function InsightsCard({ insights, art }) {
  *   page: ReturnType<typeof import('@plot/core/libraryStageB.js').libraryPage>,
  *   saved: { want: number, watching: number, watched: number },
  *   lists: { id: string, name: string, count: number, covers: string[] }[],
- *   favorites?: null | { title: string, items: any[] },
+ *   favorites?: null | { title: string, items: any[], none?: boolean },
  *   pickUp?: null | { title: string, posterPath: string | null, season: number, episode: number, progress: number, onOpen: () => void, onShare: () => void },
  *   insights?: null | { artPath: string | null, typeName: string | null, counts: { label: string, count: number }[], onOpen: () => void },
  *   services?: null | { checking: boolean, checked: number, total: number, hasMore: boolean, onMore: () => void },
@@ -271,6 +271,13 @@ export default function LibraryStageBView({
           </section>
         )))}
         {insights && !narrowed && <InsightsCard insights={insights} art={art} />}
+        {/* No favorites at all yet: the heading and one line saying how (Savannah, 29 Dec 2026). */}
+        {favorites?.none && !narrowed && (
+          <section className="hb-shelf" aria-labelledby="lb-shelf-favorites-none">
+            <h2 id="lb-shelf-favorites-none" className="hb-shelf-title">{favorites.title}</h2>
+            <p className="lb-favorites-hint"><Icon name="heart" size={18} filled />{PG.favoritesEmpty}</p>
+          </section>
+        )}
         {favorites && favorites.items.length > 0 && (
           <section className="hb-shelf" aria-labelledby="lb-shelf-favorites">
             <RowHead id="lb-shelf-favorites" title={favorites.title} sub={titleCount(favorites.items.length)} />

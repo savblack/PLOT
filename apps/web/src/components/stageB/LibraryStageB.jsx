@@ -208,7 +208,7 @@ export default function LibraryStageB() {
         onClear={() => { setFilters(NO_LIBRARY_FILTERS); setQuery(''); }}
         page={shownPage}
         saved={{ want: shelves.want.length, watching: shelves.watching.length, watched: shelves.watched.length }}
-        favorites={FAVOURITES_ENABLED ? { title: favoriteWords(profile?.region).plural, items: favoriteItems } : null}
+        favorites={FAVOURITES_ENABLED ? { title: favoriteWords(profile?.region).plural, items: favoriteItems, none: !screenReadOnly && favorites?.loading === false && (favorites?.favorites?.length ?? 0) === 0 } : null}
         lists={lists}
         pickUp={pickUp}
         insights={insights}

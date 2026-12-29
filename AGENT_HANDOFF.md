@@ -386,3 +386,11 @@ Savannah picked A and C from `mockups/favorites-visible.html` (thread storage).
 - PLOT Staging: `news-refresh` was never deployed there, so `news_posts` was empty and Home drew no news shelf. Deployed it with `pnpm run supabase:staging -- functions deploy news-refresh --use-api` and, with Savannah's yes, ran `select public.run_news_refresh()` once: 30 stories, 17 published. The daily job (21:50 UTC) keeps it filled.
 
 Checks: mobile `tsc` clean; `pnpm run check` exit 0 (127 warnings, main's baseline); `copy:check` pass (1621); `test:unit` 864 + 2394 + 159 pass. NOT seen on the simulator: the heart, the empty line, the news shelf (Savannah was using it; the files are copied to the simulator worktree and the live server `bzuykjzzi` is up until about 20:30).
+
+## Website matches iPhone on Favorites (29 Dec, about 19:45)
+
+- `apps/web/src/components/stageB/TitleStageBView.jsx` `Hero`: `favorite` prop, a `tb-round` heart before Share; `.tb-round--on` in `TitleStageB.css` gives it the accent fill. `TitleStageB.jsx` passes it under the menu row's rule; the menu row stays.
+- `apps/web/src/components/stageB/LibraryStageBView.jsx`: `favorites.none` draws the heading and `PG.favoritesEmpty` (`.lb-favorites-hint` in `LibraryStageB.css`); `LibraryStageB.jsx` sets it when loaded, zero favorites and not read-only.
+- Stories: `NoFavoritesYet` in `LibraryStageB.stories.jsx`; the heart is clicked in `SaveToggle` in `TitleStageB.stories.jsx`.
+
+Checks: `pnpm run check` exit 0 (127 warnings); `copy:check` pass (1621); Storybook 171 of 172 on the full run (`SmartLists > Free At Five Lists` failed once, in code not touched here, and passed on a rerun with the two changed story files: 31 of 31). Seen in Storybook (pictures in thread storage `mockups/web-favorites.html`), not in the real web app signed in.
