@@ -26,7 +26,8 @@ export const STREAMING_ALERTS = Object.freeze({
   settings: Object.freeze({
     groupTitle: 'Streaming alerts',
     switchLabel: 'Alerts for my watchlist',
-    switchHint: 'In the app, when a film on your watchlist lands on one of your services or becomes free to watch.',
+    // One short line (Savannah, 29 Dec 2026: the Settings switches had too much text).
+    switchHint: 'In the app, when a saved film lands on your services.',
     muted: 'Muted films',
     unmute: 'Turn on',
     /** @param {string} name */

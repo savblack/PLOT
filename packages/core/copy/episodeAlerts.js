@@ -33,9 +33,10 @@ export const EPISODE_ALERTS = {
   // above as the group heading).
   settings: {
     inAppLabel: 'Episode alerts in Plot',
-    inAppHint: 'A notification when a show you follow has a new episode out. It arrives the day after the episode airs.',
+    // One short line each (Savannah, 29 Dec 2026).
+    inAppHint: 'The day after a new episode airs.',
     phoneLabel: 'Episode alerts on my phone',
-    phoneHint: 'The same alert as a push on your iPhone. Nothing between 11 PM and 7 AM: those wait until 7, with new episodes sent together.',
+    phoneHint: 'Also on your iPhone. Quiet from 11 PM to 7 AM.',
     phoneNeedsInApp: 'Turn on Episode alerts in Plot first.',
   },
 };

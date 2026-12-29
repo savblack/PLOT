@@ -215,8 +215,9 @@ export const SETTINGS_VIEW = {
 
   kidsContent: {
     label: 'Kids content',
-    onHint: 'Show movies and shows made for kids in Discover and More like this.',
-    offHint: 'Kids and family content is hidden from Discover and More like this.',
+    // One short line each (Savannah, 29 Dec 2026: the Settings switches had too much text).
+    onHint: 'Kids titles are shown.',
+    offHint: 'Kids titles are hidden.',
   },
 
   // The lifecycle emails: the welcome, then tips over the first month. On for
@@ -225,16 +226,16 @@ export const SETTINGS_VIEW = {
   // of those emails, so a person can find the switch they were told about.
   lifecycleEmails: {
     label: 'Tips and updates',
-    onHint: "Tips to get started and occasional updates about Plot. Unsubscribe anytime.",
-    offHint: "You won't get tips or updates. Emails about your account, like password resets and receipts, still arrive.",
+    onHint: 'Getting-started tips and Plot news.',
+    offHint: 'Account emails, like receipts, still arrive.',
   },
 
   // Deliberately makes no promise about frequency — the digest is sent by hand,
   // so a stated cadence would be a promise nothing keeps.
   marketingEmails: {
     label: 'Email digest',
-    onHint: "You'll get the Plot digest by email. Unsubscribe any time.",
-    offHint: 'The chart, what to watch this weekend, and what just landed on streaming.',
+    onHint: 'Unsubscribe any time.',
+    offHint: 'What to watch this weekend.',
   },
 
   // Theme picker. Palette values and the Premium rule live in
