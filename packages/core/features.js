@@ -196,13 +196,12 @@ export const MEDIA_CATALOG_ENABLED = true;
  * (supabase/functions/_shared/newsFeed.js), each with Plot's own artwork for
  * the title it is about and a link to the publication's article.
  *
+ * On since 2026-12-29 (Savannah), after the first production run was read and
+ * the three stories it put on the wrong title were fixed by rule and removed.
  * Off: the news-refresh job still collects stories once a day, and no screen
- * reads them. That is deliberate. Which title a headline is about is worked
- * out by rule, so the first days of rows (news_posts, and each run's counts in
- * alert_job_runs) are looked at before anyone sees a post. Switching it on is
- * this one line.
+ * reads them. This one line takes the shelf off both apps.
  */
-export const NEWS_ENABLED = false;
+export const NEWS_ENABLED = true;
 
 /**
  * DESCRIBE_SEARCH_ENABLED: the iPhone's enhanced search, "Describe what you
