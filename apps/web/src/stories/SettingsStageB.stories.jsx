@@ -34,7 +34,6 @@ function Preview({ wide, start = 'account', startAll = false, extra = {}, isPrem
           groups={groups}
           dataGroups={settingsStageBDataGroups()}
           account={settingsStageBSummary({ ...person, isPremium })}
-          onSection={(section) => setAt({ section, all: false })}
           onBack={() => { setLog('back'); setAt({ section: 'account', all: false }); }}
           onRow={(id) => {
             setLog(`row ${id}`);
@@ -69,7 +68,7 @@ export default {
   parameters: { ...figma('SettingsStageB'), layout: 'fullscreen' },
 };
 
-// Follows the window: the desktop frame at 1024px and up, the phone frame under it.
+// One list at every width; a wide window keeps it in a centered column.
 export const Account = { render: () => <Preview extra={{ canManage: true }} /> };
 // Every row an account can have: What you track, Manage subscription.
 export const EveryRow = { render: () => <Preview extra={everyRow} /> };
@@ -78,29 +77,29 @@ export const LiveSection = { render: () => <Preview start="privacy" /> };
 export const WithAnError = { render: () => <Preview error="We couldn’t open billing. Try again in a moment." /> };
 
 /* ── Interaction tests ── */
-export const DesktopSectionsAndRows = {
+// A wide window gets the same one list as a phone (Savannah, 30 Dec 2026), not a menu of sections.
+export const WideIsTheSameOneList = {
   tags: ['interaction-test'],
   render: () => <Preview wide extra={everyRow} />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.getByRole('heading', { level: 1, name: C.title })).toBeInTheDocument();
-    const nav = within(canvas.getByRole('navigation', { name: C.navigation }));
-    await expect(nav.getAllByRole('button').map(button => button.textContent)).toEqual(['Account', 'Preferences', 'Your data', 'Plot Premium', 'Privacy', 'Help']);
-    await expect(nav.getByRole('button', { name: 'Account' })).toHaveAttribute('aria-current', 'page');
-    // "Web / Settings": Account, Preferences and Danger zone. The phone-only cards are not drawn.
-    await expect(canvas.getAllByRole('heading', { level: 2 }).map(heading => heading.textContent)).toEqual([C.groups.account, C.groups.preferences, C.groups.more, C.groups.danger]);
-    const account = within(canvas.getByRole('region', { name: C.groups.account }));
-    await expect(account.getAllByRole('button').map(button => button.textContent)).toEqual(['Emailyou@example.com', 'RegionUnited States', 'AppearanceLight']);
-    await expect(canvas.queryByRole('button', { name: C.openAccount })).toBeNull();
-    await expect(canvas.queryByRole('button', { name: C.back })).toBeNull();
-    await userEvent.click(account.getByRole('button', { name: /^Region/ }));
+    await expect(canvas.queryByRole('navigation', { name: C.navigation })).toBeNull();
+    await expect(canvas.getAllByRole('heading', { level: 2 }).map(heading => heading.textContent)).toEqual([
+      C.groups.account, C.groups.preferences, C.groups.data, C.groups.premium, C.groups.more, C.groups.danger,
+    ]);
+    await expect(canvas.getByRole('button', { name: C.openAccount })).toBeInTheDocument();
+    await expect(canvas.getByRole('button', { name: C.back })).toBeInTheDocument();
+    await userEvent.click(canvas.getByRole('button', { name: /^Region/ }));
     await expect(canvas.getByTestId('log')).toHaveTextContent('row region');
+    // Customize Home is opened from here, as on iPhone.
+    await userEvent.click(canvas.getByRole('button', { name: 'Customize Home' }));
+    await expect(canvas.getByTestId('log')).toHaveTextContent('row customizeHome');
     await userEvent.click(canvas.getByRole('button', { name: C.rows.deleteAccount }));
     await expect(canvas.getByTestId('log')).toHaveTextContent('row deleteAccount');
-    // Your data: the import list, then Export.
-    await userEvent.click(nav.getByRole('button', { name: 'Your data' }));
-    await expect(nav.getByRole('button', { name: 'Your data' })).toHaveAttribute('aria-current', 'page');
-    await expect(canvas.getByRole('heading', { name: C.imports.title })).toBeVisible();
+    // Your data: its own screen, with the import list, then Export.
+    await userEvent.click(canvas.getByRole('button', { name: C.rows.importFrom }));
+    await expect(canvas.getByRole('heading', { level: 1, name: C.imports.title })).toBeInTheDocument();
     await userEvent.click(canvas.getByRole('button', { name: C.rows.exportData }));
     await expect(canvas.getByTestId('log')).toHaveTextContent('row exportData');
   },
@@ -162,6 +161,6 @@ export const TheLiveSectionKeepsOnlyItsRows = {
     for (const hidden of canvasElement.querySelectorAll('.settings-side, .settings-mobile-head, .settings-mobile-foot, .settings-section-head')) {
       await expect(hidden).not.toBeVisible();
     }
-    await expect(canvas.getAllByRole('navigation', { name: C.navigation })).toHaveLength(1);
+    await expect(canvas.queryByRole('navigation', { name: C.navigation })).toBeNull();
   },
 };

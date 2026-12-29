@@ -138,7 +138,6 @@ function Preview({ mode, titlesCount = 0, servicesCount = 0, alertsOn = false, s
             pinned={pinned}
             news={news}
             onNewsSeen={onNewsSeen}
-            onCustomize={noop}
           />
         )}
       />
@@ -191,9 +190,11 @@ export const SetupOneStepAtATime = {
   play: async ({ canvasElement }) => {
     const S = H.setup.steps;
     const card = () => within(canvasElement.querySelector('.hb-setup'));
-    await expect(card().getByText(H.setup.stepOf(1, 2))).toBeInTheDocument();
+    // One row: what and why, a round button named for the step, and a close. No step count.
+    await expect(card().getByRole('heading', { name: S.titles.title })).toBeInTheDocument();
+    await expect(card().queryByText(H.setup.stepOf(1, 2))).toBeNull();
     await userEvent.click(card().getByRole('button', { name: S.titles.action }));
-    await expect(card().getByText(H.setup.stepOf(2, 2))).toBeInTheDocument();
+    await expect(card().getByRole('heading', { name: S.alerts.title })).toBeInTheDocument();
     await userEvent.click(card().getByRole('button', { name: S.alerts.action }));
     await expect(canvasElement.querySelector('.hb-setup')).toBeNull();
   },
@@ -388,7 +389,8 @@ export const ReturningCustomized = {
   render: () => <Preview mode="returning" titlesCount={12} servicesCount={3} slots={['platforms', null, 'streaming', 'anticipated']} />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByRole('button', { name: 'Customize Home' })).toBeInTheDocument();
+    // Customize Home is opened from Settings now, not from a button here.
+    await expect(canvas.queryByRole('button', { name: 'Customize Home' })).toBeNull();
     await expect(canvas.queryByText(H.page.weekly.title)).toBeNull();
     await expect(canvas.getByText(H.page.charts.title)).toBeInTheDocument();
   },

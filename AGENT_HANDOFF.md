@@ -482,3 +482,17 @@ Checks: mobile `tsc` clean; `pnpm run check` exit 0 (127 warnings); `copy:check`
 Savannah: "move both these under one Alerts title". The watchlist switch and the episode switch(es) now sit in one group headed "Alerts" (`SETTINGS_STAGE_B.groups.alerts`), on iPhone and web. `StreamingAlertsSettings` and `EpisodeAlertsSettings` return rows only; the call site draws the group. Muted films moved to `MutedFilmsSettings`, its own group below. Push notifications keeps its own group (she named only the two). `EPISODE_ALERTS.title` and `STREAMING_ALERTS.settings.groupTitle` are no longer used by Settings; left in the catalog.
 
 Checks: mobile `tsc` clean; `pnpm run check` exit 0 (127 warnings); `copy:check` pass; unit tests 865 + 2402 + 159 pass. Seen on the simulator (her screen, no taps by me): Alerts group with both switches. Web not seen in a browser; Storybook not rerun.
+
+## Website matched to the iPhone app (30 Dec, about 01:15)
+
+Savannah: "apply all of this to the website" (the four iPhone-only items I had listed).
+
+- **Settings is one list at every width.** `SettingsStageBView.jsx` no longer draws the menu of sections down the left on desktop; it draws the phone list (summary card, every group, a back arrow) and a wide window keeps it in a 640px centered column (`.st-page--wide`). `onSection` prop removed. `SETTINGS_STAGE_B_SECTIONS` stays: it still validates `?section=`. Rows marked `only: 'desktop'` in `packages/core/settingsStageB.js` are now never drawn by web; left in place, not tidied.
+- **Customize Home opens from Settings.** New row `customizeHome` in the Preferences group (core `settingsStageBGroups`). Web sends it to `/home?customize=1`; `HomeShelvesStageB.jsx` opens `HomeLayoutSheet` when it mounts with that marker and removes the marker on close. The button at the foot of Home, `onCustomize` and `.hs-customize` are gone.
+- **Setup card is one row** on web (`SetupNext` in `HomeStageBView.jsx`, `.hb-setup*` in `HomeStageB.css`): title, one line, a round accent button (bell or plus, named by `aria-label`), close. No "Step n of n".
+- **Premium chip beside Themes** on web: `.settings-premium-chip` in place of the spark mark, Free accounts only (`SettingsView.jsx`, `SettingsPage.css`).
+- **App icons:** nothing to do on web; a website has no home-screen icon picker.
+
+Note for review: AGENTS.md says the two apps share behavior, not screens. This is the owner asking for the website's layout to follow iPhone's, so it was done; the Figma "Web / Settings" frame with the left menu no longer matches the code.
+
+Checks: `pnpm run check` exit 0 (127 warnings); `copy:check` pass; unit tests 865 + 2402 + 159 pass (three `settingsStageB.test.js` expectations updated for the new row); mobile `tsc` clean; Storybook `SettingsStageB` and `HomeStageB` stories 18 of 18. Seen in Storybook pictures: Settings list at 1280px, setup card at 1280px and 390px. NOT seen: the real website signed in, the Customize Home row actually opening the sheet on Home, the Premium chip (no story draws the live Themes rows), Dark theme. The full Storybook run was not repeated.

@@ -59,7 +59,7 @@ test('Appearance is with Account on desktop and with Preferences on a phone', ()
   const groups = settingsStageBGroups({ themeMode: 'dark' });
   assert.equal(groups.find(group => group.id === 'account').rows.find(row => row.id === 'appearance').only, 'desktop');
   const preferences = groups.find(group => group.id === 'preferences');
-  assert.deepEqual(preferences.rows.map(row => [row.id, row.only, row.value]), [['appearance', 'phone', 'Dark']]);
+  assert.deepEqual(preferences.rows.map(row => [row.id, row.only, row.value]), [['appearance', 'phone', 'Dark'], ['customizeHome', 'phone', undefined]]);
   // With nothing else in it, the Preferences card is a phone-only card.
   assert.equal(preferences.only, 'phone');
   assert.equal(groups.find(group => group.id === 'data').only, 'phone');
@@ -79,7 +79,7 @@ test('each width draws its own frame', () => {
   // "Mobile / Settings": every card in one list.
   assert.deepEqual(shape('phone'), [
     ['account', ['email', 'region']],
-    ['preferences', ['appearance']],
+    ['preferences', ['appearance', 'customizeHome']],
     ['data', ['importFrom', 'exportData']],
     ['premium', ['seePremium', 'manage']],
     ['more', ['more-viewing', 'more-billing', 'more-privacy', 'more-help']],
@@ -89,18 +89,18 @@ test('each width draws its own frame', () => {
 
 test('a row with nothing behind it is left out', () => {
   const bare = settingsStageBGroups({});
-  assert.deepEqual(rowsOf(bare, 'preferences'), ['appearance']);
+  assert.deepEqual(rowsOf(bare, 'preferences'), ['appearance', 'customizeHome']);
   assert.deepEqual(rowsOf(bare, 'premium'), ['seePremium']);
 
   const full = settingsStageBGroups({
     track: { name: 'Movies and TV', canChange: true },
     canManage: true,
   });
-  assert.deepEqual(rowsOf(full, 'preferences'), ['appearance', 'track']);
+  assert.deepEqual(rowsOf(full, 'preferences'), ['appearance', 'customizeHome', 'track']);
   // Now it has rows for both widths, the card shows on desktop too.
   assert.equal(full.find(group => group.id === 'preferences').only, undefined);
   const prefs = full.find(group => group.id === 'preferences').rows;
-  assert.deepEqual({ kind: prefs[1].kind, value: prefs[1].value }, { kind: 'value', value: 'Movies and TV' });
+  assert.deepEqual({ kind: prefs[2].kind, value: prefs[2].value }, { kind: 'value', value: 'Movies and TV' });
 });
 
 test('What you track cannot be opened before the 30 days are up', () => {

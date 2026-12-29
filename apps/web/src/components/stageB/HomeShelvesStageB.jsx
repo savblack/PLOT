@@ -66,7 +66,18 @@ export default function HomeShelvesStageB({ todayStr, events, kinds, hideKids, w
   // Customize Home: the saved layout is the one the iPhone app reads. Only the
   // four movable shelves are offered here, so a move is counted among them.
   const homeLayout = useHomeLayout({ userId: user?.id, saved: profile?.home_layout, onPersisted: refreshProfile });
-  const [customizing, setCustomizing] = useState(false);
+  // Opened from Settings (the Customize Home row sends ?customize=1), as on
+  // iPhone; Home no longer has a button for it (Savannah, 30 Dec 2026).
+  const [customizing, setCustomizing] = useState(() => typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('customize') === '1');
+  const closeCustomize = () => {
+    setCustomizing(false);
+    // Drop the marker so a refresh does not reopen the sheet.
+    const url = new URL(window.location.href);
+    if (url.searchParams.has('customize')) {
+      url.searchParams.delete('customize');
+      window.history.replaceState(window.history.state, '', `${url.pathname}${url.search}${url.hash}`);
+    }
+  };
   const [pinUpgrade, setPinUpgrade] = useState(false);
   // Pinned shelves (Premium): the viewer's own lists, drawn above the other shelves.
   const pinned = usePinnedShelves({
@@ -196,9 +207,8 @@ export default function HomeShelvesStageB({ todayStr, events, kinds, hideKids, w
       pinned={pinnedShelves}
       news={news}
       onNewsSeen={() => countNewsShelfSeen({ userId: user?.id, posts: newsPosts, track })}
-      onCustomize={user ? () => setCustomizing(true) : undefined}
     />
-    {customizing && (
+    {customizing && user && (
       <HomeLayoutSheet
         sections={customizable}
         layout={homeLayout.layout}
@@ -208,7 +218,7 @@ export default function HomeShelvesStageB({ todayStr, events, kinds, hideKids, w
         onNudge={(id, delta) => moveShelf(id, customizable.findIndex(s => s.id === id) + delta)}
         onToggle={(id) => homeLayout.setVisible(id)}
         onReset={homeLayout.resetShelves}
-        onClose={() => setCustomizing(false)}
+        onClose={closeCustomize}
         prefs={uiPrefs.prefs}
         onDensity={uiPrefs.chooseDensity}
         onCardStyle={uiPrefs.chooseCardStyle}

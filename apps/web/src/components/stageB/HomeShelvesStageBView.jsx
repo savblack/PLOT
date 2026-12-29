@@ -9,7 +9,6 @@
 // sections and the same words from @plot/core/copy/homeStageB.js).
 import { useEffect, useRef, useState } from 'react';
 import { HOME_STAGE_B } from '@plot/core/copy/homeStageB.js';
-import { DISCOVER_VIEW } from '@plot/core/copy/discoverView.js';
 import { HOME_STAGE_B_SHELVES } from '@plot/core/homeLayout.js';
 import { NEWS } from '@plot/core/copy/news.js';
 import { posterUrl, logoUrl, backdropUrl } from '../../utils/images.js';
@@ -289,7 +288,6 @@ function ChartPanel({ platforms, onOpen, onPickServices }) {
  *   cards: { isSaved: (item: any) => boolean, onOpen: (item: any) => void, onToggleSave: ((item: any) => void) | null },
  *   onOpenTitle: (item: any) => void,
  *   slots?: (string | null)[],
- *   onCustomize?: () => void,
  *   pinned?: { key: string, label: string, empty: string, items: any[] }[],
  *   news?: { key: string, source: string, headline: string, meta: string, url: string, title: string,
  *     backdropPath: string | null, posterPath: string | null, onRead: () => void, onOpenTitle: () => void }[],
@@ -298,7 +296,7 @@ function ChartPanel({ platforms, onOpen, onPickServices }) {
  *   shelf (weekly, streaming, anticipated, platforms) fills each movable place
  *   in order, null for a hidden one (@plot/core/homeLayout.js stageBShelfSlots).
  */
-export default function HomeShelvesStageBView({ library, shelves, onThisDay, week, platforms, cards, onOpenTitle, slots = DEFAULT_SLOTS, pinned = [], news = [], onNewsSeen = undefined, onCustomize, onPickServices = undefined }) {
+export default function HomeShelvesStageBView({ library, shelves, onThisDay, week, platforms, cards, onOpenTitle, slots = DEFAULT_SLOTS, pinned = [], news = [], onNewsSeen = undefined, onPickServices = undefined }) {
   const movable = {
     weekly: <PosterShelf key="weekly" id="hs-weekly" title={P.weekly.title} sub={P.weekly.sub} items={shelves.weekly} cards={cards} />,
     streaming: <PosterShelf key="streaming" id="hs-streaming" title={P.streaming.title} sub={P.streaming.sub} items={shelves.streaming} cards={cards} />,
@@ -326,13 +324,6 @@ export default function HomeShelvesStageBView({ library, shelves, onThisDay, wee
       <CalendarPanel week={week} />
       {at(2)}
       {at(3)}
-      {/* The whole page's setting, so it sits under the whole page and says so
-          (Savannah, 28 Dec 2026; the same place and name as on iPhone). */}
-      {onCustomize && (
-        <div className="hs-customize">
-          <button type="button" className="btn btn-secondary btn-sm" onClick={onCustomize}>{DISCOVER_VIEW.customize.title}</button>
-        </div>
-      )}
     </>
   );
 }

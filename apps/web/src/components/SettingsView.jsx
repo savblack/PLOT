@@ -55,6 +55,7 @@ import PremiumAlertsSettings from './PremiumAlertsSettings.jsx';
 import StreamingAlertsSettings, { MutedFilmsSettings } from './StreamingAlertsSettings.jsx';
 import EpisodeAlertsSettings from './EpisodeAlertsSettings.jsx';
 import { SETTINGS_STAGE_B } from '@plot/core/copy/settingsStageB.js';
+import { APP_SHELL } from '@plot/core/copy/appShell.js';
 import ResponsiveDialog from './ResponsiveDialog.jsx';
 import DialogActions from './DialogActions.jsx';
 import ConfirmModal from './ConfirmModal.jsx';
@@ -1807,7 +1808,8 @@ export default function SettingsView() {
           isPremium={isPremiumProfile(profile)}
           onLocked={(id) => setThemeUpgrade(id)}
           onPreview={() => navigate('/settings/themes')}
-          premiumBadge={<PremiumMark className="settings-premium-mark" />}
+          // A small chip that says the word, as on iPhone (Savannah, 30 Dec 2026).
+          premiumBadge={<span className="settings-premium-chip">{APP_SHELL.premium}</span>}
         />
         {themeUpgrade && <UpgradeSheet reason="themes" family={themeUpgrade} onClose={() => setThemeUpgrade(null)} />}
 

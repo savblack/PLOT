@@ -63,18 +63,19 @@
 .hb-setup {
   box-sizing: border-box;
   display: flex;
-  flex-direction: column;
-  gap: 16px;
-  padding: 20px 16px;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 12px 12px 16px;
   border: 1px solid var(--border);
-  border-radius: 24px;
+  border-radius: 20px;
   background: var(--surface);
 }
-.hb-setup-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.hb-setup-head .hb-eyebrow { margin: 0; }
-.hb-setup-titles { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
-.hb-setup-body { margin: 0; font-size: 15px; line-height: 22px; color: var(--text-secondary); }
-.hb-setup-action { display: flex; }
+.hb-setup-titles { flex: 1; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.hb-setup-title { margin: 0; font-family: var(--font-display); font-weight: 600; font-size: 18px; line-height: 22px; letter-spacing: -0.01em; }
+.hb-setup-body { margin: 0; font-size: 14px; font-weight: 500; line-height: 18px; color: var(--text-secondary); }
+/* The one action: a round accent button with the step's glyph. */
+.hb-setup-go { flex: none; width: 36px; height: 36px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 50%; background: var(--accent-fill); color: var(--on-accent-fill); cursor: pointer; }
+.hb-setup-go:disabled { opacity: 0.6; cursor: default; }
 
 /* ── Shelves ── */
 .hb-shelf { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
@@ -308,7 +309,7 @@
 @media (min-width: 1024px) {
   .hb-page { padding: 56px 0 120px; gap: 48px; }
 
-  .hb-setup { gap: 20px; padding: 24px 32px 28px; border-radius: 28px; }
+  .hb-setup { gap: 16px; padding: 14px 16px 14px 24px; }
 
   .hb-shelf { gap: 20px; }
   .hb-shelf-title { font-size: 24px; line-height: 28px; }
