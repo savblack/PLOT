@@ -2,6 +2,7 @@ import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
 import ConfirmModal from '../components/ConfirmModal.jsx';
 import { SETTINGS_VIEW } from '../copy/settingsView.js';
 import { CONFIRM_MODAL } from '@plot/core/copy/confirmModal.js';
+import { MODERATION } from '@plot/core/copy/moderation.js';
 import { figma } from './figma.js';
 
 export default {
@@ -59,6 +60,23 @@ export const BrandInTitle = {
     // Not toBeVisible: the card is still fading in when this runs.
     await expect(dialog.querySelector('p svg')).not.toBeNull();
     await expect(dialog.querySelector('p').textContent).toBe('Sign out of ?');
+  },
+};
+
+// A title that carries someone else's text opts out, so a username that is or
+// contains "plot" is never drawn as the logo (block dialog, 30 Dec 2026).
+export const UsernameInTitle = {
+  args: {
+    title: MODERATION.blockTitle('plot'),
+    wordmark: false,
+    message: MODERATION.blockBody,
+    confirmLabel: MODERATION.blockConfirm,
+    danger: true,
+  },
+  play: async ({ canvasElement }) => {
+    const dialog = within(canvasElement.ownerDocument.body).getByRole('dialog', { name: 'Block plot?' });
+    await expect(dialog.querySelector('p svg')).toBeNull();
+    await expect(dialog.querySelector('p').textContent).toBe('Block plot?');
   },
 };
 

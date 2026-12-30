@@ -104,7 +104,9 @@ export default function PaywallStageBView({ premium, onClose, returnFocusRef, on
           <button type="button" className="btn btn-text" onClick={onClose} disabled={premium.busy}>{P.notNow}</button>
         </div>
 
-        {terms && <p className="pw-terms">{terms}</p>}
+        {/* Stripe Managed Payments charges in the buyer's local currency, as
+            the Plans page says under its price (PLANS_PAGE.premium.localCurrency). */}
+        {terms && <p className="pw-terms">{terms} <span>{PLANS_PAGE.premium.localCurrency}</span></p>}
       </div>
       {!offer.open && <p className="pw-terms" role="status">{PLANS_PAGE.checkoutClosedDetail}</p>}
       {premium.error && <p className="pw-error" role="alert">{premium.error}</p>}

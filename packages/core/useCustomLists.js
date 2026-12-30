@@ -6,7 +6,8 @@ import { genreIdsFromItem, mediaIdentityRow, tmdbIdFromItem } from './media.js';
 import { getConfig } from './config.js';
 import { reportActionFailure, reportLoadFailure, FAILED_ACTIONS, FAILED_LOADS } from './actionFailures.js';
 import { registerUndo, removalConfirmed, restoreRow, UNDO_ACTIONS } from './undo.js';
-import { createCustomListRecord, createdListRevert, deleteCustomListRecord, CUSTOM_LIST_CEILING_CODE, CUSTOM_LIST_LIMIT_CODE, SMART_LIST_PREMIUM_CODE } from './customListCreation.js';
+import { createCustomListRecord, createdListRevert, deleteCustomListRecord, isListCreationRefusal, SMART_LIST_PREMIUM_CODE } from './customListCreation.js';
+import { isScreenedTextError } from './profileFields.js';
 import { LIST_VISIBILITIES, listVisibility, findDuplicateCustomList, listHasTitle, listTitleRow, listItemsWithout, listHoldsOtherTitle } from './customLists.js';
 import { matchesTitle } from './userMedia.js';
 import { curatedListRows } from './curatedLists.js';
@@ -133,9 +134,9 @@ export function useCustomLists(userId, { includeShared = false } = {}) {
       data = await createCustomListRecord(supabase, userId, name);
     } catch (error) {
       // The Free cap is a gate, not a failure: premium_gate_hit covers it.
-      // The 1,000-list ceiling is a refusal with its own message
-      // (customListCreationError), so the caller shows it instead of a retry.
-      if (error.code === CUSTOM_LIST_LIMIT_CODE || error.code === CUSTOM_LIST_CEILING_CODE) throw error;
+      // The 1,000-list ceiling and a refused name are refusals with their own
+      // message (customListCreationError), so the caller shows it instead of a retry.
+      if (isListCreationRefusal(error)) throw error;
       console.error('Failed to create custom list', error);
       reportActionFailure(FAILED_ACTIONS.CUSTOM_LIST_CREATE, error);
       return null;
@@ -186,8 +187,9 @@ export function useCustomLists(userId, { includeShared = false } = {}) {
       data = await createCustomListRecord(supabase, userId, name, { rules });
     } catch (error) {
       // Gates, not failures: premium_gate_hit covers them. The 1,000-list
-      // ceiling is a refusal with its own message (customListCreationError).
-      if (error.code === CUSTOM_LIST_LIMIT_CODE || error.code === SMART_LIST_PREMIUM_CODE || error.code === CUSTOM_LIST_CEILING_CODE) throw error;
+      // ceiling and a refused name are refusals with their own message
+      // (customListCreationError).
+      if (isListCreationRefusal(error, { smart: true })) throw error;
       console.error('Failed to create smart list', error);
       reportActionFailure(FAILED_ACTIONS.CUSTOM_LIST_CREATE, error);
       return null;
@@ -277,7 +279,8 @@ export function useCustomLists(userId, { includeShared = false } = {}) {
       .single();
     if (error) {
       console.error('Failed to rename custom list', error);
-      reportActionFailure(FAILED_ACTIONS.CUSTOM_LIST_RENAME, error, { list_id: listId });
+      // A name the screening trigger refused is not a fault.
+      if (!isScreenedTextError(error)) reportActionFailure(FAILED_ACTIONS.CUSTOM_LIST_RENAME, error, { list_id: listId });
       return null;
     }
     if (data) {

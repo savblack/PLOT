@@ -141,7 +141,8 @@ export function PaywallStageBSheet({ visible, onClose, onAction, holdTrialPrompt
           <TextLink label={P.notNow} onPress={onClose} disabled={checkout.busy} style={styles.later} />
         </View>
 
-        {!!terms && <Text style={styles.terms}>{terms}</Text>}
+        {/* Stripe charges in the buyer's local currency, as on web and the Plans page. */}
+        {!!terms && <Text style={styles.terms}>{terms} {PLANS_PAGE.premium.localCurrency}</Text>}
       </View>
       {checkout.allowed && checkout.closed && <Text style={styles.note} accessibilityRole="text">{PLANS_PAGE.checkoutClosedDetail}</Text>}
       {!!checkout.error && <Text style={styles.note} accessibilityRole="alert">{checkout.error}</Text>}
