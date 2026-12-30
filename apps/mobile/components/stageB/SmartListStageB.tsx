@@ -19,7 +19,7 @@ import { Image, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'rea
 import { usePathname, useRouter, type Href } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { displayPosterPath } from '@plot/core/artwork.js';
-import { isCustomListLimitError, isSmartListPremiumError } from '@plot/core/customListCreation.js';
+import { customListCreationError, isCustomListLimitError, isSmartListPremiumError } from '@plot/core/customListCreation.js';
 import { findDuplicateCustomList } from '@plot/core/customLists.js';
 import { canCreateCustomList } from '@plot/core/premium.js';
 import { DEFAULT_REGION } from '@plot/core/regions.js';
@@ -304,7 +304,7 @@ function NewSmartListSheet({ initial, lists, catalog, canCreate, onConfirm, onCl
     } catch (failure) {
       if (isSmartListPremiumError(failure)) { onPremium(); return; }
       if (isCustomListLimitError(failure)) { onLimit(); return; }
-      setError(S.couldNotSave);
+      setError(customListCreationError(failure, S.couldNotSave));
     } finally {
       setBusy(false);
     }

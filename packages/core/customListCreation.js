@@ -5,6 +5,9 @@ import { isScreenedTextError } from './profileFields.js';
 export const CUSTOM_LIST_LIMIT_CODE = 'custom_list_limit_reached';
 /** Raised by the database when someone without Premium writes smart list rules. */
 export const SMART_LIST_PREMIUM_CODE = 'smart_list_premium_required';
+/** Raised by the database at 1,000 lists, for every account (Premium does not
+ * lift it, so callers never open the upgrade sheet for it). */
+export const CUSTOM_LIST_CEILING_CODE = 'custom_list_ceiling_reached';
 
 /** True when the server refused a new list because the Free cap is reached
  * (a stale tab can think it has room). Callers open the upgrade sheet for it. */
@@ -12,11 +15,19 @@ export function isCustomListLimitError(error) {
   return error?.code === CUSTOM_LIST_LIMIT_CODE;
 }
 
+/** True when the server refused a new list because the account already holds
+ * 1,000. Accepts the database error itself (its message is the code) or the
+ * error createCustomListRecord rethrows. */
+export function isCustomListCeilingError(error) {
+  return error?.code === CUSTOM_LIST_CEILING_CODE || error?.message === CUSTOM_LIST_CEILING_CODE;
+}
+
 /** Preserve the cap message across creation surfaces, including stale tabs,
  * and say so when the server refused the name (trigger
  * `trg_screen_custom_list_name`, migration 20261229100000). */
 export function customListCreationError(error, fallback) {
   if (isCustomListLimitError(error)) return CUSTOM_LISTS.limitMessage;
+  if (isCustomListCeilingError(error)) return CUSTOM_LISTS.ceilingMessage;
   if (isScreenedTextError(error)) return MODERATION.textNotAllowed;
   return fallback;
 }
@@ -42,6 +53,9 @@ export async function createCustomListRecord(client, userId, name, { rules = nul
   if (!error) return data;
   if (error.message === SMART_LIST_PREMIUM_CODE) {
     throw Object.assign(new Error(SMART_LIST_PREMIUM_CODE), { code: SMART_LIST_PREMIUM_CODE });
+  }
+  if (error.message === CUSTOM_LIST_CEILING_CODE) {
+    throw Object.assign(new Error(CUSTOM_LISTS.ceilingMessage), { code: CUSTOM_LIST_CEILING_CODE });
   }
   let atLimit = error.message === CUSTOM_LIST_LIMIT_CODE;
   // Older servers report the RLS rejection instead of the explicit trigger error.

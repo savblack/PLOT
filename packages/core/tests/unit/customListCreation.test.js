@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createCustomListRecord, createdListRevert, deleteCustomListRecord, customListCreationError, isCustomListLimitError, isSmartListPremiumError, CUSTOM_LIST_LIMIT_CODE, SMART_LIST_PREMIUM_CODE } from '../../customListCreation.js';
+import { createCustomListRecord, createdListRevert, deleteCustomListRecord, customListCreationError, isCustomListCeilingError, isCustomListLimitError, isSmartListPremiumError, CUSTOM_LIST_CEILING_CODE, CUSTOM_LIST_LIMIT_CODE, SMART_LIST_PREMIUM_CODE } from '../../customListCreation.js';
 import { CUSTOM_LISTS } from '../../copy/customLists.js';
 
 function client(result, permission = { data: false, error: null }) {
@@ -129,4 +129,31 @@ test('a refused list name gets its own message, not the generic one', () => {
     customListCreationError({ code: 'PLT01', message: 'list_name_not_allowed' }, 'Could not create'),
     'That isn’t allowed on Plot. Please change it and try again.',
   );
+});
+
+test('the 1,000-list ceiling has its own message, never the Free cap or a Premium offer', async () => {
+  const db = client({ error: { code: 'P0001', message: CUSTOM_LIST_CEILING_CODE } });
+  await assert.rejects(createCustomListRecord(db, 'owner', 'One more'), error => {
+    assert.equal(error.code, CUSTOM_LIST_CEILING_CODE);
+    assert.equal(error.message, CUSTOM_LISTS.ceilingMessage);
+    assert.equal(isCustomListCeilingError(error), true);
+    assert.equal(isCustomListLimitError(error), false);
+    assert.equal(customListCreationError(error, 'fallback'), CUSTOM_LISTS.ceilingMessage);
+    return true;
+  });
+  // No can_create_custom_list follow-up: the trigger already said why.
+  assert.equal(db.calls.length, 2);
+});
+
+test('the ceiling message reads plainly', () => {
+  assert.equal(CUSTOM_LISTS.ceilingMessage, 'You have reached 1,000 lists, the most Plot can hold.');
+  assert.doesNotMatch(CUSTOM_LISTS.ceilingMessage, /Premium|\u2014/);
+});
+
+test('the raw database ceiling error maps to the ceiling message too', () => {
+  const raw = { code: 'P0001', message: CUSTOM_LIST_CEILING_CODE };
+  assert.equal(isCustomListCeilingError(raw), true);
+  assert.equal(customListCreationError(raw, 'fallback'), CUSTOM_LISTS.ceilingMessage);
+  assert.equal(isCustomListCeilingError({ code: 'P0001', message: CUSTOM_LIST_LIMIT_CODE }), false);
+  assert.equal(isCustomListCeilingError(null), false);
 });
