@@ -139,7 +139,10 @@ export function mergeBlockers({ pr, files = [], commitSubjects = [], ciRuns = []
   else if (pr.mergeable_state == null || pr.mergeable_state === 'unknown') pending.push('GitHub has not yet worked out whether it can merge');
 
   // The required check: the newest run of the CI file that counts for this PR.
-  const ci = ciRuns.find((w) => w.head_sha === sha && ciRunCounts(w, pr.number, repo));
+  // A run skipped for a draft never outranks one that ran on the same commit:
+  // the two can share a created_at and arrive in either order (see headRuns.mjs).
+  const counting = ciRuns.filter((w) => w.head_sha === sha && ciRunCounts(w, pr.number, repo));
+  const ci = counting.find((w) => !(w.status === 'completed' && w.conclusion === 'skipped')) ?? counting[0];
   if (!ci && hasSkipToken(headMessage)) failed.push('the head commit says [skip ci] (or similar), so CI will never run on it. Push a commit without it');
   else if (!ci) pending.push('CI (.github/workflows/ci.yml) has not run on the head commit for this pull request');
   else if (ci.status !== 'completed') pending.push('CI is still running');

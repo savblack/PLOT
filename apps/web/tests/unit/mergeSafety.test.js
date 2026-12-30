@@ -172,6 +172,25 @@ test('CI skipped while a draft waits once the pull request is ready, and refuses
   assert.ok(draft.failed.includes('CI skipped on the head commit'));
 });
 
+test('a draft-skipped run that sorts first does not hide the run that really ran on the same commit', () => {
+  // Pushed and marked ready in the same second: two runs, one created_at, the skipped one listed first.
+  const at = '2026-12-30T07:49:14Z';
+  const skippedCi = { ...ci, id: 11, conclusion: 'skipped', created_at: at };
+  const realCi = { ...ci, id: 12, created_at: at };
+  const skippedRun = run({ id: 11, conclusion: 'skipped', created_at: at });
+  const realRun = run({ id: 12, created_at: at });
+  assert.deepEqual(blockers({ ciRuns: [skippedCi, realCi], actionsRuns: [skippedRun, realRun] }), { failed: [], pending: [] });
+  // The real run is still judged: running keeps the merge waiting, a failure refuses it.
+  const running = blockers({ ciRuns: [skippedCi, { ...realCi, status: 'in_progress', conclusion: null }], actionsRuns: [skippedRun, realRun] });
+  assert.deepEqual(running.failed, []);
+  assert.ok(running.pending.includes('CI is still running'));
+  const cancelled = blockers({ ciRuns: [skippedCi, { ...realCi, conclusion: 'cancelled' }], actionsRuns: [skippedRun, realRun] });
+  assert.ok(cancelled.failed.includes('CI cancelled on the head commit'));
+  // Only skipped runs: still waiting for the ready-for-review run.
+  const onlySkipped = blockers({ ciRuns: [skippedCi, { ...skippedCi, id: 13 }], actionsRuns: [skippedRun, run({ id: 13, conclusion: 'skipped', created_at: at })] });
+  assert.ok(onlySkipped.pending.some((p) => p.includes('skipped while this was a draft')));
+});
+
 test('a change to the head-run rules counts as a CI change', () => {
   const files = [{ filename: 'scripts/lib/headRuns.mjs', status: 'modified' }];
   assert.ok(blockers({ files }).failed.some((f) => f.startsWith('it changes what CI checks')));
