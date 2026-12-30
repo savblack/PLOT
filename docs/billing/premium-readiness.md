@@ -26,7 +26,7 @@ where it was checked on 14 December.
    director alerts, season-ready alerts and custom looks are hidden behind
    switches that are off ([pivot-cut-flags.md](../ops/pivot-cut-flags.md),
    `packages/core/features.js`).
-4. **Positioning.** Plot is a movie and TV companion, not a journal (`AGENTS.md`).
+4. **Positioning.** Plot is a personal media library, not a journal (`AGENTS.md`; it was a "movie and TV companion" until 30 Dec 2026).
 5. **Public checkout is open in production.** Web checkout is wired to Stripe
    (`apps/web/src/hooks/usePremium.js`), and the public production endpoint `billing-availability` answered `{"checkoutAvailable":true}` (HTTP 200) to a request with no account at 23:06 Sydney time on 14 December 2026.
    For a signed-out caller that answer is true only when `STRIPE_CHECKOUT_ENABLED`

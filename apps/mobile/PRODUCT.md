@@ -12,10 +12,12 @@ ios
 
 ## Product Purpose
 
-Plot is a movie and TV companion: it keeps track of what you've watched and
-what you want to watch, tells you what's coming and where it's streaming, and
-is your first stop for deciding what to watch instead of searching every
-streaming service one by one. It is a companion, not a journal.
+Plot is your personal media library: the movies, TV, anime, books, manga and
+games you love, have finished, or want to get to next, kept in one place. It
+keeps track of what you've watched and what you want to get to, tells you
+what's coming and where it's streaming, and is your first stop for deciding
+what to watch, read or play next. It is a library, not a journal (positioning
+changed from "movie and TV companion" on 30 Dec 2026).
 
 ## Capabilities and Constraints
 

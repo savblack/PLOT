@@ -1,6 +1,6 @@
-# Plot: your movie & TV companion
+# Plot: your personal media library
 
-Plot is the beautiful way to track what you watch. Log, rate, and share your movie and TV taste in one place.
+Plot is your personal media library: every movie, show, anime, book, manga and game you love, have finished, or want to get to next, kept in one place that's yours.
 
 ## What Plot helps you do
 

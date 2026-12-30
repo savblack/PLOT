@@ -71,10 +71,10 @@ export const EMAILS = [
     name: 'Plot lifecycle 2026-12 - 1 Welcome (day 0)',
     tag: 'lifecycle_welcome',
     subject: 'Welcome to Plot',
-    preview: 'Everything you watch, read and play, finally in one place.',
+    preview: 'Your personal media library is ready.',
     body: [
       greeting,
-      p(esc("Welcome to Plot. Everything you watch, read and play, and everything you've sworn you'll get around to, finally in one place: movies and TV, anime, books and audiobooks, and games.")),
+      p(esc("Welcome to Plot, your personal media library. Everything you watch, read and play, and everything you've sworn you'll get around to, kept in one place that's yours: movies and TV, anime, books and audiobooks, and games.")),
       p(esc("For your first 14 days, everything is switched on. No card, no catch. Track all of it, build lists, and tell Search what you're in the mood for in plain words (try \"80s horror on Netflix\").")),
       p(esc('The fastest way to start is with the last thing you finished. Search for it, mark it done, and give it the rating it deserves. One title in and Plot starts to feel like yours.')),
       button(url('/search', 'lifecycle_welcome', 'cta_button'), 'Add your first title'),

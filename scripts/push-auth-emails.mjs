@@ -117,7 +117,7 @@ const layout = ({ preheader, heading, intro, content, note, safety }) => `<!doct
               <p style="margin: 0 0 6px; font-family: ${t.sans}; font-size: 12px; line-height: 1.6; color: ${t.textMuted};">${safety}</p>
               <p style="margin: 0; font-family: ${t.sans}; font-size: 12px; line-height: 1.6; color: ${t.textMuted};">
                 <a href="${SITE_URL}" target="_blank" style="color: ${t.textMuted}; text-decoration: underline;">Plot</a>
-                &middot; Your movie and TV companion.
+                &middot; Your personal media library.
                 <br>Susumu House &middot; Level 1, 63-73 Ann Street, Surry Hills, NSW 2010, Australia
               </p>
             </td>
@@ -153,7 +153,7 @@ const emails = {
     subject: 'Confirm your email for Plot',
     file: 'confirmation.html',
     html: layout({
-      preheader: 'One click and your movie & TV companion is ready.',
+      preheader: 'One click and your personal media library is ready.',
       heading: 'Welcome to Plot',
       intro: "Confirm your email to start logging, rating, and lining up what to watch next.",
       content: button(authUrl('signup'), 'Confirm email') + codeBlock('In the app? Enter this code instead:') + fallbackLink(authUrl('signup')),
@@ -201,7 +201,7 @@ const emails = {
     subject: "You're invited to Plot",
     file: 'invite.html',
     html: layout({
-      preheader: 'Your movie & TV companion.',
+      preheader: 'Your personal media library.',
       heading: "You're invited",
       intro: "You’ve been invited to join Plot, where you’ll always know what to watch next.",
       content: button(authUrl('invite'), 'Accept invite') + fallbackLink(authUrl('invite')),

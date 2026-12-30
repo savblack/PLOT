@@ -24,6 +24,8 @@ export const AUTH_PAGE = {
     login: 'Welcome back',
     forgot: 'Reset your password',
   },
+  // The line under the logo on the sign-in screen (web poster shelf, iPhone wordmark).
+  tagline: 'Your personal media library',
   // Label over the poster shelf beside the sign-in, sign-up and sign-out forms.
   newThisWeek: 'New this week',
   subheading: {

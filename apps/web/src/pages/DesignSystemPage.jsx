@@ -6,6 +6,7 @@ import ProfileBadges from '../components/ProfileBadges.jsx';
 import TitleFootBar from '../components/TitleFootBar.jsx';
 import PlotLogo from '../components/PlotLogo.jsx';
 import { WORDMARK_PATH, WORDMARK_VIEWBOX } from '@plot/core/wordmark.js';
+import { AUTH_PAGE } from '../copy/authPage.js';
 
 const colorTokens = [
   ['--bg', 'App background', 'The quiet canvas behind every primary view.'],
@@ -241,7 +242,7 @@ export default function DesignSystemPage() {
           Marketing headlines set Gabarito bold at a fluid <code>clamp(2.4rem, 4.8vw, 4.4rem)</code>, line-height 0.95, tracked <code>−0.03em</code>. The manifesto drops to 600 at <code>clamp(1.5rem, 2.8vw, 2.6rem)</code> — the one place a lighter weight leads. Same faces as the app; editorial scale.
         </p>
         <div className="ds-editorial-display">
-          <span>Your movie &amp; TV companion</span>
+          <span>{AUTH_PAGE.tagline}</span>
         </div>
       </Section>
 

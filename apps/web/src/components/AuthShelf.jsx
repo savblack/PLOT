@@ -76,7 +76,7 @@ export default function AuthShelf() {
       </ul>
       <div className="auth-visual-brand">
         <span className="auth-visual-logo"><PlotLogo inherit /></span>
-        <span className="auth-visual-tagline">Your movie &amp; TV companion</span>
+        <span className="auth-visual-tagline">{AUTH_PAGE.tagline}</span>
       </div>
     </aside>
   );

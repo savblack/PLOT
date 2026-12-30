@@ -1,6 +1,6 @@
 # Plot web app
 
-Plot is a film and television companion for tracking what you watch, keeping a watchlist, writing private notes and ratings, and deciding what to watch next.
+Plot is a personal media library for movies, TV, anime, books, manga and games: tracking what you watch, read and play, keeping a watchlist, writing private notes and ratings, and deciding what to start next.
 
 This is the signed-in Plot web app. Personal viewing history, lists, ratings, notes, and account details are private. Agents must not claim access to them without the member's authenticated, explicit permission.
 

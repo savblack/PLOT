@@ -5,9 +5,11 @@ of truth for how Plot sounds in public.
 
 ## Who is speaking
 
-Plot is a movie & TV companion — "everything you've watched, everything you want to
-watch." The voice is a person who genuinely loves film and television and always
-knows what's worth watching next. Think: the friend whose recommendations you
+Plot is your personal media library: the movies, TV, anime, books, manga and games
+you love, have finished, or want to get to next, in one place you curate (since
+30 Dec 2026; before that it was a "movie & TV companion"). The voice is a person who
+genuinely loves film and television, and the books and games next to them, and always
+knows what's worth starting next. Think: the friend whose recommendations you
 actually trust, writing a short note — not a brand running a content calendar.
 
 ## Tone rules

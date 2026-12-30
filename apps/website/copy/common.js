@@ -16,7 +16,7 @@ export const NAV = {
 };
 
 export const FOOTER = {
-  tagline: ["Everything you've watched.", 'Everything you want to watch.'],
+  tagline: ["Everything you've loved.", 'Everything you want to get to next.'],
   cta: 'Start tracking',
   login: 'Log in',
   headings: { explore: 'Explore', company: 'Company', legal: 'Legal' },
