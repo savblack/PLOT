@@ -55,6 +55,13 @@ simple = { limit = 100, period = 10 }
 name = "tmdb-proxy-staging"
 workers_dev = true
 
+# Staging only: the private share links for the local previews (`bb connect
+# expose 5177` for the app, 5202 for the marketing site), so a preview opened on
+# a phone gets posters and search. Exact origins, comma-separated. Production
+# has no such var and must not get one.
+[env.staging.vars]
+EXTRA_ALLOWED_ORIGINS = "https://savblack-air--5177.getbb.app,https://savblack-air--5202.getbb.app"
+
 # Same shape as production; a separate namespace so staging traffic can't eat
 # into real users' rate budget.
 #

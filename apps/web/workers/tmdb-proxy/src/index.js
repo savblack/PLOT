@@ -16,7 +16,15 @@
 import { cacheKey, ttlFor } from './cache.js';
 import { fetchTMDB, preflightResponse } from './tmdb.js';
 
-function isAllowedOrigin(origin) {
+// Extra exact origins for one environment, from the EXTRA_ALLOWED_ORIGINS var
+// (comma-separated). Only [env.staging] sets it, for the private preview share
+// links, so production's rule stays the three checks below.
+function extraOrigins(env) {
+  return String(env?.EXTRA_ALLOWED_ORIGINS || '').split(',').map((o) => o.trim()).filter(Boolean);
+}
+
+function isAllowedOrigin(origin, env) {
+  if (extraOrigins(env).includes(origin)) return true;
   try {
     const { hostname, protocol } = new URL(origin);
     if (protocol === 'http:' && (hostname === 'localhost' || hostname === '127.0.0.1')) return true;
@@ -37,9 +45,9 @@ function isBrowserLikeRequest(request) {
  * has no Origin and is allowed through. A desktop-style browser with no Origin
  * cannot be a normal Plot web request, so reject it before it reaches TMDB.
  */
-export function requestAdmissionError(request) {
+export function requestAdmissionError(request, env) {
   const origin = request.headers.get('Origin');
-  if (origin) return isAllowedOrigin(origin) ? null : 'Origin not allowed';
+  if (origin) return isAllowedOrigin(origin, env) ? null : 'Origin not allowed';
   return isBrowserLikeRequest(request) ? 'Browser requests require an approved Origin' : null;
 }
 
@@ -55,7 +63,7 @@ function admissionResponse(error) {
 
 const handler = {
   async fetch(request, env, ctx) {
-    const admissionError = requestAdmissionError(request);
+    const admissionError = requestAdmissionError(request, env);
     if (admissionError) return admissionResponse(admissionError);
 
     const url = new URL(request.url);
