@@ -68,10 +68,10 @@ const codeBlock = (lead) => `
   <span style="font-family: 'SF Mono', Menlo, Consolas, monospace; font-size: 26px; letter-spacing: 8px; color: ${t.textPrimary};">{{ .Token }}</span>
 </p>`;
 
+// A short practical line under the button. Plain muted text: the tinted,
+// pink-bordered box it used to sit in was removed on 30 Dec 2026 (Savannah).
 const noteBlock = (note) => note ? `
-<div style="margin-top: 22px; padding: 14px 16px; border-radius: 12px; background-color: ${t.surfaceTint}; border: 1px solid ${t.accentSoft}; text-align: center;">
-  <p style="margin: 0; font-family: ${t.sans}; font-size: 12px; line-height: 1.65; color: ${t.textSecondary};">${note}</p>
-</div>` : '';
+<p style="margin: 22px 0 0; font-family: ${t.sans}; font-size: 12px; line-height: 1.65; color: ${t.textMuted}; text-align: center;">${note}</p>` : '';
 
 // The drawn logo, the same image the lifecycle emails use
 // (apps/web/workers/lifecycle-mail/emails/shell.mjs). Typed text in Gabarito
@@ -159,7 +159,6 @@ const emails = {
       heading: 'Welcome',
       intro: "Confirm your email to start building your library: save, rate and line up what to watch, read or play next.",
       content: button(authUrl('signup'), 'Confirm email') + codeBlock('In the app? Enter this code instead:') + fallbackLink(authUrl('signup')),
-      note: 'This is the email most new Plot members see first, so we kept it simple: one step in, then straight to your library.',
       safety: "Didn't sign up for Plot? You can safely ignore this email.",
     }),
   },
