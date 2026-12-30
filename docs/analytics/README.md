@@ -182,7 +182,7 @@ and iPhone count the same action once.
 
 | Event | Fires when | Properties |
 |---|---|---|
-| `media_item_saved` | A book, audiobook or game is saved to the library for the first time | `kind`, `status`, `source` (`search`, `item_page`, `for_you`, `home_for_you`) |
+| `media_item_saved` | A book, audiobook or game is saved to the library for the first time | `kind`, `status`, `source` (`search`, `item_page`, `for_you`, `home_for_you`); `via: note` when writing a private note on an item that was not saved put it in the library as planned |
 | `media_item_updated` | Something already in the library is changed or taken out: one event per change | `change`: `status`, `progress`, `rating`, `note` or `removed`; `source`; a status change also carries `kind` and `status` |
 
 A write that fails sends `action_failed` with `action: media_item_save`,
@@ -1068,7 +1068,9 @@ use) after a private note on a movie or show is saved or deleted. Props are
 fails sends `action_failed` with action `private_note_save`; a note that changed
 on another device first is a conflict the editor handles, and sends nothing. It
 is not in the Tier 2 action. A note on a book, game, anime or manga is a field
-on its library row and sends `media_item_updated` with `change: note`.
+on its library row and sends `media_item_updated` with `change: note`. A note
+written on one that is not in the library yet creates that row as planned and
+sends `media_item_saved` with `via: note` instead (one event, not both).
 
 ## Newsletter
 

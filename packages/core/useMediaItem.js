@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
-  loadAlsoAs, loadCatalogItem, loadLibraryRow, removeMediaItem, saveMediaItem, updateMediaItem,
+  loadAlsoAs, loadCatalogItem, loadLibraryRow, removeMediaItem, saveMediaItem, saveMediaItemNote, updateMediaItem,
 } from './mediaLibrary.js';
 import { PROGRESS_UNITS } from './mediaCatalog.js';
 import { descriptionText } from './mediaItemPage.js';
@@ -84,10 +84,31 @@ export function useMediaItem(itemId, { signedIn = false, source = 'item_page' } 
     ? run('rating', () => updateMediaItem(row, { rating }, { source }), (held) => ({ ...held, rating }))
     : Promise.resolve(false)), [row, run, source]);
 
-  /** The item's note (media_library.note, readable only by its owner). Null or blank clears it. */
-  const setNote = useCallback((note) => (row?.id
-    ? run('note', () => updateMediaItem(row, { note }, { source }), (held) => ({ ...held, note: typeof note === 'string' && note.trim() ? note : null }))
-    : Promise.resolve(false)), [row, run, source]);
+  /**
+   * The item's private note (media_library.note, readable only by its owner).
+   * Null or blank clears it. Works before the item is saved: the note then
+   * saves it as 'planned' (saveMediaItemNote), and the new row is read back.
+   */
+  const setNote = useCallback(async (note) => {
+    const text = typeof note === 'string' && note.trim() ? note : null;
+    if (row?.id) return run('note', () => updateMediaItem(row, { note }, { source }), (held) => ({ ...held, note: text }));
+    if (!item || !signedIn) return false;
+    let created = false;
+    const ok = await run('note', async () => {
+      const answer = await saveMediaItemNote(item, note, { source });
+      created = answer.created;
+      return answer;
+    }, (held) => held);
+    if (ok && created) {
+      const { row: saved } = await loadLibraryRow(item.id);
+      setAnswer((held) => (held?.key === key ? { ...held, row: saved ?? { id: null, media_item_id: item.id, status: 'planned', progress_value: null, progress_unit: PROGRESS_UNITS[item.kind] ?? null, rating: null, note: text } } : held));
+    } else if (ok && text) {
+      // Another device had already saved it: read the row this page did not hold.
+      const { row: saved } = await loadLibraryRow(item.id);
+      if (saved) setAnswer((held) => (held?.key === key ? { ...held, row: saved } : held));
+    }
+    return ok;
+  }, [item, row, run, source, key, signedIn]);
 
   const remove = useCallback(() => (row?.id
     ? run('remove', () => removeMediaItem(row.id, { source }), () => null)

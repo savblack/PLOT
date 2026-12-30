@@ -89,7 +89,7 @@
  *   Analytics seam — fired on block (blocked:true) / unblock (blocked:false).
  *   Deliberately carries no user id: PostHog is not where a moderation trail
  *   belongs, and neither party consented to being counted there.
- * @property {(payload: { kind: string, status: string, source: string }) => void} [onMediaItemSave]
+ * @property {(payload: { kind: string, status: string, source: string, via?: 'note' }) => void} [onMediaItemSave]
  * @property {(payload: { change: string, source: string, kind?: string, status?: string }) => void} [onMediaItemUpdate]
  *   Analytics seam — fired once when a book, audiobook or game is saved to the
  *   library for the first time (not when its status changes later).

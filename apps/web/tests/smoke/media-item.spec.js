@@ -67,6 +67,31 @@ test('progress refuses a bad entry beside the box, and a rating is saved in half
   await expect(page.getByLabel('Page', { exact: true })).toHaveCount(0);
 });
 
+test('a private note can be written before the item is saved, and saving it saves the item as planned', async ({ page }) => {
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  await page.goto(`${url}?kind=game`);
+  const box = page.getByRole('region', { name: 'Your private note' });
+  await expect(box).toBeVisible();
+  await expect(page.getByText('Saving a note also saves this to your Library as Want to play.')).toBeVisible();
+
+  await box.getByRole('button', { name: 'Add a private note' }).click();
+  await page.getByRole('textbox', { name: 'Your private note' }).fill('Lent by a friend.');
+  await page.getByRole('button', { name: 'Save note' }).click();
+  await expect(page.getByTestId('log').getByRole('listitem')).toHaveText(['note Lent by a friend.']);
+  await expect(box.getByText('Lent by a friend.')).toBeVisible();
+  await expect(box.getByRole('button', { name: 'Edit private note' })).toBeVisible();
+  // Now in the Library as planned: the hint is gone and the status reads so.
+  await expect(page.getByText(/Saving a note also saves this/)).toHaveCount(0);
+  await expect(page.getByRole('radiogroup', { name: 'Your status' }).getByRole('radio', { name: 'Want to play' })).toBeChecked();
+  expect(errors).toEqual([]);
+});
+
+test('read-only: no note box on an item that is not saved', async ({ page }) => {
+  await page.goto(`${url}?kind=book&readonly=1`);
+  await expect(page.getByRole('region', { name: 'Your private note' })).toHaveCount(0);
+});
+
 test('every kind gets the same poster: a square audiobook cover and a missing game cover fill a 2:3 frame', async ({ page }) => {
   const frame = async (kind) => {
     await page.goto(`${url}?kind=${kind}&saved=1`);

@@ -116,7 +116,7 @@ export default function MediaItemView({ itemId }: { itemId: string }) {
     // Their free plan keeps something else: show what they saved and why it
     // cannot change. Removing it is still allowed.
     const readOnly = !canTrack(access, item.kind);
-    // The note's rule (needs a saved row; read-only shows a saved note) is core's, shared with web.
+    // The note's rule (any time; read-only shows a saved note) is core's, shared with web.
     const note = itemNoteState(row, { readOnly });
     const group = typeGroupFor(item.kind) as 'screen' | 'books' | 'games' | 'anime' | null;
     body = (
@@ -181,6 +181,7 @@ export default function MediaItemView({ itemId }: { itemId: string }) {
                     style={styles.note}
                   />
                 )}
+                {note.addsToLibrary && <Text style={[styles.meta, styles.noteHint]}>{MEDIA_ITEM.noteAddsToLibrary(statusLabel(item.kind, 'planned'))}</Text>}
               </>
             )}
             {page.failed && noteDraft == null && <Text style={styles.error} accessibilityRole="alert">{MEDIA_ITEM.saveFailed}</Text>}
@@ -241,11 +242,11 @@ export default function MediaItemView({ itemId }: { itemId: string }) {
           opened from a link, and the button says where it goes. */}
       <BackBar label={MEDIA_ITEM.back} onBack={() => router.navigate(`/(app)/my-lists?${LIBRARY_TAB_PARAM}=media` as Href)} />
       {body}
-      {noteDraft != null && !!row?.id && (
+      {noteDraft != null && !!item && (
         <ComposeSheet
           title={PRIVATE_NOTES.label}
           value={noteDraft}
-          saved={row.note || ''}
+          saved={row?.note || ''}
           onChangeText={setNoteDraft}
           limit={PRIVATE_NOTE_LIMIT}
           length={noteLength(noteDraft)}
@@ -284,6 +285,7 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
   error: { marginTop: spacing.xs, fontFamily: fontFamily.sans, fontSize: fontSize.xs, color: colors.danger },
   remove: { marginTop: spacing.md, alignSelf: 'flex-start' },
   note: { marginTop: spacing.sm, alignSelf: 'flex-start' },
+  noteHint: { marginTop: spacing.sm },
   section: { marginTop: spacing.xxl, paddingTop: spacing.lg, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border, gap: spacing.sm },
   heading: { fontFamily: fontFamily.displaySemi, fontSize: fontSize.lg, color: colors.textPrimary },
   description: { fontFamily: fontFamily.sans, fontSize: fontSize.md, lineHeight: 22, color: colors.textPrimary },

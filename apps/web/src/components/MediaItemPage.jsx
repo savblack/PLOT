@@ -190,6 +190,7 @@ export function MediaItemDetail({
                     disabled={busy}
                     isPrivate
                   />
+                  {note.addsToLibrary && <p className="media-item-meta media-item-note-hint">{MEDIA_ITEM.noteAddsToLibrary(statusLabel(item.kind, 'planned'))}</p>}
                 </div>
               )}
               {failed && noteDraft == null && <p className="media-item-error" role="alert">{MEDIA_ITEM.saveFailed}</p>}

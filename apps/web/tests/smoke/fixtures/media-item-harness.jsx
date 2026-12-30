@@ -76,6 +76,8 @@ export default function Harness() {
         onStatus={status => { note(`status ${status}`); setRow(held => ({ ...(held || blank), status })); }}
         onProgress={value => { note(`progress ${value}`); setRow(held => ({ ...held, progress_value: value })); }}
         onRating={rating => { note(`rating ${rating}`); setRow(held => ({ ...held, rating })); }}
+        // A note on an item not saved yet saves it as planned, as saveMediaItemNote does.
+        onNote={async text => { note(`note ${text ?? 'cleared'}`); setRow(held => (held ? { ...held, note: text } : text ? { ...blank, note: text } : null)); return true; }}
         onRemove={() => { note('remove'); setRow(null); }}
         onOpenTitle={(id, kind) => note(`open ${kind} ${id}`)}
       />

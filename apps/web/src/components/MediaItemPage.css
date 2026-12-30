@@ -67,6 +67,7 @@
 .media-item-star .half-star-fill--svg .half-star-svg { width: 26px; }
 /* The private note: a WritingBox, as on the title page. */
 .media-item-note { margin-top: 1.25rem; max-width: 36rem; }
+.media-item-note-hint { margin: 0.5rem 0 0; }
 /* The cream pill. It takes something away, so its words are the danger red, never the accent. */
 .btn.media-item-remove { margin-top: 1rem; width: max-content; white-space: nowrap; color: var(--danger); }
 
