@@ -79,3 +79,56 @@ largest services.
      phone alerts at the drop are Premium. Push was made free on 2026-10-16
      (`20261016140000_push_alerts_free.sql`), which conflicts with decision 5;
      Savannah to decide.
+
+## Same-day alerts (30 December 2026)
+
+Savannah asked for alerts on the day a streaming episode lands, "correct and reliable for
+the US and Australia". This is not the exact-time job above coming back. It is one extra
+pass inside the daily `new-episode-notifications` run, and the run moved from 12:00 UTC to
+09:00 UTC. The rule and its reasons are in `supabase/functions/_shared/episodeSameDay.ts`.
+
+**What is announced the same day.** An episode dated today when all of these hold:
+
+1. The show has one network on TMDB, and it is Netflix, Apple TV or Prime Video.
+2. TMDB types the show Scripted, Miniseries or Documentary, with no Talk or News genre.
+3. Midnight US Pacific on that date has passed, plus 45 minutes.
+4. TMDB's streaming data lists that service for the show in the follower's country.
+
+Everyone and everything else keeps the next-day alert. The unique key on notifications means
+nobody gets one episode twice.
+
+**Why these three services.** Netflix publishes its time (12:00 a.m. Pacific, worldwide).
+Apple TV releases the evening before the listed date and Prime Video at midnight Pacific or
+the evening before, so both are out by the rule's moment. HBO Max and Disney+ release in the
+US evening of the listed date, after the run; they are "yesterday" at the next run, which is
+now the Australian evening rather than 11 p.m. Paramount+, Hulu, Peacock, Stan and Binge have
+no release time published by the service.
+
+**What the live data showed (30 Dec 2026).**
+
+- TMDB moves an episode from `next_episode_to_air` to `last_episode_to_air` hours after its
+  date starts, show by show. At 02:47 UTC some episodes dated the 29th were "last" and others
+  still "next". The pass reads both, then the season's own dates.
+- Of five Netflix shows with an episode that day, one had three networks (a Spanish daily
+  soap), one was a live tennis event and one a daily morning show. TMDB types live events
+  "Reality", the same as pre-recorded reality, so reality is left out with them.
+- Shows with an episode that day across all networks: 119 in the first six pages by
+  popularity. Almost none qualify. The pass is narrow by design.
+
+**Sources checked and not used.**
+
+| Source | Finding |
+|---|---|
+| TVmaze | Rechecked 1 Dec to 6 Jan: an airtime on 0 of 341 Netflix, 0 of 30 Apple TV, 3 of 83 Prime Video, 1 of 32 Disney+, 0 of 28 HBO Max episodes. Still not usable. |
+| Trakt | `first_aired` follows TMDB's date; time accuracy for streaming untested (needs a key). Global, not per country. |
+| Watchmode | Has `release_at` per region with a precision flag, and per-episode sources. Commercial use from $349 a month; its own spec says date-only values are not notification times. |
+| Streaming Availability (Movie of the Night) | A per-country "new episode" change feed that covers the US and Australia. Detection lag is not stated and was not measured. The one candidate for a confirmation step. |
+| JustWatch | Partner contract only. TMDB already carries its per-country, per-show data, which rule 4 uses. |
+
+**Known gap.** A release later than the service's usual time: an evening event premiere (the
+last season of Stranger Things came out at 5 p.m. Pacific) on a scripted show. No source
+found gives that ahead of time. A confirmation feed would close it; none is wired.
+
+**Switches.** `{"dry_run": true}` reports what the run would write, with the same-day titles
+by name. The `EPISODE_SAME_DAY` function secret set to `off` stops the same-day pass without
+a deploy.

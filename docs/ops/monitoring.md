@@ -198,7 +198,7 @@ failure here shows nowhere until that check is back.
 
 | Job | What it does | When (UTC) | If it fails |
 |---|---|---|---|
-| `new-episode-notifications` | Creates "new episode" alerts for shows people follow. | Daily 12:00 | Nothing |
+| `new-episode-notifications` | Creates "new episode" alerts for shows people follow. | Daily 09:00 | Nothing |
 | `movie-release-notifications` | Creates movie release alerts. | Daily 21:45 | Nothing |
 | `streaming-arrival-alerts` | Creates "now streaming" alerts. | Daily 22:15 | Nothing |
 | `news-refresh` | Collects headlines for the Home news shelf. | Daily at 21:50 UTC | Nothing |

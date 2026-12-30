@@ -3,11 +3,24 @@
  * notification for everyone following a show whose latest episode aired on
  * either of the previous two UTC days.
  *
- * Never today: TMDB's air_date is the local (usually US) broadcast date, so an
- * evening network episode dated today has not aired yet at the 12:00 UTC run.
- * Looking only at yesterday and the day before means "is out" is always true,
- * at the cost of a streaming drop arriving the morning after rather than the
- * same day.
+ * Never today for most shows: TMDB's air_date is the local (usually US)
+ * broadcast date, so an evening network episode dated today has not aired yet
+ * when this runs. Looking only at yesterday and the day before means "is out"
+ * is always true.
+ *
+ * The exception is the same-day pass (30 Dec 2026, _shared/episodeSameDay.ts):
+ * an episode of a scripted or documentary show dated today on Netflix, Apple TV
+ * or Prime Video is announced
+ * today, to followers in a country where TMDB lists that service for the show,
+ * once the service's release moment (midnight US Pacific) has passed. Everyone
+ * else gets it from the ordinary pass tomorrow; the unique key means nobody
+ * gets it twice. Set the EPISODE_SAME_DAY secret to "off" to stop the pass
+ * without a deploy.
+ *
+ * Runs at 09:00 UTC (was 12:00 until 30 Dec 2026): an hour after a midnight
+ * Pacific release in winter, two in summer, which is the evening in Australia
+ * and before the morning in the US. Yesterday's US evening broadcasts have all
+ * finished by then.
  *
  * "Following" means the show is in one of the person's lists (list_items,
  * media_type 'tv') or in watching_progress. Followers are then filtered by
@@ -29,9 +42,8 @@
  * ignoreDuplicates, so the two-day look-back lets a missed run heal on the next
  * one without anyone seeing the same episode twice.
  *
- * Push delivery is not wired yet. When it is, it sends for the rows this run
- * inserted (the upsert returns only those), so the in-app row stays the single
- * source of truth and push is a delivery channel on top of it.
+ * Push is a delivery channel on top of the in-app row (send-push, hourly), so
+ * the row stays the single source of truth.
  *
  * Auth: called by pg_cron via pg_net with the Vault service-role bearer
  * (run_new_episode_notifications, 20261001090000). Also runnable by hand with
@@ -47,6 +59,9 @@ import { hasServiceRoleBearer } from '../_shared/internalWebhook.ts';
 import {
   airedBlock, airedLookup, previousSeasonBlock, seasonBeganAfter, type AiredBlock, type TmdbEpisode,
 } from '../_shared/newEpisodeAired.ts';
+import {
+  regionsCarrying, releasedBy, sameDayBlock, sameDayService, seasonAiringOn,
+} from '../_shared/episodeSameDay.ts';
 import { skipReason, type Follower, type SkipReason } from '../_shared/newEpisodeRecipients.ts';
 import { followersByShow, markAlertsOff, markDnf, markMuted } from '../_shared/newEpisodeFollowers.ts';
 import { reportError } from '../_shared/posthogLog.ts';
@@ -64,6 +79,8 @@ const TMDB_CONCURRENCY = 6;
 const INSERT_CHUNK = 500;
 // Days before today (UTC) that count as "just aired": yesterday and the day before.
 const LOOK_BACK_DAYS = 2;
+// profiles.id values per read when looking up followers' countries.
+const REGION_CHUNK = 200;
 // Above this share of failed TMDB calls, report ok:false so a bad key or a TMDB
 // outage shows up in the cron log instead of as a quiet day.
 const MAX_FAILURE_RATE = 0.5;
@@ -111,20 +128,66 @@ type Aired = {
 // It is never read as "no new episode".
 const tmdbGet = (path: string, key: string): Promise<Record<string, unknown>> => tmdbGetWithRetry(path, key);
 
+/** An episode dated today that is already out, and the countries it is out in. */
+type SameDay = Aired & { regions: Set<string> };
+
+type Checked = { aired: Aired | null; sameDay: SameDay | null };
+
 /**
- * The show's newest episode dated in [since, until], widened to the start of
- * its same-day drop. null when nothing new aired. The rule, including the show
- * that airs again the next day or opens a new season the day after a finale,
- * is in _shared/newEpisodeAired.ts.
+ * `aired`: the show's newest episode dated in [since, until], widened to the
+ * start of its same-day drop; null when nothing new aired. The rule, including
+ * the show that airs again the next day or opens a new season the day after a
+ * finale, is in _shared/newEpisodeAired.ts.
+ *
+ * `sameDay`: an episode dated `today` on a service whose release moment has
+ * passed (_shared/episodeSameDay.ts); null for every other show. The two are
+ * separate on purpose: `aired` is for every follower, `sameDay` only for those
+ * in a country the service carries the show in.
  */
-async function latestAired(tmdbId: number, since: string, until: string, key: string): Promise<Aired | null> {
-  const show = await tmdbGet(`/tv/${tmdbId}`, key);
+async function checkShow(
+  tmdbId: number, since: string, until: string, today: string, now: Date, sameDayOn: boolean, key: string,
+): Promise<Checked> {
+  // The streaming data rides on the same call: no extra request per show.
+  const show = await tmdbGet(`/tv/${tmdbId}?append_to_response=watch/providers`, key);
   const last = show.last_episode_to_air as TmdbEpisode | null | undefined;
+  const next = show.next_episode_to_air as TmdbEpisode | null | undefined;
+
+  // A season is asked for at most once, whichever pass wants it.
+  const seasons = new Map<number, Promise<TmdbEpisode[] | undefined>>();
+  const seasonEpisodes = (seasonNumber: number) => {
+    if (!seasons.has(seasonNumber)) {
+      seasons.set(seasonNumber, tmdbGet(`/tv/${tmdbId}/season/${seasonNumber}`, key)
+        .then(season => season.episodes as TmdbEpisode[] | undefined));
+    }
+    return seasons.get(seasonNumber)!;
+  };
+  const named = {
+    tmdbId,
+    title: typeof show.name === 'string' ? show.name : null,
+    posterPath: typeof show.poster_path === 'string' ? show.poster_path : null,
+  };
+
+  let sameDay: SameDay | null = null;
+  const service = sameDayOn ? sameDayService(show) : null;
+  if (service && releasedBy(today, now)) {
+    const season = seasonAiringOn(last, next, today);
+    const regions = season === null ? new Set<string>() : regionsCarrying(show['watch/providers'], service);
+    if (season !== null && regions.size) {
+      const block = sameDayBlock(season, await seasonEpisodes(season), today);
+      if (block) sameDay = { ...named, ...block, regions };
+    }
+  }
+
+  const aired = await latestAired(last, since, until, seasonEpisodes);
+  return { aired: aired ? { ...named, ...aired } : null, sameDay };
+}
+
+async function latestAired(
+  last: TmdbEpisode | null | undefined, since: string, until: string,
+  seasonEpisodes: (seasonNumber: number) => Promise<TmdbEpisode[] | undefined>,
+): Promise<AiredBlock | null> {
   const lookup = airedLookup(last, since, until);
   if (lookup.kind === 'none' || !last) return null;
-
-  const seasonEpisodes = async (seasonNumber: number) =>
-    (await tmdbGet(`/tv/${tmdbId}/season/${seasonNumber}`, key)).episodes as TmdbEpisode[] | undefined;
 
   let block: AiredBlock | null;
   if (lookup.kind === 'single') {
@@ -142,14 +205,18 @@ async function latestAired(tmdbId: number, since: string, until: string, key: st
       block = previousSeasonBlock(before, await seasonEpisodes(before), since, until);
     }
   }
-  if (!block) return null;
+  return block;
+}
 
-  return {
-    tmdbId,
-    title: typeof show.name === 'string' ? show.name : null,
-    posterPath: typeof show.poster_path === 'string' ? show.poster_path : null,
-    ...block,
-  };
+/** Each person's country (profiles.region, upper-cased). Someone with none is left out. */
+async function regionsOf(db: Db, userIds: string[]): Promise<Map<string, string>> {
+  const out = new Map<string, string>();
+  for (let i = 0; i < userIds.length; i += REGION_CHUNK) {
+    const { data, error } = await db.from('profiles').select('id, region').in('id', userIds.slice(i, i + REGION_CHUNK));
+    if (error) throw new Error(`profiles read failed: ${error.message}`);
+    for (const row of data ?? []) if (row.region) out.set(row.id, row.region.toUpperCase());
+  }
+  return out;
 }
 
 Deno.serve(async (req) => {
@@ -167,6 +234,8 @@ Deno.serve(async (req) => {
 
   const db = createClient<Database>(SUPABASE_URL, serviceKey());
   const now = new Date();
+  const today = isoDay(now);
+  const sameDayOn = Deno.env.get('EPISODE_SAME_DAY') !== 'off';
   const until = isoDay(now, 1);
   const since = isoDay(now, LOOK_BACK_DAYS);
 
@@ -181,15 +250,34 @@ Deno.serve(async (req) => {
 
   const showIds = [...byShow.keys()].slice(0, MAX_SHOWS_PER_RUN);
   let failures = 0;
-  const aired = (await mapWithConcurrency(showIds, TMDB_CONCURRENCY, async (id) => {
+  const checked = await mapWithConcurrency(showIds, TMDB_CONCURRENCY, async (id): Promise<Checked> => {
     try {
-      return await latestAired(id, since, until, tmdbKey);
+      return await checkShow(id, since, until, today, now, sameDayOn, tmdbKey);
     } catch (err) {
       failures++;
       reportError('new-episode-notifications', err);
-      return null;
+      return { aired: null, sameDay: null };
     }
-  })).filter((a): a is Aired => a !== null);
+  });
+  const ordinary = checked.map(c => c.aired).filter((a): a is Aired => a !== null);
+  const sameDay = checked.map(c => c.sameDay).filter((a): a is SameDay => a !== null);
+  // Everything announced this run, for the reads that mark who to skip.
+  const aired = [...ordinary, ...sameDay];
+
+  // Who is where, for the same-day pass only. A failed read drops that pass
+  // for this run and nothing else: those episodes are tomorrow's "yesterday".
+  let regionOf = new Map<string, string>();
+  let sameDayShows = sameDay;
+  if (sameDay.length) {
+    try {
+      const ids = new Set<string>();
+      for (const show of sameDay) for (const f of byShow.get(show.tmdbId)?.values() ?? []) ids.add(f.userId);
+      regionOf = await regionsOf(db, [...ids]);
+    } catch (err) {
+      reportError('new-episode-notifications', err);
+      sameDayShows = [];
+    }
+  }
 
   try {
     await markDnf(db, byShow, aired.map(a => a.tmdbId));
@@ -206,7 +294,13 @@ Deno.serve(async (req) => {
   }
 
   const skipped: Record<SkipReason, number> = { alerts_off: 0, muted: 0, followed_after: 0, watched: 0, dnf: 0 };
-  const rows: NotificationInsert[] = aired.flatMap(show => [...(byShow.get(show.tmdbId)?.values() ?? [])].filter(f => {
+  // Same-day followers outside the service's countries: not skipped, only later.
+  let waitingForTomorrow = 0;
+  const rowsFor = (show: Aired, regions?: Set<string>): NotificationInsert[] => [...(byShow.get(show.tmdbId)?.values() ?? [])].filter(f => {
+    if (regions) {
+      const region = regionOf.get(f.userId);
+      if (!region || !regions.has(region)) { waitingForTomorrow++; return false; }
+    }
     const reason = skipReason(f, { airDate: show.airDate, season: show.season, firstEpisode: show.firstEpisode });
     if (reason) skipped[reason]++;
     return reason === null;
@@ -221,7 +315,10 @@ Deno.serve(async (req) => {
     media_title: show.title,
     media_poster_path: show.posterPath,
     air_date: show.airDate,
-  })));
+  }));
+  const ordinaryRows = ordinary.flatMap(show => rowsFor(show));
+  const sameDayRows = sameDayShows.flatMap(show => rowsFor(show, show.regions));
+  const rows = [...ordinaryRows, ...sameDayRows];
 
   let written = 0;
   if (!dryRun) {
@@ -248,7 +345,16 @@ Deno.serve(async (req) => {
     shows_followed: byShow.size,
     shows_checked: showIds.length,
     shows_capped: byShow.size > showIds.length,
-    shows_aired: aired.length,
+    shows_aired: ordinary.length,
+    same_day: {
+      on: sameDayOn,
+      today,
+      shows: sameDayShows.length,
+      rows_candidate: sameDayRows.length,
+      waiting_for_tomorrow: waitingForTomorrow,
+      // Names only in a dry run, to check the pass against what is really out.
+      ...(dryRun ? { titles: sameDayShows.map(s => `${s.title} S${s.season}E${s.firstEpisode}${s.count > 1 ? `+${s.count - 1}` : ''} [${[...s.regions].filter(r => r === 'US' || r === 'AU').join(',')}]`) } : {}),
+    },
     tmdb_failures: failures,
     skipped,
     rows_candidate: rows.length,
