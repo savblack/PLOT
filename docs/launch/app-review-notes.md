@@ -18,45 +18,41 @@ in the Sign-In Information fields next to these notes. Leave
 `[password in Sign-In Information]` as it is, or replace it there by hand; never
 commit it.
 
-The user-generated content paragraph below was rewritten on 2026-12-18 and
-saved in App Store Connect the same day (iOS App Version 1.4.0, App Review
-Information > Notes; confirmed after a reload). Profiles and follows are
-switched off (`PUBLIC_PROFILES_ENABLED`, `FOLLOWS_ENABLED`), so the old
-paragraph sent the reviewer to a Followers list and a second account,
-@plotreader, that the app no longer shows. Reports now go to
-reports@theplot.tv, which has its own Cloudflare Email Routing rule. Put the
-old paragraph back from git history if profiles return. The TestFlight review
-notes (TestFlight > Test Information) were empty on that date and were left so.
+**Saved in App Store Connect on 30 Dec 2026** for iOS App Version 1.11.0
+(build 21), App Review Information > Notes. The block below is exactly that
+text. In App Store Connect the paragraphs are pasted without the line wrapping
+used here.
 
-**Profiles and follows went back on in the code on 28 Dec 2026 (Savannah).**
-The paragraph in the block below is still right for the build Apple has now
-(1.10.0, build 20), which was made with both switched off: leave it as it is in
-App Store Connect while that build is the one in review or on sale. It becomes
-wrong for the first iPhone build made after 28 Dec 2026. See "Before the first
-build with profiles and follows" at the end of this file.
+What changed from the text saved for 1.4.0 on 2026-12-18:
 
-The rest of this block matches what was saved in App Store Connect on 2026-11-13. The
-Premium wording there was edited by hand on 2026-11-12 and is kept as written;
-the sign-in paragraph changed because Sign in with Apple and Google now ship
-(see `docs/ops/mobile-builds.md`, "Social sign-in status"). In App Store
-Connect the paragraphs are pasted without the line wrapping used here.
+- Profiles and follows are back on in the code since 28 Dec 2026
+  (`PUBLIC_PROFILES_ENABLED`, `FOLLOWS_ENABLED`), and 1.11.0 is the first
+  build with them. The FINDING SETTINGS and USER-GENERATED CONTENT paragraphs
+  are the ones drafted under "Before the first build with profiles and
+  follows" below, with the second account, @plotreader, named under the demo
+  account. Only one way to reach Report and Block is given (the Followers
+  list). The old "every profile is private" paragraph is gone; put it back
+  from git history if profiles are switched off again.
+- The 22 and 24 Dec changes are in: the opening line (anime, books and games),
+  FINDING SETTINGS, the Community rules line, ACCOUNT DELETION, the PREMIUM
+  paragraphs (including the For You pick, #2115) and CONTENT. Each path was
+  followed on a simulator on 22 Dec (`docs/qa/test-pass-2026-12-22-iphone.md`).
+  The two non-US statements were seen on 23 December on a build forced to the
+  Australian storefront: no price and no button on the Premium sheet, in
+  Billing, or on a locked theme (one price line in Billing was found and fixed
+  in #2097).
+- New paragraph: from January 1 to 15, 2027 every existing account, the demo
+  account included, has all Premium features unlocked, so a reviewer then
+  sees no locks. Take it out for any submission after 15 Jan 2027.
+- Dropped: the sentence offering "Continue with Apple" and "Continue with
+  Google", and "If the storefront cannot be determined, the button is
+  hidden."
 
-Six paragraphs changed on 2026-12-22 after the iPhone test pass
-(`docs/qa/test-pass-2026-12-22-iphone.md`) and are **not yet saved in App Store
-Connect**: the opening line (the app now covers anime, books and games), the
-new FINDING SETTINGS paragraph, the Community rules line, ACCOUNT DELETION, the
-second and fourth PREMIUM paragraphs, and CONTENT. The old text sent the
-reviewer to Settings rows that the redesigned app renamed or moved. Each path
-was followed on a simulator running that day's `main`. The two non-US
-statements were seen on 23 December on a build forced to the Australian
-storefront: no price and no button on the Premium sheet, in Billing, or on a
-locked theme (one price line in Billing was found and fixed in #2097).
-
-The PREMIUM paragraph's last sentence gained the For You pick on 24 December
-(#2115), also **not yet saved in App Store Connect**. That button is
-storefront-gated like the others (`usePremiumCheckout` in
-`apps/mobile/components/stageB/ForYouStageB.tsx`): outside the US the locked
-pick shows with no button.
+A read-only check on production on 30 Dec 2026 found `@plotreview` public,
+`@plotreader`'s follow of it accepted, and 0 blocks. The TestFlight review
+notes (TestFlight > Test Information) were empty on 2026-12-18 and were left
+so. Reports go to reports@theplot.tv, which has its own Cloudflare Email
+Routing rule.
 
 ```
 Plot keeps track of what you have watched, read and played, and what you want
@@ -66,21 +62,36 @@ SIGNING IN
 Please use the demo account below with email and password. The app opens on
 "Create your account": tap "Sign in" next to "Already have an account?" at the
 bottom, then enter the email and password. If a "Verify you are human" box
-appears, tick it. The sign-in screen also offers "Continue with Apple" and
-"Continue with Google". Both work, but the demo account does not use them.
+appears, tick it.
 
 Demo account: savannah+appreview@theplot.tv / [password in Sign-In Information]
 Username: @plotreview
+A second account, @plotreader, already follows the demo account.
 
 FINDING SETTINGS
-Tap the Library tab, then your picture at the top left to open your profile,
-then the gear at the top right. The paths below start from there.
+Tap the Profile tab at the bottom right, then the gear at the top right. The
+Settings paths below start from there.
 
 USER-GENERATED CONTENT (Guideline 1.2)
-Every profile is private. No account can search for, see or follow another
-account, so the app shows no content written by other people and there is
-nobody to block. Anyone can report a problem by email to reports@theplot.tv.
-Reports are actioned within 24 hours.
+People can make their profile public and follow each other. A profile shows a
+username, a name, a short bio, a photo, links, and what the person has watched.
+There is no feed, no comments and no messaging.
+
+Filtering: the server screens usernames, names, bios, profile links and list
+names when they are saved and refuses objectionable text. To see it, tap the
+Profile tab, then your picture at the top left to open your profile. Tap Edit
+profile, change the name to "Admin" and tap Save. The app answers "That isn’t
+allowed on Plot. Please change it and try again." Profile photos are checked
+automatically on upload and removed if they show sexual content, graphic
+violence or self-harm.
+
+Reporting and blocking: tap the Profile tab, then your picture at the top left
+to open your profile. Tap Followers, then the "..." button next to @plotreader.
+The menu offers Report and Block. Report asks for a reason and can block the
+account at the same time. Reports reach the team by email and are actioned
+within 24 hours. Blocked accounts are listed under Settings > Data & privacy >
+Blocked accounts, where a block can be undone with Unblock.
+
 Community rules: Settings > Help & about > Community Standards, or
 https://theplot.tv/community
 
@@ -91,32 +102,35 @@ PREMIUM
 Premium is purchased on our website through Stripe, and the same account
 unlocks Premium in the app. The app has no in-app purchase.
 
-The app describes Premium under Settings > Plot Premium > See what you get.
-On the United States storefront that sheet shows the price and an “Upgrade to
+The app describes Premium under Settings > Plot Premium > See what you get. On
+the United States storefront that sheet shows the price and an “Upgrade to
 Premium” button, which opens our web checkout in the browser, as permitted by
 Guideline 3.1.1(a). On other storefronts, the app shows no price, no purchase
 button or link, and does not direct people to buy outside the app.
 
 The app uses StoreKit’s Storefront API to show the button only for the United
-States storefront. If the storefront cannot be determined, the button is
-hidden. Members who purchased Premium on the web can sign in and access it in
-the app on any storefront.
+States storefront. Members who purchased Premium on the web can sign in and
+access it in the app on any storefront.
 
 To see the button, use a device or simulator whose App Store storefront is the
 United States, then open Settings > Plot Premium > See what you get. The same
 sheet opens when a Free account taps a Premium theme under Settings >
-Appearance > Themes. On the United States storefront a "Go Premium" button
-also appears when a Free account reaches the day's limit for enhanced search on
-the Home tab (offered only on iPhones with Apple Intelligence), on the
-one-time question a Free account is asked after its first 14 days, and on a
-For You pick (the For You tab) of a kind the account's free plan does not
-include, for example a book on an account that keeps Movies and TV.
+Appearance > Themes. On the United States storefront a "Go Premium" button also
+appears when a Free account reaches the day's limit for enhanced search on the
+Home tab (offered only on iPhones with Apple Intelligence), on the one-time
+question a Free account is asked after its first 14 days, and on a For You pick
+(the For You tab) of a kind the account's free plan does not include, for
+example a book on an account that keeps Movies and TV.
+
+From January 1 to 15, 2027, every existing account, including the demo account,
+has all Premium features unlocked, so themes and limits show no lock. The See
+what you get sheet still shows the price and button.
 
 CONTENT
 Film and TV details and artwork come from TMDB under its API terms, with TV
-schedules from TVmaze and ratings from OMDb. Game details come from IGDB,
-anime details from AniList, and book details from Open Library. The app does
-not play video, and it does not sell or deliver books or games.
+schedules from TVmaze and ratings from OMDb. Game details come from IGDB, anime
+details from AniList, and book details from Open Library. The app does not play
+video, and it does not sell or deliver books or games.
 ```
 
 ## Checklist before each submission
@@ -143,22 +157,29 @@ not play video, and it does not sell or deliver books or games.
 - If a menu path above changes (Settings rows), update this text in the same
   pull request.
 - Send a test email to reports@theplot.tv and confirm it arrives.
-- Once the build has profiles and follows: check with a read-only query on
-  production that `@plotreader` still follows `@plotreview` (accepted). A
+- Check with a read-only query on production that `@plotreader` still
+  follows `@plotreview` (accepted). Every build from 1.11.0 has profiles and
+  follows. A
   reviewer who tested Block in the last submission removed that follow, and
   Unblock does not put it back, so the Followers button the notes point to
   would be missing. Putting the follow back is a production write and needs
   Savannah's yes.
 - There is no Android build. Mobile is iPhone only.
 
-## Before the first build with profiles and follows
+## Before the first build with profiles and follows (done)
+
+**Done on 30 Dec 2026 for 1.11.0 (build 21).** The draft below is in the
+notes block above and saved in App Store Connect; the read-only check that day
+found `@plotreview` public, the `@plotreader` follow accepted and 0 blocks.
+The section is kept for its checks, which still apply before each submission.
 
 `PUBLIC_PROFILES_ENABLED` and `FOLLOWS_ENABLED` are `true` in the code since
-28 Dec 2026. The build with Apple now (1.10.0, build 20) has them off. Before
-the next build is submitted:
+28 Dec 2026. 1.10.0 (build 20) had them off. What was done before the first
+build with them:
 
-- Replace the FINDING SETTINGS and USER-GENERATED CONTENT paragraphs in the
-  block above, and in App Store Connect, with the draft below. Every step was
+- Replaced the FINDING SETTINGS and USER-GENERATED CONTENT paragraphs in the
+  block above, and in App Store Connect, with the draft below (the saved text
+  gives only the Followers route to Report and Block). Every step was
   followed on 29 Dec 2026 on a simulator running that day's `main` against
   Staging, with a test account that had one follower. Three things differed
   from the first draft and are corrected here: the fourth tab is now Profile,

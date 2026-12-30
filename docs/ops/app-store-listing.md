@@ -57,7 +57,7 @@ they are the ones to argue over. Everything else is read by humans.
 | Subtitle | 30 | `Track movies, TV, books & more` |
 | Primary category | | Entertainment |
 | Secondary category | | Lifestyle |
-| Keywords | 100 | Changed in App Store Connect on 2026-12-30; copy the saved value here. The old value was `watchlist,movie tracker,tv tracker,series,episodes,letterboxd,trakt,streaming,calendar,diary` |
+| Keywords | 100 | `movie tracker,tv tracker,watchlist,anime,manga,games,letterboxd,trakt,streaming,calendar,shows` (saved in App Store Connect on 2026-12-30; 94 characters). The old value was `watchlist,movie tracker,tv tracker,series,episodes,letterboxd,trakt,streaming,calendar,diary` |
 | Promotional text | 170 | `Your movies, shows, anime, books and games in one library you curate. See what's coming, where it's streaming, and what to watch, read or play next.` |
 | Support URL | | <https://theplot.tv/support> |
 | Marketing URL | | <https://theplot.tv> |
@@ -70,39 +70,38 @@ Keywords: no spaces after commas, no words already in the name or subtitle
 
 **Positioning since 2026-12-30:** Plot is "your personal media library". Name,
 subtitle, promotional text, copyright and the description were changed in App
-Store Connect that day. The table above has the saved values. The description
-below still shows the 2026-12-04 draft except its first line; App Store Connect
-holds the full 30 Dec text (it also leaves out audiobooks, and its import line
-is "Import from Letterboxd, Trakt, IMDb and more."). Copy it in here when
-someone next edits this file.
+Store Connect that day. The table above and the description below are the
+saved values.
 
-**Description** (4000 max; this is ~900). Updated 2026-12-04 for the 2 Dec
-cuts: the "Watch with friends" block is gone (follows, public profiles and
-Compare are no longer in the app) and the Premium line no longer names themes
-or collaborative lists. **App Store Connect still holds the October text. It
-has to be pasted in by hand; nothing in this repo updates the live listing.**
+**Description** (4000 max; this is ~1300). Saved in App Store Connect on
+2026-12-30; the block below is exactly that text. It leaves out audiobooks.
+Nothing in this repo updates the live listing: a change here has to be pasted
+into App Store Connect by hand.
 
 ```
 Plot is your personal media library: every movie, show, anime, book, manga and game you love, have finished, or want to get to next, kept in one place that's yours.
 
-SAVE IT FOR LATER
-Add any film or series to your watchlist in a tap. Keep custom lists for anything: date nights, comfort rewatches, the whole Nolan back catalogue.
+BUILD YOUR LIBRARY
+Save anything in a tap. Mark what you've watched, read and played, rate it, add private notes, and keep your favorites close. Your library grows into a record of everything you've enjoyed.
 
-REMEMBER WHAT YOU WATCHED
-Mark films and episodes as watched, rate them out of five, and keep a private note or a review. Your history builds into stats about how you actually watch.
+CURATE IT YOUR WAY
+Make lists for every mood and marathon. Smart lists fill themselves from the rules you set, like 80s horror or short books for a weekend.
 
-KNOW WHAT'S ON
-Discover what's trending, and see new releases and what's coming up. Streaming alerts tell you when something on your watchlist arrives on a service you use, for free.
+KNOW WHAT'S NEXT
+A calendar of upcoming episodes and movies from your library. See where a title is streaming and get an alert when something you saved arrives on a service you use.
 
-NEVER MISS A RELEASE
-A calendar of upcoming films and episodes, built from your watchlist and the shows you follow.
+FIND WHAT TO WATCH, READ OR PLAY
+For You suggests what to start next, based on what you already love.
 
 BRING YOUR HISTORY WITH YOU
-Import from Letterboxd, Trakt, Simkl, Plex or a Netflix viewing history CSV. Nothing is lost when you switch.
+Import from Letterboxd, Trakt, IMDb and more. Nothing is lost when you switch.
 
-Plot is free to use. Premium adds unlimited described searches, unlimited lists, smart lists and a live calendar subscription.
+SEE WHAT FRIENDS LOVE
+Follow friends and see what they're watching, reading and playing. Or keep your Plot personal as a private space just for you.
 
-Film and TV data from TMDB. Streaming availability from JustWatch.
+Plot is free. Premium unlocks every kind of media at once, plus themes, your own app icon, following actors and directors, and more.
+
+Film and TV data from TMDB. Games from IGDB, anime and manga from AniList, books from Open Library.
 ```
 
 The Premium line stays price-free; the listing only says Premium exists. The
@@ -279,7 +278,9 @@ retake does not have to rediscover them:
 - [x] Encryption: `ITSAppUsesNonExemptEncryption` is `false` in `app.json`
       (HTTPS only), so no export compliance form appears per build.
 - [x] Content rights: `USES_THIRD_PARTY_CONTENT`, and the description names TMDB.
-- [x] Release option: Manual release.
+- [x] Release option: Manual release (manually release this version after
+      approval). Set again on 2026-12-30 for 1.11.0 so the app cannot go live
+      before the website launch on 1 Jan 2027.
 - [ ] The version in App Store Connect equals `expo.version` in
       `apps/mobile/app.json` **of the commit being built**. Release-please
       bumps that number on every mobile release (see

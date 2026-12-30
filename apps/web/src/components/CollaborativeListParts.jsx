@@ -12,6 +12,7 @@ import { useShare } from '../hooks/useShare.js';
 import { isListShareable, listVisibility } from '@plot/core/customLists.js';
 import { buildListShareUrl } from '@plot/core/sharing.js';
 import { personName } from '@plot/core/sharedLists.js';
+import { customListRenameMessage } from '@plot/core/customListCreation.js';
 import { COLLABORATIVE_LISTS as C } from '@plot/core/copy/collaborativeLists.js';
 import { SHARING } from '@plot/core/copy/sharing.js';
 import { COMMON } from '../copy/common.js';
@@ -115,12 +116,14 @@ function RenameListDialog({ list, onClose }) {
   const { customLists } = useApp();
   const [name, setName] = useState(list.name);
   const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(/** @type {string | null} */ (null));
   const save = async () => {
     if (!name.trim() || busy) return;
     setBusy(true);
-    const ok = await customLists.renameList(list.id, name);
+    const message = await customListRenameMessage(customLists.renameList, list.id, name);
     setBusy(false);
-    if (ok) onClose();
+    setError(message);
+    if (!message) onClose();
   };
   return (
     <ResponsiveDialog title={C.myLists.renameTitle} onClose={onClose}>
@@ -129,6 +132,7 @@ function RenameListDialog({ list, onClose }) {
           <span className="wt-accept-label">{C.myLists.rename}</span>
           <input type="text" className="wt-search" value={name} onChange={e => setName(e.target.value)} autoFocus />
         </label>
+        {error && <p className="mylists-rename-error" role="alert">{error}</p>}
         <div className="wt-dialog-actions">
           <button type="button" className="btn btn-text btn-sm" onClick={onClose}>{COMMON.cancel}</button>
           <button type="submit" className="btn btn-primary btn-sm" disabled={!name.trim() || busy}>{COMMON.save}</button>

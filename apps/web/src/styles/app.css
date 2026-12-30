@@ -1897,6 +1897,13 @@ a.btn { text-decoration: none; }
   outline: none;
 }
 .mylists-rename input:focus-visible { border-color: var(--accent); }
+.mylists-rename-error {
+  margin: -0.2rem 0 0.6rem;
+  padding: 0 var(--gut);
+  color: var(--danger);
+  font-size: 0.8125rem;
+}
+.wt-accept .mylists-rename-error { margin: 0; padding: 0; }
 
 .mylists-top10-controls {
   display: flex;

@@ -96,7 +96,7 @@ export const ONBOARDING_FLOW = {
     express: {
       eyebrow: 'Express lane',
       title: 'Already tracking somewhere?',
-      body: 'Bring it over and skip the grid. It’s free, it’s one-time, and nothing stays connected.',
+      body: 'Bring it over and skip the grid. It’s free, and Plot never writes back to the other app.',
       upload: 'Upload your export file',
       connect: 'Copy your history once',
       // The one row phones show in place of the list.

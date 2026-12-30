@@ -95,4 +95,7 @@ export const CUSTOM_LISTS = Object.freeze({
   // enforce_custom_list_creation_cap, migration 20261230090000). No Premium
   // offer: Premium does not lift it.
   ceilingMessage: 'You have reached 1,000 lists, the most Plot can hold.',
+  // A rename that failed for a reason other than a refused name
+  // (customListRenameMessage); a refused name shows MODERATION.textNotAllowed.
+  renameFailed: 'Couldn’t rename the list. Try again.',
 });
