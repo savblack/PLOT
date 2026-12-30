@@ -2510,7 +2510,7 @@ var FREE_PLAN = {
   // The four things a person can keep, as the question and the notes name them.
   names: {
     screen: "Movies and TV",
-    books: "Books",
+    books: "Books and audiobooks",
     games: "Games",
     anime: "Anime and manga"
   },
@@ -2519,7 +2519,7 @@ var FREE_PLAN = {
   // (supabase/functions/_shared/freeTypeGuard.ts carries the same sentence).
   readOnly: {
     screen: "Movies and TV are read-only on your free plan. Go Premium to track them again.",
-    books: "Books are read-only on your free plan. Go Premium to track them again.",
+    books: "Books and audiobooks are read-only on your free plan. Go Premium to track them again.",
     games: "Games are read-only on your free plan. Go Premium to track them again.",
     anime: "Anime and manga are read-only on your free plan. Go Premium to track them again.",
     any: "This is read-only on your free plan. Go Premium to track everything."

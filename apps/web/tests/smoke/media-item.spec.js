@@ -155,7 +155,7 @@ test('a free plan that keeps something else shows what was saved, why it cannot 
 
   // Not saved: only the reason.
   await page.goto(`${url}?kind=book&readonly=1`);
-  await expect(page.getByText('Books are read-only on your free plan. Go Premium to track them again.')).toBeVisible();
+  await expect(page.getByText('Books and audiobooks are read-only on your free plan. Go Premium to track them again.')).toBeVisible();
   await expect(page.getByRole('radiogroup')).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Remove from Library' })).toHaveCount(0);
 });
@@ -170,7 +170,7 @@ test('the question at the end of the 14 days: Premium, or one pick that is confi
   await expect(dialog.getByRole('link', { name: 'Go Premium' })).toHaveAttribute('href', '/pricing?from=%2Fmy-lists');
   await expect(dialog.getByRole('link', { name: 'Settings' })).toHaveAttribute('href', '/settings');
   const options = dialog.getByRole('radiogroup', { name: 'Keep one for free' });
-  await expect(options.getByRole('radio')).toHaveText(['Movies and TV', 'Books', 'Games', 'Anime and manga']);
+  await expect(options.getByRole('radio')).toHaveText(['Movies and TV', 'Books and audiobooks', 'Games', 'Anime and manga']);
   await expect(dialog.getByText('You can change this later in Settings.')).toBeVisible();
 
   // Nothing picked: nothing to confirm, and Escape does not close it.
@@ -179,9 +179,9 @@ test('the question at the end of the 14 days: Premium, or one pick that is confi
   await expect(dialog).toBeVisible();
 
   await options.getByRole('radio', { name: 'Games' }).click();
-  await options.getByRole('radio', { name: 'Books' }).click();
-  await expect(options.getByRole('radio', { checked: true })).toHaveText(['Books']);
-  await dialog.getByRole('button', { name: 'Keep Books' }).click();
+  await options.getByRole('radio', { name: 'Books and audiobooks' }).click();
+  await expect(options.getByRole('radio', { checked: true })).toHaveText(['Books and audiobooks']);
+  await dialog.getByRole('button', { name: 'Keep Books and audiobooks' }).click();
   await expect(dialog).toHaveCount(0);
   await expect(page.getByTestId('log').getByRole('listitem')).toHaveText(['choose books']);
   expect(errors).toEqual([]);
@@ -196,18 +196,18 @@ test('the question says so when the save fails or another device already answere
   await expect(dialog.getByRole('button', { name: 'Keep Movies and TV' })).toBeEnabled();
 
   await page.goto(`${url}?ask=1&taken=games`);
-  await dialog.getByRole('radio', { name: 'Books' }).click();
-  await dialog.getByRole('button', { name: 'Keep Books' }).click();
+  await dialog.getByRole('radio', { name: 'Books and audiobooks' }).click();
+  await dialog.getByRole('button', { name: 'Keep Books and audiobooks' }).click();
   await expect(dialog.getByRole('alert')).toHaveText('You already chose Games.');
 });
 
 test('Settings shows what a free account keeps and lets it change, once every 30 days', async ({ page }) => {
   await page.goto(`${url}?plan=books`);
-  await expect(page.getByText('You track Books for free.')).toBeVisible();
+  await expect(page.getByText('You track Books and audiobooks for free.')).toBeVisible();
   await page.getByRole('button', { name: 'Change' }).click();
 
   const dialog = page.getByRole('dialog', { name: 'Change what you track for free' });
-  await expect(dialog.getByText('Books will become read-only. Everything you saved stays in your library.')).toBeVisible();
+  await expect(dialog.getByText('Books and audiobooks will become read-only. Everything you saved stays in your library.')).toBeVisible();
   // What they keep now is not offered, and there is no pitch here.
   await expect(dialog.getByRole('radio')).toHaveText(['Movies and TV', 'Games', 'Anime and manga']);
   await expect(dialog.getByRole('link', { name: 'Go Premium' })).toHaveCount(0);
