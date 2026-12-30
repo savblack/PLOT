@@ -323,6 +323,24 @@ export type Database = {
         }
         Relationships: []
       }
+      episode_evening_due: {
+        Row: {
+          air_date: string
+          created_at: string
+          tmdb_id: number
+        }
+        Insert: {
+          air_date: string
+          created_at?: string
+          tmdb_id: number
+        }
+        Update: {
+          air_date?: string
+          created_at?: string
+          tmdb_id?: number
+        }
+        Relationships: []
+      }
       episode_watch_overrides: {
         Row: {
           episode_number: number
@@ -3401,6 +3419,7 @@ export type Database = {
       run_marketing_linear_mirror: { Args: never; Returns: undefined }
       run_marketing_notion_mirror: { Args: never; Returns: undefined }
       run_movie_release_notifications: { Args: never; Returns: undefined }
+      run_new_episode_evening: { Args: never; Returns: undefined }
       run_new_episode_notifications: { Args: never; Returns: undefined }
       run_premium_alerts: { Args: { p_only: string }; Returns: undefined }
       run_smart_list_digest: { Args: never; Returns: undefined }
