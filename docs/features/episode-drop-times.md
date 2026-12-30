@@ -85,7 +85,7 @@ largest services.
 Savannah asked for alerts on the day a streaming episode lands, "correct and reliable for
 the US and Australia". This is not the exact-time job above coming back. It is one extra
 pass inside the daily `new-episode-notifications` run, and the run moved from 12:00 UTC to
-09:00 UTC. The rule and its reasons are in `supabase/functions/_shared/episodeSameDay.ts`.
+10:00 UTC. The rule and its reasons are in `supabase/functions/_shared/episodeSameDay.ts`.
 
 **What is announced the same day.** An episode dated today when all of these hold:
 
@@ -128,6 +128,16 @@ no release time published by the service.
 **Known gap.** A release later than the service's usual time: an evening event premiere (the
 last season of Stranger Things came out at 5 p.m. Pacific) on a scripted show. No source
 found gives that ahead of time. A confirmation feed would close it; none is wired.
+
+**Why 10:00 UTC and not earlier.** The ordinary pass says yesterday's episodes are out. The
+12:35 a.m. network slot ends on the US Pacific feed at about 09:37 UTC in winter, so 09:00
+would announce a late-night episode mid-broadcast. 10:00 UTC is 8 or 9 p.m. in eastern
+Australia.
+
+**Left as accepted.** If TMDB's season list changes overnight (comes back empty, or with
+different dates), the next day's ordinary pass can key a multi-episode drop on a different
+first episode, and a follower who already had the same-day alert gets a second one. The
+reviewer rated it low; nothing guards it.
 
 **Switches.** `{"dry_run": true}` reports what the run would write, with the same-day titles
 by name. The `EPISODE_SAME_DAY` function secret set to `off` stops the same-day pass without

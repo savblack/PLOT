@@ -38,7 +38,7 @@
 // Left out on purpose, so they stay next-day until there is evidence:
 //   HBO Max and Disney+ release in the US evening of the listed date, which is
 //   after this run. They are already "yesterday" at the next run, and the run
-//   time (09:00 UTC) puts that in the Australian evening.
+//   time (10:00 UTC) puts that in the Australian evening.
 //   Paramount+, Hulu, Peacock, Stan and Binge have no release time published by
 //   the service itself, or none at all.
 //

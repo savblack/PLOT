@@ -17,10 +17,10 @@
  * gets it twice. Set the EPISODE_SAME_DAY secret to "off" to stop the pass
  * without a deploy.
  *
- * Runs at 09:00 UTC (was 12:00 until 30 Dec 2026): an hour after a midnight
- * Pacific release in winter, two in summer, which is the evening in Australia
- * and before the morning in the US. Yesterday's US evening broadcasts have all
- * finished by then.
+ * Runs at 10:00 UTC (was 12:00 until 30 Dec 2026): two hours after a midnight
+ * Pacific release in winter, three in summer, which is the evening in Australia
+ * and before the morning in the US. Yesterday's US broadcasts, the 12:35 a.m.
+ * slot on the Pacific feed included, have finished by then.
  *
  * "Following" means the show is in one of the person's lists (list_items,
  * media_type 'tv') or in watching_progress. Followers are then filtered by
@@ -148,7 +148,7 @@ async function checkShow(
   tmdbId: number, since: string, until: string, today: string, now: Date, sameDayOn: boolean, key: string,
 ): Promise<Checked> {
   // The streaming data rides on the same call: no extra request per show.
-  const show = await tmdbGet(`/tv/${tmdbId}?append_to_response=watch/providers`, key);
+  const show = await tmdbGet(`/tv/${tmdbId}${sameDayOn ? '?append_to_response=watch/providers' : ''}`, key);
   const last = show.last_episode_to_air as TmdbEpisode | null | undefined;
   const next = show.next_episode_to_air as TmdbEpisode | null | undefined;
 
@@ -173,8 +173,16 @@ async function checkShow(
     const season = seasonAiringOn(last, next, today);
     const regions = season === null ? new Set<string>() : regionsCarrying(show['watch/providers'], service);
     if (season !== null && regions.size) {
-      const block = sameDayBlock(season, await seasonEpisodes(season), today);
-      if (block) sameDay = { ...named, ...block, regions };
+      // On its own: a season list that will not load costs the same-day alert
+      // (it is tomorrow's "yesterday"), never the ordinary one below, which
+      // often needs no season list at all. The failed read is not reused.
+      try {
+        const block = sameDayBlock(season, await seasonEpisodes(season), today);
+        if (block) sameDay = { ...named, ...block, regions };
+      } catch (err) {
+        seasons.delete(season);
+        reportError('new-episode-notifications', err);
+      }
     }
   }
 

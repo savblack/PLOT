@@ -53,8 +53,8 @@ Deno.test('the release moment is midnight US Pacific, winter and summer', () => 
 });
 
 Deno.test('an episode is out only after the release moment plus the margin', () => {
-  // The 09:00 UTC run, in winter: an hour after an 08:00 UTC release.
-  assertEquals(releasedBy('2026-12-30', new Date('2026-12-30T09:00:00Z')), true);
+  // The 10:00 UTC run, in winter: two hours after an 08:00 UTC release.
+  assertEquals(releasedBy('2026-12-30', new Date('2026-12-30T10:00:00Z')), true);
   // A run by hand earlier in the UTC day must not announce it.
   assertEquals(releasedBy('2026-12-30', new Date('2026-12-30T03:00:00Z')), false);
   assertEquals(releasedBy('2026-12-30', new Date('2026-12-30T08:30:00Z')), false);
