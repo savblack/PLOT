@@ -73,10 +73,12 @@ const noteBlock = (note) => note ? `
   <p style="margin: 0; font-family: ${t.sans}; font-size: 12px; line-height: 1.65; color: ${t.textSecondary};">${note}</p>
 </div>` : '';
 
+// The drawn logo, the same image the lifecycle emails use
+// (apps/web/workers/lifecycle-mail/emails/shell.mjs). Typed text in Gabarito
+// fell back to a system font in clients that block web fonts, so it never
+// looked like the logo. The alt text keeps the brand readable when images are off.
 const wordmark = () => `
-<a href="${SITE_URL}" target="_blank" style="display: inline-block; text-decoration: none; font-family: ${t.display}; font-size: 40px; font-weight: 700; letter-spacing: -0.045em; line-height: 1; color: ${t.textPrimary}; white-space: nowrap;">
-  plot
-</a>`;
+<a href="${SITE_URL}" target="_blank" style="display: inline-block; text-decoration: none;"><img src="https://app.theplot.tv/logo-email.png?v=2" width="65" height="36" alt="Plot" style="display: block; margin: 0 auto; width: 65px; height: 36px; border: 0; outline: none; text-decoration: none; font-family: ${t.display}; font-size: 28px; font-weight: 700; color: ${t.textPrimary};"></a>`;
 
 const layout = ({ preheader, heading, intro, content, note, safety }) => `<!doctype html>
 <html lang="en">
@@ -154,10 +156,10 @@ const emails = {
     file: 'confirmation.html',
     html: layout({
       preheader: 'One click and your personal media library is ready.',
-      heading: 'Welcome to Plot',
-      intro: "Confirm your email to start logging, rating, and lining up what to watch next.",
+      heading: 'Welcome',
+      intro: "Confirm your email to start building your library: save, rate and line up what to watch, read or play next.",
       content: button(authUrl('signup'), 'Confirm email') + codeBlock('In the app? Enter this code instead:') + fallbackLink(authUrl('signup')),
-      note: 'This is the email most new Plot members see first, so we kept it simple: one step in, then straight to your watch history.',
+      note: 'This is the email most new Plot members see first, so we kept it simple: one step in, then straight to your library.',
       safety: "Didn't sign up for Plot? You can safely ignore this email.",
     }),
   },
@@ -178,7 +180,7 @@ const emails = {
     file: 'magic-link.html',
     html: layout({
       preheader: 'Your one-time sign-in link for Plot.',
-      heading: 'Sign in to Plot',
+      heading: 'Sign in',
       intro: "Here's your one-time sign-in link. It only works once and expires in an hour.",
       content: button(authUrl('magiclink'), 'Sign in') + codeBlock('In the app? Enter this code instead:') + fallbackLink(authUrl('magiclink')),
       note: 'If you requested multiple sign-in links, use the newest one.',
@@ -203,9 +205,9 @@ const emails = {
     html: layout({
       preheader: 'Your personal media library.',
       heading: "You're invited",
-      intro: "You’ve been invited to join Plot, where you’ll always know what to watch next.",
+      intro: "You’ve been invited to join Plot, your personal media library.",
       content: button(authUrl('invite'), 'Accept invite') + fallbackLink(authUrl('invite')),
-      note: 'Open the invite, set up your account, and start building your watch history.',
+      note: 'Open the invite, set up your account, and start building your library.',
       safety: "Not expecting this invite? You can safely ignore this email.",
     }),
   },

@@ -5,8 +5,9 @@
 // One design, two outputs, so the cards cannot drift apart again (they had:
 // different tagline, different layout, "movie" vs "film").
 //
-// Design (Dec 2026): the plot wordmark and "Everything you watch, read, play
-// and listen to." in large, tight Gabarito on the cream ground, above a floor
+// Design (Dec 2026; line changed 30 Dec 2026 for the personal media library
+// positioning, SUH-687): the plot wordmark and "Your personal media library."
+// in large, tight Gabarito on the cream ground, above a floor
 // of identical covers that recedes into the distance. The covers mix movies,
 // TV, books, games and anime, every one in Plot's single 2:3 poster shape, no
 // cover twice. Text never sits on artwork. Everything that carries the message
@@ -159,7 +160,7 @@ const html = `<!DOCTYPE html>
 </style></head><body>
   <div class="msg">
     <div class="wm">${wordmarkSvg({ label: null })}</div>
-    <h1>Everything you<br>watch, read, play<br>and listen to.</h1>
+    <h1>Your personal<br>media library.</h1>
   </div>
   <div class="stage"><div class="floor">${covers.map((src) => `<img src="${src}" alt="">`).join('')}</div></div>
 </body></html>`;
