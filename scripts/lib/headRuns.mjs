@@ -54,10 +54,16 @@ export function headRunsPending(actionsRuns, { sha, prNumber, draft, ignoreRunId
   }
   if (!draft) {
     for (const path of DRAFT_SKIPPING_WORKFLOWS) {
-      const latest = runs.find((w) => w.path === path
+      const forPr = runs.filter((w) => w.path === path
         && w.event === 'pull_request'
         && (w.pull_requests || []).some((p) => p.number === prNumber));
-      if (latest && latest.status === 'completed' && latest.conclusion === 'skipped') {
+      // Every run, not only the newest. A push while still a draft and "ready
+      // for review" in the same second make two runs with one created_at, in
+      // either order, and the draft's skipped one then looked like the newest
+      // for good (#2200 and #2202, 30 Dec 2026). A run that really ran on this
+      // commit is the ready-for-review run, wherever it sorts.
+      const latest = forPr[0];
+      if (latest && forPr.every((w) => w.status === 'completed' && w.conclusion === 'skipped')) {
         pending.push(`${latest.name || path} was skipped while this was a draft; waiting for its ready-for-review run`);
       }
     }
