@@ -1,7 +1,7 @@
 // Same-day episode alerts: when an episode dated today is certainly out.
 import { assertEquals } from 'jsr:@std/assert@1';
 import {
-  regionsCarrying, releasedBy, releaseInstant, sameDayBlock, sameDayService, seasonAiringOn,
+  eveningRegions, eveningReleasedBy, eveningShow, regionsCarrying, releasedBy, releaseInstant, sameDayBlock, sameDayService, seasonAiringOn,
 } from './episodeSameDay.ts';
 import type { TmdbEpisode } from './newEpisodeAired.ts';
 
@@ -99,4 +99,55 @@ Deno.test('a same-day drop of several episodes is one block', () => {
     { airDate: today, season: 3, firstEpisode: 1, count: 3 });
   assertEquals(sameDayBlock(2, [ep(4, '2026-12-23'), ep(5, null)], today), null);
   assertEquals(sameDayBlock(2, undefined, today), null);
+});
+
+Deno.test('the evening run takes a show only when every network is HBO\'s own', () => {
+  assertEquals(eveningShow(show(['HBO'])), true);
+  // TMDB lists the renamed service more than once for one show.
+  assertEquals(eveningShow(show(['Max', 'HBO Max'])), true);
+  assertEquals(eveningShow(show(['HBO Max', 'Max', 'HBO Max'])), true);
+  // Someone else's schedule.
+  assertEquals(eveningShow(show(['HBO', 'BBC One'])), false);
+  assertEquals(eveningShow(show(['Crave'])), false);
+  assertEquals(eveningShow(show(['Cinemax'])), false);
+  assertEquals(eveningShow(show(['Netflix'])), false);
+  // Talk, news and reality go out live or cannot be told from live.
+  assertEquals(eveningShow(show(['HBO'], 'News', ['Talk', 'Comedy', 'News'])), false);
+  assertEquals(eveningShow(show(['HBO'], 'Reality', ['Documentary', 'Reality'])), false);
+  assertEquals(eveningShow(show(['HBO'], 'Documentary', ['Documentary'])), true);
+  assertEquals(eveningShow(show([])), false);
+  assertEquals(eveningShow(null), false);
+  assertEquals(eveningShow({ networks: [{ name: 'HBO' }, {}], type: 'Scripted' }), false);
+  // The morning rule still leaves HBO alone.
+  assertEquals(sameDayService(show(['HBO'])), null);
+});
+
+Deno.test('an HBO episode is out from 11:15 p.m. US Eastern on its date', () => {
+  // Winter: 11:15 p.m. EST is 04:15 UTC the next day. The run is at 04:30 UTC.
+  assertEquals(eveningReleasedBy('2026-12-29', new Date('2026-12-30T04:30:00Z')), true);
+  assertEquals(eveningReleasedBy('2026-12-29', new Date('2026-12-30T04:15:00Z')), true);
+  assertEquals(eveningReleasedBy('2026-12-29', new Date('2026-12-30T04:14:00Z')), false);
+  // The daily run that morning must not announce it.
+  assertEquals(eveningReleasedBy('2026-12-29', new Date('2026-12-29T10:00:00Z')), false);
+  // Summer: 11:15 p.m. EDT is 03:15 UTC.
+  assertEquals(eveningReleasedBy('2026-07-12', new Date('2026-07-13T03:14:00Z')), false);
+  assertEquals(eveningReleasedBy('2026-07-12', new Date('2026-07-13T03:15:00Z')), true);
+  assertEquals(eveningReleasedBy('soon', new Date('2026-07-13T03:15:00Z')), false);
+});
+
+Deno.test('the evening run reaches only the US and Australia, and only where HBO Max itself has the show', () => {
+  const providers = {
+    results: {
+      US: { flatrate: [{ provider_name: 'HBO Max Amazon Channel' }, { provider_name: 'HBO Max' }] },
+      AU: { flatrate: [{ provider_name: 'Foxtel Now' }, { provider_name: 'HBO Max' }] },
+      // Carried, but the release time there has not been checked.
+      NL: { flatrate: [{ provider_name: 'HBO Max' }] },
+    },
+  };
+  assertEquals([...eveningRegions(providers)].sort(), ['AU', 'US']);
+  // Licensed to another service in Australia: those followers wait for the next day.
+  assertEquals([...eveningRegions({ results: { US: { flatrate: [{ provider_name: 'HBO Max' }] }, AU: { flatrate: [{ provider_name: 'Stan' }] } } })], ['US']);
+  // A resold channel alone is not the service releasing at its own time.
+  assertEquals([...eveningRegions({ results: { US: { flatrate: [{ provider_name: 'HBO Max Amazon Channel' }] } } })], []);
+  assertEquals([...eveningRegions(null)], []);
 });

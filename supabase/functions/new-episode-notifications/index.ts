@@ -17,6 +17,15 @@
  * gets it twice. Set the EPISODE_SAME_DAY secret to "off" to stop the pass
  * without a deploy.
  *
+ * The evening run (30 Dec 2026): HBO Max puts an HBO episode up in the US
+ * evening of its date, after this run. So this run notes the followed HBO shows
+ * with an episode dated today in episode_evening_due, and a second call that
+ * night, POST {"pass": "evening"} at 04:30 UTC (run_new_episode_evening, which
+ * calls only when that list has a row for the date), asks
+ * TMDB about those shows only and announces them to followers in the US and
+ * Australia where HBO Max has the show. Everyone else, and anything that run
+ * misses, is covered by this run the next morning as before.
+ *
  * Runs at 10:00 UTC (was 12:00 until 30 Dec 2026): two hours after a midnight
  * Pacific release in winter, three in summer, which is the evening in Australia
  * and before the morning in the US. Yesterday's US broadcasts, the 12:35 a.m.
@@ -60,7 +69,7 @@ import {
   airedBlock, airedLookup, previousSeasonBlock, seasonBeganAfter, type AiredBlock, type TmdbEpisode,
 } from '../_shared/newEpisodeAired.ts';
 import {
-  regionsCarrying, releasedBy, sameDayBlock, sameDayService, seasonAiringOn,
+  eveningRegions, eveningReleasedBy, eveningShow, regionsCarrying, releasedBy, sameDayBlock, sameDayService, seasonAiringOn,
 } from '../_shared/episodeSameDay.ts';
 import { skipReason, type Follower, type SkipReason } from '../_shared/newEpisodeRecipients.ts';
 import { followersByShow, markAlertsOff, markDnf, markMuted } from '../_shared/newEpisodeFollowers.ts';
@@ -131,7 +140,13 @@ const tmdbGet = (path: string, key: string): Promise<Record<string, unknown>> =>
 /** An episode dated today that is already out, and the countries it is out in. */
 type SameDay = Aired & { regions: Set<string> };
 
-type Checked = { aired: Aired | null; sameDay: SameDay | null };
+/** `eveningDue`: an HBO show with an episode dated today, for tonight's evening run. */
+type Checked = { aired: Aired | null; sameDay: SameDay | null; eveningDue: boolean };
+
+// The evening run's list. Not in the generated types until production has the
+// table (20261230110000), so it is read through an untyped client.
+type DueRow = { tmdb_id: number; air_date: string };
+const dueTable = (db: Db) => (db as unknown as SupabaseClient).from('episode_evening_due');
 
 /**
  * `aired`: the show's newest episode dated in [since, until], widened to the
@@ -186,8 +201,151 @@ async function checkShow(
     }
   }
 
+  const eveningDue = sameDayOn && eveningShow(show) && seasonAiringOn(last, next, today) !== null;
+
   const aired = await latestAired(last, since, until, seasonEpisodes);
-  return { aired: aired ? { ...named, ...aired } : null, sameDay };
+  return { aired: aired ? { ...named, ...aired } : null, sameDay, eveningDue };
+}
+
+/**
+ * One noted show, for the evening run: its episodes dated `airDate` and the
+ * countries to announce them in, or null. Everything is asked again rather
+ * than trusted from the morning: the date can have moved since.
+ */
+async function checkEvening(tmdbId: number, airDate: string, key: string): Promise<SameDay | null> {
+  const show = await tmdbGet(`/tv/${tmdbId}?append_to_response=watch/providers`, key);
+  if (!eveningShow(show)) return null;
+  const regions = eveningRegions(show['watch/providers']);
+  const season = seasonAiringOn(
+    show.last_episode_to_air as TmdbEpisode | null | undefined,
+    show.next_episode_to_air as TmdbEpisode | null | undefined, airDate);
+  if (season === null || !regions.size) return null;
+  const episodes = (await tmdbGet(`/tv/${tmdbId}/season/${season}`, key)).episodes as TmdbEpisode[] | undefined;
+  const block = sameDayBlock(season, episodes, airDate);
+  if (!block) return null;
+  return {
+    tmdbId,
+    title: typeof show.name === 'string' ? show.name : null,
+    posterPath: typeof show.poster_path === 'string' ? show.poster_path : null,
+    ...block,
+    regions,
+  };
+}
+
+const notificationRow = (show: Aired, f: Follower): NotificationInsert => ({
+  user_id: f.userId,
+  type: 'new_episode',
+  tmdb_id: show.tmdbId,
+  media_type: 'tv',
+  season_number: show.season,
+  episode_number: show.firstEpisode,
+  episode_count: show.count,
+  media_title: show.title,
+  media_poster_path: show.posterPath,
+  air_date: show.airDate,
+});
+
+/** Writes rows nobody has yet; returns how many were new. Throws with the count so far. */
+async function writeRows(db: Db, rows: NotificationInsert[]): Promise<number> {
+  let written = 0;
+  for (let i = 0; i < rows.length; i += INSERT_CHUNK) {
+    const { data, error } = await db.from('notifications')
+      .upsert(rows.slice(i, i + INSERT_CHUNK), {
+        onConflict: 'user_id,type,tmdb_id,season_number,episode_number',
+        ignoreDuplicates: true,
+      })
+      .select('id');
+    if (error) {
+      reportError('new-episode-notifications', 'notifications write failed:', error);
+      throw Object.assign(new Error('notifications write failed'), { written });
+    }
+    written += data?.length ?? 0;
+  }
+  return written;
+}
+
+const titleLine = (s: SameDay) =>
+  `${s.title} S${s.season}E${s.firstEpisode}${s.count > 1 ? `+${s.count - 1}` : ''} [${[...s.regions].filter(r => r === 'US' || r === 'AU').join(',')}]`;
+
+/**
+ * The evening run. Small by design: it reads the shows the daily run noted for
+ * yesterday's date (UTC yesterday is the US date whose evening has just ended)
+ * and nothing else. Anything that fails here is announced by the daily run a
+ * few hours later, so every failure is "skip", never "guess".
+ */
+async function eveningRun(db: Db, now: Date, dryRun: boolean, tmdbKey: string): Promise<Response> {
+  const airDate = isoDay(now, 1);
+  const base = { ok: true, pass: 'evening', dry_run: dryRun, air_date: airDate };
+  if (Deno.env.get('EPISODE_SAME_DAY') === 'off') return json({ ...base, on: false });
+  // A call by hand before the US evening is over announces nothing.
+  if (!eveningReleasedBy(airDate, now)) return json({ ...base, too_early: true });
+
+  const { data: due, error: dueError } = await dueTable(db).select('tmdb_id').eq('air_date', airDate).limit(MAX_SHOWS_PER_RUN);
+  if (dueError) {
+    reportError('new-episode-notifications', 'evening list read failed:', dueError);
+    return json({ ...base, ok: false, error: 'Could not read the evening list' }, 500);
+  }
+  const ids = [...new Set(((due ?? []) as Pick<DueRow, 'tmdb_id'>[]).map(row => row.tmdb_id))];
+
+  let failures = 0;
+  const shows = (await mapWithConcurrency(ids, TMDB_CONCURRENCY, async (id) => {
+    try {
+      return await checkEvening(id, airDate, tmdbKey);
+    } catch (err) {
+      failures++;
+      reportError('new-episode-notifications', err);
+      return null;
+    }
+  })).filter((s): s is SameDay => s !== null);
+
+  const skipped: Record<SkipReason, number> = { alerts_off: 0, muted: 0, followed_after: 0, watched: 0, dnf: 0 };
+  let waitingForTomorrow = 0;
+  let rows: NotificationInsert[] = [];
+  if (shows.length) {
+    try {
+      const showIds = shows.map(s => s.tmdbId);
+      const byShow = await followersByShow(db, showIds);
+      const people = new Set<string>();
+      for (const followers of byShow.values()) for (const f of followers.values()) people.add(f.userId);
+      const regionOf = await regionsOf(db, [...people]);
+      await markDnf(db, byShow, showIds);
+      await markMuted(db, byShow, showIds);
+      await markAlertsOff(db, byShow);
+      rows = shows.flatMap(show => [...(byShow.get(show.tmdbId)?.values() ?? [])].filter(f => {
+        const region = regionOf.get(f.userId);
+        if (!region || !show.regions.has(region)) { waitingForTomorrow++; return false; }
+        const reason = skipReason(f, { airDate: show.airDate, season: show.season, firstEpisode: show.firstEpisode });
+        if (reason) skipped[reason]++;
+        return reason === null;
+      }).map(f => notificationRow(show, f)));
+    } catch (err) {
+      reportError('new-episode-notifications', err);
+      return json({ ...base, ok: false, error: 'Could not read followers' }, 500);
+    }
+  }
+
+  let written = 0;
+  if (!dryRun) {
+    try {
+      written = await writeRows(db, rows);
+    } catch (err) {
+      return json({ ...base, ok: false, error: 'Could not write notifications', written: (err as { written?: number }).written ?? 0 }, 500);
+    }
+    // Earlier dates' lists are deleted by run_new_episode_evening() (20261230110000).
+  }
+
+  return json({
+    ...base,
+    ok: !ids.length || failures / ids.length <= MAX_FAILURE_RATE,
+    shows_noted: ids.length,
+    shows: shows.length,
+    waiting_for_tomorrow: waitingForTomorrow,
+    ...(dryRun ? { titles: shows.map(titleLine) } : {}),
+    tmdb_failures: failures,
+    skipped,
+    rows_candidate: rows.length,
+    rows_written: written,
+  });
 }
 
 async function latestAired(
@@ -235,13 +393,16 @@ Deno.serve(async (req) => {
   if (!tmdbKey) return json({ ok: false, error: 'TMDB_API_KEY is not set' }, 500);
 
   let dryRun = false;
+  let evening = false;
   try {
     const body = await req.json();
     dryRun = body?.dry_run === true;
+    evening = body?.pass === 'evening';
   } catch { /* no body is the normal case: pg_cron posts {} */ }
 
   const db = createClient<Database>(SUPABASE_URL, serviceKey());
   const now = new Date();
+  if (evening) return eveningRun(db, now, dryRun, tmdbKey);
   const today = isoDay(now);
   const sameDayOn = Deno.env.get('EPISODE_SAME_DAY') !== 'off';
   const until = isoDay(now, 1);
@@ -264,9 +425,10 @@ Deno.serve(async (req) => {
     } catch (err) {
       failures++;
       reportError('new-episode-notifications', err);
-      return { aired: null, sameDay: null };
+      return { aired: null, sameDay: null, eveningDue: false };
     }
   });
+  const eveningDue = showIds.filter((_, i) => checked[i].eveningDue);
   const ordinary = checked.map(c => c.aired).filter((a): a is Aired => a !== null);
   const sameDay = checked.map(c => c.sameDay).filter((a): a is SameDay => a !== null);
   // Everything announced this run, for the reads that mark who to skip.
@@ -312,36 +474,26 @@ Deno.serve(async (req) => {
     const reason = skipReason(f, { airDate: show.airDate, season: show.season, firstEpisode: show.firstEpisode });
     if (reason) skipped[reason]++;
     return reason === null;
-  }).map(f => ({
-    user_id: f.userId,
-    type: 'new_episode',
-    tmdb_id: show.tmdbId,
-    media_type: 'tv',
-    season_number: show.season,
-    episode_number: show.firstEpisode,
-    episode_count: show.count,
-    media_title: show.title,
-    media_poster_path: show.posterPath,
-    air_date: show.airDate,
-  }));
+  }).map(f => notificationRow(show, f));
   const ordinaryRows = ordinary.flatMap(show => rowsFor(show));
   const sameDayRows = sameDayShows.flatMap(show => rowsFor(show, show.regions));
   const rows = [...ordinaryRows, ...sameDayRows];
 
   let written = 0;
+  let eveningNoted = false;
   if (!dryRun) {
-    for (let i = 0; i < rows.length; i += INSERT_CHUNK) {
-      const { data, error } = await db.from('notifications')
-        .upsert(rows.slice(i, i + INSERT_CHUNK), {
-          onConflict: 'user_id,type,tmdb_id,season_number,episode_number',
-          ignoreDuplicates: true,
-        })
-        .select('id');
-      if (error) {
-        reportError('new-episode-notifications', 'notifications write failed:', error);
-        return json({ ok: false, error: 'Could not write notifications', written }, 500);
-      }
-      written += data?.length ?? 0;
+    try {
+      written = await writeRows(db, rows);
+    } catch (err) {
+      return json({ ok: false, error: 'Could not write notifications', written: (err as { written?: number }).written ?? 0 }, 500);
+    }
+    // Tonight's list for the evening run. If it cannot be saved, those
+    // episodes are simply tomorrow's "yesterday", as they always were.
+    if (eveningDue.length) {
+      const due: DueRow[] = eveningDue.map(tmdb_id => ({ tmdb_id, air_date: today }));
+      const { error } = await dueTable(db).upsert(due, { onConflict: 'tmdb_id,air_date', ignoreDuplicates: true });
+      if (error) reportError('new-episode-notifications', 'evening list write failed:', error);
+      else eveningNoted = true;
     }
   }
 
@@ -361,8 +513,10 @@ Deno.serve(async (req) => {
       rows_candidate: sameDayRows.length,
       waiting_for_tomorrow: waitingForTomorrow,
       // Names only in a dry run, to check the pass against what is really out.
-      ...(dryRun ? { titles: sameDayShows.map(s => `${s.title} S${s.season}E${s.firstEpisode}${s.count > 1 ? `+${s.count - 1}` : ''} [${[...s.regions].filter(r => r === 'US' || r === 'AU').join(',')}]`) } : {}),
+      ...(dryRun ? { titles: sameDayShows.map(titleLine) } : {}),
     },
+    // Followed HBO shows with an episode dated today, left for tonight's run.
+    evening_due: { shows: eveningDue.length, noted: eveningNoted },
     tmdb_failures: failures,
     skipped,
     rows_candidate: rows.length,

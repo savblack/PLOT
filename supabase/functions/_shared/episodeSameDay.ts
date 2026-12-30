@@ -35,12 +35,14 @@
 //     follower's own country. A show the service does not carry there stays
 //     next-day for that person.
 //
+// HBO Max is the evening case (the second half of this file): its episodes go
+// out in the US evening of the listed date, after the daily run, so a second,
+// small run announces them that night.
+//
 // Left out on purpose, so they stay next-day until there is evidence:
-//   HBO Max and Disney+ release in the US evening of the listed date, which is
-//   after this run. They are already "yesterday" at the next run, and the run
-//   time (10:00 UTC) puts that in the Australian evening.
-//   Paramount+, Hulu, Peacock, Stan and Binge have no release time published by
-//   the service itself, or none at all.
+//   Disney+ publishes no usual release time. Paramount+, Hulu, Peacock, Stan
+//   and Binge have no release time published by the service itself, or none at
+//   all. No rule is built on a guess.
 //
 // Known gap, not solvable from any source found (docs/features/episode-drop-times.md,
 // "Same-day alerts"): a one-off release later than the service's usual time,
@@ -70,20 +72,29 @@ const isDay = (v: unknown): v is string => typeof v === 'string' && /^\d{4}-\d{2
 const RELEASED_ON_SCHEDULE = new Set(['scripted', 'miniseries', 'documentary']);
 const GOES_OUT_LIVE = /^(talk|news)$/i;
 
+type ShowRecord = { networks?: unknown; type?: unknown; genres?: unknown } | null | undefined;
+
+/** A show's network names when it is a kind released on a schedule rather than live; null otherwise. */
+function scheduledNetworks(show: ShowRecord): string[] | null {
+  const networks = show?.networks;
+  if (!Array.isArray(networks) || !networks.length) return null;
+  if (typeof show?.type !== 'string' || !RELEASED_ON_SCHEDULE.has(show.type.trim().toLowerCase())) return null;
+  const genres = Array.isArray(show.genres) ? show.genres : [];
+  if (genres.some(g => typeof (g as { name?: unknown } | null)?.name === 'string' && GOES_OUT_LIVE.test((g as { name: string }).name.trim()))) return null;
+  const names = networks.map(n => (n as { name?: unknown } | null)?.name);
+  if (!names.every((n): n is string => typeof n === 'string')) return null;
+  return names.map(n => n.trim());
+}
+
 /**
  * The service whose release rule applies to a show (TMDB's /tv/{id} record),
  * or null. Only a show with exactly one network, of a kind that is released
  * on the service's schedule rather than live, qualifies (rule 1 above).
  */
-export function sameDayService(show: { networks?: unknown; type?: unknown; genres?: unknown } | null | undefined): SameDayService | null {
-  const networks = show?.networks;
-  if (!Array.isArray(networks) || networks.length !== 1) return null;
-  if (typeof show?.type !== 'string' || !RELEASED_ON_SCHEDULE.has(show.type.trim().toLowerCase())) return null;
-  const genres = Array.isArray(show.genres) ? show.genres : [];
-  if (genres.some(g => typeof (g as { name?: unknown } | null)?.name === 'string' && GOES_OUT_LIVE.test((g as { name: string }).name.trim()))) return null;
-  const name = (networks[0] as { name?: unknown } | null)?.name;
-  if (typeof name !== 'string') return null;
-  const key = (Object.keys(SERVICES) as SameDayService[]).find(k => SERVICES[k].network.test(name.trim()));
+export function sameDayService(show: ShowRecord): SameDayService | null {
+  const names = scheduledNetworks(show);
+  if (!names || names.length !== 1) return null;
+  const key = (Object.keys(SERVICES) as SameDayService[]).find(k => SERVICES[k].network.test(names[0]));
   return key ?? null;
 }
 
@@ -103,13 +114,18 @@ function offsetMinutes(at: Date, zone: string): number {
  * is read from the zone, not assumed: 08:00 UTC in winter, 07:00 in summer.
  */
 export function releaseInstant(airDate: string): Date | null {
+  return wallInstant(airDate, 0, RELEASE_ZONE);
+}
+
+/** `minutes` after 12:00 a.m. on a YYYY-MM-DD date in `zone`, as a UTC instant. */
+function wallInstant(airDate: string, minutes: number, zone: string): Date | null {
   if (!isDay(airDate)) return null;
   const [y, m, d] = airDate.split('-').map(Number);
-  const wall = Date.UTC(y, m - 1, d);
+  const wall = Date.UTC(y, m - 1, d) + minutes * 60000;
   // Two passes: the offset at the first guess can differ from the offset at
   // the answer on the two days a year the clocks change.
-  let instant = wall - offsetMinutes(new Date(wall), RELEASE_ZONE) * 60000;
-  instant = wall - offsetMinutes(new Date(instant), RELEASE_ZONE) * 60000;
+  let instant = wall - offsetMinutes(new Date(wall), zone) * 60000;
+  instant = wall - offsetMinutes(new Date(instant), zone) * 60000;
   return new Date(instant);
 }
 
@@ -125,12 +141,16 @@ export function releasedBy(airDate: string, now: Date): boolean {
  * ISO codes, as TMDB keys them.
  */
 export function regionsCarrying(providers: unknown, service: SameDayService): Set<string> {
+  return regionsListing(providers, SERVICES[service].provider);
+}
+
+function regionsListing(providers: unknown, provider: RegExp): Set<string> {
   const results = (providers as { results?: Record<string, { flatrate?: Array<{ provider_name?: unknown }> }> } | null)?.results;
   const out = new Set<string>();
   if (!results || typeof results !== 'object') return out;
   for (const [region, entry] of Object.entries(results)) {
     const carried = (entry?.flatrate ?? []).some(p =>
-      typeof p?.provider_name === 'string' && SERVICES[service].provider.test(p.provider_name.trim()));
+      typeof p?.provider_name === 'string' && provider.test(p.provider_name.trim()));
     if (carried) out.add(region.toUpperCase());
   }
   return out;
@@ -165,4 +185,61 @@ export function sameDayBlock(
   if (!numbers.length) return null;
   const firstEpisode = Math.min(...numbers);
   return { airDate: today, season, firstEpisode, count: Math.max(...numbers) - firstEpisode + 1 };
+}
+
+// ── The evening run: HBO Max ────────────────────────────────────────────────
+//
+// HBO Max puts an HBO episode up as it starts on HBO's US East Coast feed, on
+// the listed date, in the US and in Australia alike (HBO Max's own help pages
+// for both countries, read 30 Dec 2026). That is the US evening: after the
+// daily run, and the reason these episodes used to wait for the next one.
+//
+// So the daily run only NOTES which followed HBO shows have an episode dated
+// today (episode_evening_due), and a second run that night announces them once
+// EVENING_RELEASED has passed. That run asks TMDB about the noted shows only.
+//
+// An episode is announced by the evening run only when ALL of these hold:
+//
+//  1. Every network TMDB lists for the show is HBO's own (HBO, HBO Max, Max).
+//     More than one is allowed here, unlike above, because TMDB lists the
+//     renamed service twice for one show (seen: "Max" beside "HBO Max"). A
+//     network outside the family (BBC One beside HBO, Crave) means the release
+//     follows someone else's schedule. The same kinds of show as above only:
+//     no talk, news, sport or reality.
+//  2. It is past 11:15 p.m. US Eastern on the listed date. HBO's scripted
+//     evening starts between 8 and 11 p.m. Eastern; the time is not in TMDB,
+//     so the rule waits for the latest of them rather than guess per show.
+//  3. TMDB's streaming data lists HBO Max itself for the show in the follower's
+//     country, and that country is one where the service's own page was read:
+//     the US and Australia. (The Gilded Age is on Paramount+ in Australia and
+//     Hacks on Stan: those followers keep the next-day alert.) Other countries
+//     keep the next-day alert until their release time is checked too.
+//
+// Not covered: a show whose episodes go up earlier in the day (some made for
+// HBO Max do, at midnight Pacific) is still announced in the evening. Later
+// than it could be, never before it is out.
+
+const EVENING_NETWORK = /^(hbo|hbo max|max)$/i;
+const EVENING_PROVIDER = /^hbo max$/i;
+/** Countries whose HBO Max release time was read from the service's own page. */
+const EVENING_REGIONS = new Set(['US', 'AU']);
+const EVENING_ZONE = 'America/New_York';
+/** 11:15 p.m., in minutes after midnight. */
+const EVENING_RELEASED = 23 * 60 + 15;
+
+/** True for a show the evening run may announce (rule 1). */
+export function eveningShow(show: ShowRecord): boolean {
+  const names = scheduledNetworks(show);
+  return !!names && names.every(name => EVENING_NETWORK.test(name));
+}
+
+/** True once an HBO episode dated `airDate` is on HBO Max (rule 2). */
+export function eveningReleasedBy(airDate: string, now: Date): boolean {
+  const instant = wallInstant(airDate, EVENING_RELEASED, EVENING_ZONE);
+  return !!instant && now.getTime() >= instant.getTime();
+}
+
+/** The checked countries where TMDB lists HBO Max for this show (rule 3). */
+export function eveningRegions(providers: unknown): Set<string> {
+  return new Set([...regionsListing(providers, EVENING_PROVIDER)].filter(region => EVENING_REGIONS.has(region)));
 }

@@ -99,10 +99,10 @@ nobody gets one episode twice.
 
 **Why these three services.** Netflix publishes its time (12:00 a.m. Pacific, worldwide).
 Apple TV releases the evening before the listed date and Prime Video at midnight Pacific or
-the evening before, so both are out by the rule's moment. HBO Max and Disney+ release in the
-US evening of the listed date, after the run; they are "yesterday" at the next run, which is
-now the Australian evening rather than 11 p.m. Paramount+, Hulu, Peacock, Stan and Binge have
-no release time published by the service.
+the evening before, so both are out by the rule's moment. HBO Max releases in the US evening
+of the listed date, after the run, and has its own evening run (below). Disney+ publishes no
+usual release time, and Paramount+, Hulu, Peacock, Stan and Binge have none published by the
+service, so they stay next-day: no rule is built on a guess.
 
 **What the live data showed (30 Dec 2026).**
 
@@ -159,6 +159,35 @@ different dates), the next day's ordinary pass can key a multi-episode drop on a
 first episode, and a follower who already had the same-day alert gets a second one. The
 reviewer rated it low; nothing guards it.
 
+**The evening run, for HBO Max (30 Dec 2026).** HBO Max puts an HBO episode up as it starts
+on HBO's US East Coast feed, in the US and in Australia (the service's own help pages for
+both). That is the US evening, so those followers used to hear at the next daily run: the
+following evening in Australia. Now the daily run notes the followed HBO shows with an
+episode dated today in the table `episode_evening_due`, and a second call at 04:30 UTC
+(`{"pass": "evening"}`, cron job `new-episode-evening`) asks TMDB about those shows only and
+announces them. Rules, in `_shared/episodeSameDay.ts`:
+
+- Every network TMDB lists for the show is HBO, HBO Max or Max (TMDB lists the renamed
+  service twice on one show). The same kinds of show as the morning rule: no talk, news,
+  sport or reality.
+- It is past 11:15 p.m. US Eastern on the listed date. The start time is not in TMDB, so the
+  rule waits for the latest scripted start rather than guess per show.
+- The follower is in the US or Australia and TMDB lists HBO Max itself for the show there.
+  Seen live: The Gilded Age is on Paramount+ in Australia and Hacks on Stan, so those
+  followers keep the next-day alert. Other countries keep it too until their release time
+  is read from the service.
+
+04:30 UTC is 3:30 p.m. in Sydney in summer (2:30 p.m. in winter). The phone alert goes at
+05:25 UTC: 9:25 p.m. Pacific and 10:25 p.m. Mountain in the US winter. Eastern and Central
+phones are in quiet hours by then and get it at 7 a.m.; the alert is in the app that night.
+If the list is not written, or the evening run fails, the daily run announces the episode as
+before. The evening run costs two TMDB calls per noted show and reads only those shows'
+followers. On a night with nothing noted the job does not call the function at all, which
+also means it can never reach a deployed function that predates the evening run.
+
+Accepted: an HBO episode that starts after 11:15 p.m. Eastern would be announced before it
+starts. TMDB has no start time to check; none was found on HBO's scripted schedule.
+
 **Switches.** `{"dry_run": true}` reports what the run would write, with the same-day titles
-by name. The `EPISODE_SAME_DAY` function secret set to `off` stops the same-day pass without
-a deploy.
+by name. The `EPISODE_SAME_DAY` function secret set to `off` stops the same-day pass and the evening run
+without a deploy. `{"pass": "evening", "dry_run": true}` is the evening run's practice mode.
