@@ -1,6 +1,6 @@
 import { assertEquals, assertRejects } from 'jsr:@std/assert@1';
 import {
-  fetchAudiobookDetail, hardcoverConfigured, hardcoverImageUrl, hostCovers, searchAudiobooks,
+  fetchAudiobookDetail, hardcoverConfigured, hardcoverImageUrl, hardcoverPaused, hostCovers, rateLimitWaitMs, searchAudiobooks,
 } from './catalogHardcover.ts';
 
 // The suite runs with no permissions; nothing here reaches Hardcover. fetch is
@@ -73,7 +73,13 @@ Deno.test('at most ten audiobooks come back', async () => {
   assertEquals(result.length, 10);
 });
 
-Deno.test('the same search within ten minutes is answered from memory, with no second request', async () => {
+Deno.test('a search under three characters is not sent', async () => {
+  const { result, calls } = await withFetch([searchAnswer([doc(20)])], () => searchAudiobooks(' it '));
+  assertEquals(result, []);
+  assertEquals(calls.length, 0);
+});
+
+Deno.test('the same search within the hour is answered from memory, with no second request', async () => {
   const { calls } = await withFetch([searchAnswer([doc(5)])], async () => {
     const first = await searchAudiobooks('Cache Fixture');
     const again = await searchAudiobooks('  cache   fixture ');
@@ -86,12 +92,23 @@ Deno.test('the same search within ten minutes is answered from memory, with no s
   assertEquals(calls.length, 1);
 });
 
-Deno.test("a failed search (Hardcover's limit, or an expired token) throws and is not remembered", async () => {
-  const limited = () => new Response(JSON.stringify({ error: 'Too Many Requests' }), { status: 429 });
-  await withFetch([limited, searchAnswer([doc(6)])], async () => {
-    await assertRejects(() => searchAudiobooks('failure fixture'), Error, 'hardcover 429');
+Deno.test('a failed search (an expired token, Hardcover down) throws and is not remembered', async () => {
+  const expired = () => new Response(JSON.stringify({ error: 'invalid_token' }), { status: 401 });
+  await withFetch([expired, searchAnswer([doc(6)])], async () => {
+    await assertRejects(() => searchAudiobooks('failure fixture'), Error, 'hardcover 401');
     assertEquals((await searchAudiobooks('failure fixture')).length, 1);
   });
+  assertEquals(hardcoverPaused(), false);
+});
+
+Deno.test("the wait is read from Hardcover's RateLimit header, with a floor and a ceiling", () => {
+  // Only a window with nothing remaining counts; the longest such wait wins.
+  assertEquals(rateLimitWaitMs('"Free";r=0;t=12, "daily";r=4231;t=51234'), 12_000);
+  assertEquals(rateLimitWaitMs('"Free";r=0;t=12, "daily";r=0;t=300'), 300_000);
+  // A day-long wait is capped at fifteen minutes.
+  assertEquals(rateLimitWaitMs('"daily";r=0;t=51234'), 15 * 60_000);
+  // Nothing readable: one minute.
+  for (const header of [null, '', 'nonsense', '"Free";r=8;t=0']) assertEquals(rateLimitWaitMs(header), 60_000, String(header));
 });
 
 Deno.test('a GraphQL error in the body counts as a failure', async () => {
@@ -244,4 +261,24 @@ Deno.test('a cover that cannot be copied leaves the item with none, and never th
   assertEquals(JSON.stringify(calls[0].body).includes('example.com'), true);
   assertEquals(JSON.stringify(calls[0].body).includes('token=x'), false);
   assertEquals(result.map((i) => i.coverUrl), [null, null]);
+});
+
+// Last in the file: it leaves this worker paused, as a real 429 would.
+Deno.test("once Hardcover says the limit is reached, nothing more is sent until it resets", async () => {
+  const remembered = await withFetch([searchAnswer([doc(30)])], () => searchAudiobooks('remembered fixture'));
+  assertEquals(remembered.result.length, 1);
+
+  const limited = () => new Response(JSON.stringify({ error: 'Too Many Requests' }), {
+    status: 429, headers: { ratelimit: '"Free";r=0;t=40, "daily";r=4000;t=51234' },
+  });
+  const { calls } = await withFetch([limited, searchAnswer([doc(31)])], async () => {
+    await assertRejects(() => searchAudiobooks('limit reached fixture'), Error, 'hardcover 429');
+    assertEquals(hardcoverPaused(), true);
+    // A new search answers with none and is not sent; nor is opening an audiobook.
+    assertEquals(await searchAudiobooks('another new fixture'), []);
+    await assertRejects(() => fetchAudiobookDetail('31'), Error, 'limit reached');
+    // A remembered answer is still served.
+    assertEquals((await searchAudiobooks('remembered fixture')).length, 1);
+  });
+  assertEquals(calls.length, 1);
 });

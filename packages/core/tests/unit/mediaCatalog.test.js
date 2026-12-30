@@ -5,7 +5,7 @@ import {
   normalizeOpenLibraryBook, normalizeIgdbGame, statusLabel, groupForKind, hoursForItem, MEDIA_STATUSES, STATUS_LABELS, openLibraryWorkDescription, normalizeIgdbTimeToBeat, DESCRIPTION_MAX,
   wikidataScreenClaims, wikidataBookWorks, confirmTmdbLink, ALSO_AS_MAX,
   normalizeAnilistMedia, anilistDescription, coverThumbUrl, PROGRESS_UNITS,
-  normalizeHardcoverAudiobook, hardcoverAudioDetail,
+  normalizeHardcoverAudiobook, hardcoverAudioDetail, sameWorkOtherFormat,
 } from '../../mediaCatalog.js';
 
 // The IDs below are inline provider-response shapes, not looked-up titles: the
@@ -533,4 +533,23 @@ test('hardcoverAudioDetail says abridged only when the format does, and tolerate
     { narrators: [], lengthMinutes: 60, asin: null, abridged: null, description: null });
   assert.deepEqual(hardcoverAudioDetail(null), { narrators: [], lengthMinutes: null, asin: null, abridged: null, description: null });
   assert.equal(hardcoverAudioDetail({ default_audio_edition: { asin: 'not an asin' } }).asin, null);
+});
+
+test('sameWorkOtherFormat links a book to its audiobook by title and a shared author', () => {
+  const by = (...names) => names.map((name) => ({ name, role: 'author' }));
+  const book = { kind: 'book', title: 'A Made-up Title', creators: by('J.R.R. Example') };
+  const audio = { kind: 'audiobook', title: 'a made-up title!', creators: [...by('J. R. R. Example'), { name: 'Nora Reader', role: 'narrator' }] };
+  assert.equal(sameWorkOtherFormat(book, audio), true);
+  assert.equal(sameWorkOtherFormat(audio, book), true);
+  // A different author, a different title, or a study guide about it: no link.
+  assert.equal(sameWorkOtherFormat(book, { ...audio, creators: by('Somebody Else') }), false);
+  assert.equal(sameWorkOtherFormat(book, { ...audio, title: 'A Made-up Title 2' }), false);
+  assert.equal(sameWorkOtherFormat(book, { kind: 'audiobook', title: 'Summary of A Made-up Title', creators: by('J.R.R. Example') }), false);
+  // A narrator who shares the author's name does not count as the author.
+  assert.equal(sameWorkOtherFormat(book, { kind: 'audiobook', title: 'A Made-up Title', creators: [{ name: 'J.R.R. Example', role: 'narrator' }] }), false);
+  // Never two of the same kind, and nothing without a title or authors.
+  assert.equal(sameWorkOtherFormat(book, { ...book }), false);
+  assert.equal(sameWorkOtherFormat({ kind: 'book', title: '', creators: by('A') }, { kind: 'audiobook', title: '', creators: by('A') }), false);
+  assert.equal(sameWorkOtherFormat({ kind: 'book', title: 'T' }, { kind: 'audiobook', title: 'T' }), false);
+  assert.equal(sameWorkOtherFormat(null, audio), false);
 });

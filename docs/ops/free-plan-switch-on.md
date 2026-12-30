@@ -72,10 +72,13 @@ whether or not books, games and anime are visible.
       it audiobooks are simply left out of search and nothing else changes. One key allows 60
       requests a minute and 5,000 a day for everyone together (50,000 on Hardcover's
       Supporter plan); a search is one request and so is opening an audiobook the first time.
-- [ ] The Privacy page's list of data sources names Hardcover before audiobook search is on
-      for people (it lists Open Library, AniList, IGDB, TVmaze and OMDb today), and a
-      takedown contact exists for covers Plot now holds copies of (Hardcover's docs ask for
-      a DMCA policy when its images are shown publicly). Both need Savannah's yes.
+- [x] The Privacy and Terms pages name Hardcover as the audiobook source, and Terms
+      section 5 has a "Copyright" paragraph: a rights holder emails support@theplot.tv and
+      the image comes down while it is looked into (Savannah's yes, 30 Dec 2026). Hardcover's
+      docs ask for a takedown route when its images are shown publicly, because its members
+      upload them. A cover is removed by deleting `hardcover/<id>.<ext>` from the
+      `catalog-covers` bucket and setting that item's `media_items.cover_url` to null; a
+      later search would copy it again, so also tell Hardcover.
 - [ ] A Twitch developer app exists and its `TWITCH_CLIENT_ID` and `TWITCH_CLIENT_SECRET` are
       set as function secrets in production. IGDB is reached through them; without both, a
       game search finds nothing.

@@ -21,11 +21,14 @@
  *    kept for DETAIL_TTL_DAYS; an item fetched recently is returned as stored,
  *    with no provider request and nothing counted against the allowance.
  *
- * POST { alsoAs: { kind: 'book', id: string } }              (a catalog item's id)
+ * POST { alsoAs: { kind: 'book', id: string, formats?: true } }   (a catalog item's id: a book or an audiobook)
  * POST { alsoAs: { kind: 'movie'|'tv', tmdbId: number } }     (an id TMDB gave the app)
  * -> { links: [...], failed: string[] }
  *    For a book: the movies and shows made from it, each
- *    { kind, tmdbId, title, year, posterPath } as TMDB returned them. For a
+ *    { kind, tmdbId, title, year, posterPath } as TMDB returned them. With
+ *    `formats`, a book's audiobook or an audiobook's book comes first, as
+ *    { kind: 'book'|'audiobook', id, title, year, coverUrl, creators }, when
+ *    the catalog holds both (no request to any source, never stored). For a
  *    movie or show: the books behind it, each { kind: 'book', id, title, year,
  *    coverUrl, creators }. See _shared/alsoAs.ts for where the links come from
  *    and how each is checked. Stored for 30 days; only a lookup that has to be

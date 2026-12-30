@@ -358,6 +358,15 @@ function hoursForItem(kind, facts = {}) {
 }
 var ALSO_AS_MAX = 8;
 var matchKey = (value) => String(value ?? "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "");
+function sameWorkOtherFormat(a, b) {
+  const kinds = [a?.kind, b?.kind].sort().join("+");
+  if (kinds !== "audiobook+book") return false;
+  const title = matchKey(a.title);
+  if (!title || title !== matchKey(b.title)) return false;
+  const authors = (item) => (Array.isArray(item.creators) ? item.creators : []).filter((c) => c?.role === "author").map((c) => matchKey(c?.name)).filter(Boolean);
+  const theirs = new Set(authors(b));
+  return authors(a).some((name) => theirs.has(name));
+}
 function wikidataScreenClaims(bindings) {
   const seen = /* @__PURE__ */ new Set();
   const claims = [];
@@ -427,6 +436,7 @@ export {
   normalizeIgdbTimeToBeat,
   normalizeOpenLibraryBook,
   openLibraryWorkDescription,
+  sameWorkOtherFormat,
   statusLabel,
   wikidataBookWorks,
   wikidataScreenClaims

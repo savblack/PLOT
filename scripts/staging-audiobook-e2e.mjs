@@ -11,6 +11,7 @@
 //   detail   narrators and length are fetched from Hardcover once, then served as stored
 //   again    searching again reuses the cover and does not blank what detail stored
 //   all      a search with no kinds includes audiobooks
+//   also as  the audiobook links to its book and the book back to it
 //
 // Run by hand: Staging's catalog-search must have CATALOG_SEARCH_ENABLED set to
 // "true" and HARDCOVER_API_TOKEN set. It makes real requests to Hardcover (a
@@ -208,6 +209,22 @@ async function run() {
   const kinds = [...new Set((all.data?.results || []).map((r) => r.kind))];
   check(kinds.includes('audiobook'), `a search with no kinds includes audiobooks (kinds: ${kinds.join(', ')}; failed=[${all.data?.failed ?? ''}]; ${all.ms}ms)`);
   check(!JSON.stringify(all.data).includes('hardcover.app'), 'and still names no Hardcover image host');
+
+  // 6. "Also as": the audiobook and the book of the same title and author
+  // link to each other, with no request to any source.
+  const book = (all.data?.results || []).find((r) => r.kind === 'book' && r.id && plain(r.title) === plain(term));
+  if (!book) {
+    console.log('  note: the search returned no book with exactly this title, so the link could not be checked');
+  } else {
+    const fromAudio = await ask({ alsoAs: { kind: 'book', id: item.id, formats: true } });
+    check((fromAudio.data?.links || []).some((l) => l.kind === 'book' && l.id && plain(l.title) === plain(term)),
+      `the audiobook links to the book (${fromAudio.ms}ms)`);
+    const fromBook = await ask({ alsoAs: { kind: 'book', id: book.id, formats: true } });
+    const first = (fromBook.data?.links || [])[0];
+    check(first?.kind === 'audiobook' && first?.id === item.id, `the book links to the audiobook, first (${(fromBook.data?.links || []).length} link(s), ${fromBook.ms}ms)`);
+    const older = await ask({ alsoAs: { kind: 'book', id: book.id } });
+    check(!(older.data?.links || []).some((l) => l.kind === 'audiobook'), 'an app that does not ask for formats gets no audiobook link');
+  }
 
   return failures;
 }

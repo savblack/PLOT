@@ -237,11 +237,13 @@ export function MediaItemDetail({
           <h2 className="media-item-heading">{MEDIA_ITEM.alsoAsHeading}</h2>
           <ul className="media-item-links">
             {links.map(link => {
-              const label = [link.kind === 'book' ? itemFacts(link).kindLabel : MEDIA_ITEM.alsoAsKind[link.kind], link.year].filter(Boolean).join(' · ');
+              // A book or audiobook opens its own page here; a movie or show opens the title.
+              const inCatalog = link.kind === 'book' || link.kind === 'audiobook';
+              const label = [inCatalog ? itemFacts(link).kindLabel : MEDIA_ITEM.alsoAsKind[link.kind], link.year].filter(Boolean).join(' · ');
               const body = <><span className="media-item-link-title">{link.title}</span><span className="media-item-meta">{label}</span></>;
               return (
                 <li key={`${link.kind}:${link.id ?? link.tmdbId}`}>
-                  {link.kind === 'book'
+                  {inCatalog
                     ? <Link className="media-item-link" to={mediaItemPath(link.id)}>{body}</Link>
                     : <button type="button" className="media-item-link" onClick={() => onOpenTitle?.(link.tmdbId, link.kind)}>{body}</button>}
                 </li>

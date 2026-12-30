@@ -128,28 +128,32 @@ export async function loadCatalogItem(id) {
 }
 
 /**
- * "Also as" for one title: the movies and shows made from a book, or the
- * books behind a movie or show. Worked out by the catalog-search function
- * (Wikidata's "based on" links, each confirmed with TMDB or Open Library) and
- * stored there, so asking again is cheap.
+ * "Also as" for one title: the movies and shows made from a book, the books
+ * behind a movie or show, and a book's audiobook (or an audiobook's book) when
+ * the catalog holds both. Worked out by the catalog-search function
+ * (Wikidata's "based on" links, each confirmed with TMDB or Open Library; the
+ * other format by title and author) and stored there, so asking again is cheap.
  *
  * Never throws and never reports a failure: the links are an extra, and a
  * page without them is still whole. `pending` means the answer could not be
  * worked out this time, so "no links" is not yet known.
  *
- * @param {{ kind: 'book', id: string } | { kind: 'movie'|'tv', tmdbId: number }} subject
- *   A book by its catalog id; a movie or show by the id TMDB gave for it.
+ * @param {{ kind: 'book'|'audiobook', id: string } | { kind: 'movie'|'tv', tmdbId: number }} subject
+ *   A book or audiobook by its catalog id; a movie or show by the id TMDB gave for it.
  * @returns {Promise<{ links: AlsoAsLink[], pending: boolean }>}
  *
  * @typedef {import('./mediaCatalog.js').ScreenLink
- *   | { kind: 'book', id: string, title: string, year: number|null, coverUrl: string|null,
+ *   | { kind: 'book'|'audiobook', id: string, title: string, year: number|null, coverUrl: string|null,
  *       creators: Array<{ name: string, role: string }> }} AlsoAsLink
  */
 export async function loadAlsoAs(subject) {
   const none = { links: [], pending: false };
   if (!MEDIA_CATALOG_ENABLED || !subject) return none;
-  const alsoAs = subject.kind === 'book'
-    ? (subject.id ? { kind: 'book', id: subject.id } : null)
+  // The function is asked by catalog id either way ("book" is its name for
+  // that). `formats` asks for the other format too: an app that does not send
+  // it (one released before audiobooks) never gets a link it cannot draw.
+  const alsoAs = subject.kind === 'book' || subject.kind === 'audiobook'
+    ? (subject.id ? { kind: 'book', id: subject.id, formats: true } : null)
     : ((subject.kind === 'movie' || subject.kind === 'tv') && Number.isInteger(subject.tmdbId) && subject.tmdbId > 0
       ? { kind: subject.kind, tmdbId: subject.tmdbId } : null);
   if (!alsoAs) return none;

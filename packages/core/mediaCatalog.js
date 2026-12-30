@@ -604,6 +604,29 @@ export const ALSO_AS_MAX = 8;
 const matchKey = (value) => String(value ?? '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
 
 /**
+ * Whether a book and an audiobook in the catalog are the same work in two
+ * formats, for "Also as". They come from different sources (Open Library and
+ * Hardcover) that share no id Plot stores in full, so the test is the one a
+ * reader would make: the same title and an author in common, ignoring case,
+ * accents-as-written, punctuation and spacing ("J.R.R. Tolkien" is "J. R. R.
+ * Tolkien"). A summary or study guide has a different title and author, so it
+ * never matches the book it is about. Two items of the same kind never match.
+ * @param {{ kind?: string, title?: string, creators?: Array<{ name?: string, role?: string }> }} a
+ * @param {{ kind?: string, title?: string, creators?: Array<{ name?: string, role?: string }> }} b
+ * @returns {boolean}
+ */
+export function sameWorkOtherFormat(a, b) {
+  const kinds = [a?.kind, b?.kind].sort().join('+');
+  if (kinds !== 'audiobook+book') return false;
+  const title = matchKey(a.title);
+  if (!title || title !== matchKey(b.title)) return false;
+  const authors = (item) => (Array.isArray(item.creators) ? item.creators : [])
+    .filter((c) => c?.role === 'author').map((c) => matchKey(c?.name)).filter(Boolean);
+  const theirs = new Set(authors(b));
+  return authors(a).some((name) => theirs.has(name));
+}
+
+/**
  * A movie or show to link from a book, as Wikidata described it. Not yet
  * checked with TMDB.
  * @typedef {{ kind: 'movie'|'tv', tmdbId: number, title: string|null, year: number|null }} ScreenLinkClaim

@@ -21,6 +21,12 @@
  * - a movie or show Plot treats as adult (adultTitleReason) is never linked
  *   to, and never gets links of its own.
  *
+ * A book and its audiobook are linked too, when the request asks (`formats`)
+ * and the catalog already holds both: the same title and an author in common
+ * (sameWorkOtherFormat). That costs one catalog read and no request to any
+ * source, so it is worked out on every open and never stored: an audiobook
+ * somebody searches for tomorrow is linked tomorrow.
+ *
  * Answers are kept in media_also_as (20261206130000) for ALSO_AS_TTL_DAYS,
  * "no links" included, so a title is looked up once however often it is
  * opened. Only a lookup that reaches Wikidata is counted against the caller's
@@ -30,7 +36,7 @@ import { reportError } from './posthogLog.ts';
 import { adultTitleReason, tmdbKeywordNames } from './adultTitles.js';
 import { cacheItems, type Item, lookupWorks, OPENLIBRARY_WORK_ID, userAgent } from './catalogBooks.ts';
 // @ts-ignore generated JS bundle, no types
-import { confirmTmdbLink, wikidataBookWorks, wikidataScreenClaims } from './mediaCatalog.generated.js';
+import { confirmTmdbLink, sameWorkOtherFormat, wikidataBookWorks, wikidataScreenClaims } from './mediaCatalog.generated.js';
 
 const ALSO_AS_TTL_DAYS = 30;
 const TIMEOUT_MS = 8000;
@@ -38,7 +44,8 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export type AlsoAsSubject =
   | { kind: 'movie' | 'tv'; tmdbId: number }
-  | { kind: 'book'; id: string };
+  // `book` means "a catalog item, by its id": a book or an audiobook.
+  | { kind: 'book'; id: string; formats?: boolean };
 
 /** The request's `alsoAs` value as a subject, or null when it is not one. */
 export function readAlsoAsSubject(raw: unknown): AlsoAsSubject | null {
@@ -46,7 +53,8 @@ export function readAlsoAsSubject(raw: unknown): AlsoAsSubject | null {
   const value = raw as any;
   if (!value || typeof value !== 'object') return null;
   if (value.kind === 'book') {
-    return typeof value.id === 'string' && UUID.test(value.id) ? { kind: 'book', id: value.id } : null;
+    if (typeof value.id !== 'string' || !UUID.test(value.id)) return null;
+    return value.formats === true ? { kind: 'book', id: value.id, formats: true } : { kind: 'book', id: value.id };
   }
   if (value.kind === 'movie' || value.kind === 'tv') {
     const tmdbId = value.tmdbId;
@@ -149,13 +157,50 @@ async function bookLinks(admin: any, kind: 'movie' | 'tv', tmdbId: number, tmdbK
 export type AlsoAsAnswer = { links: unknown[]; failed: string[]; rateLimited?: boolean; notFound?: boolean };
 
 /**
+ * The other format of a book or audiobook the catalog holds: at most one,
+ * the first match that has a cover, else the first. Never throws, and a
+ * failed read is no link: the link is an extra.
+ */
+// deno-lint-ignore no-explicit-any
+async function formatLinks(admin: any, id: string): Promise<unknown[]> {
+  try {
+    const { data: item } = await admin.from('media_items').select('id, kind, title, creators').eq('id', id).maybeSingle();
+    if (!item || (item.kind !== 'book' && item.kind !== 'audiobook') || typeof item.title !== 'string') return [];
+    const other = item.kind === 'book' ? { kind: 'audiobook', source: 'hardcover' } : { kind: 'book', source: 'openlibrary' };
+    // The title exactly, whatever its case (`ilike` with its wildcards escaped);
+    // sameWorkOtherFormat then compares it and the authors properly.
+    const exact = item.title.replace(/[\\%_]/g, (c: string) => `\\${c}`);
+    const { data: rows } = await admin.from('media_items')
+      .select('id, kind, title, year, cover_url, creators')
+      .eq('kind', other.kind).eq('source', other.source).ilike('title', exact).limit(20);
+    // deno-lint-ignore no-explicit-any
+    const matches = (Array.isArray(rows) ? rows : []).filter((row: any) => sameWorkOtherFormat(item, row));
+    // deno-lint-ignore no-explicit-any
+    const best = matches.find((row: any) => row.cover_url) ?? matches[0];
+    return best
+      ? [{ kind: best.kind, id: best.id, title: best.title, year: best.year, coverUrl: best.cover_url, creators: best.creators ?? [] }]
+      : [];
+  } catch {
+    return [];
+  }
+}
+
+/**
  * The links for one subject. `admit` counts one request for the caller and
  * says whether it may go ahead; it is asked only when Wikidata is. Never
  * throws: a source that fails is named in `failed`, nothing is stored, and the
- * next open tries again.
+ * next open tries again. The other format (formatLinks) comes first and is
+ * there whether or not the rest could be worked out.
  */
 // deno-lint-ignore no-explicit-any
 export async function alsoAs(admin: any, subject: AlsoAsSubject, admit: () => Promise<boolean>): Promise<AlsoAsAnswer> {
+  if (subject.kind !== 'book' || !subject.formats) return screenAndBookLinks(admin, subject, admit);
+  const [answer, formats] = await Promise.all([screenAndBookLinks(admin, subject, admit), formatLinks(admin, subject.id)]);
+  return answer.notFound ? answer : { ...answer, links: [...formats, ...answer.links] };
+}
+
+// deno-lint-ignore no-explicit-any
+async function screenAndBookLinks(admin: any, subject: AlsoAsSubject, admit: () => Promise<boolean>): Promise<AlsoAsAnswer> {
   let key: string;
   let olid = '';
   if (subject.kind === 'book') {

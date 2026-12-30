@@ -41,17 +41,25 @@ and can be saved, using Hardcover as the source.
 
 ## Checks
 
-- Passed: `pnpm run check`, `pnpm run test:unit`, `pnpm run edge:check` (38 functions,
-  lint clean).
+- Passed: `pnpm run check`, `pnpm run test:unit`, `pnpm run test:website`,
+  `pnpm run edge:check` (38 functions, lint clean).
+- Passed: `pnpm run db:migration-test` (the migration applied cleanly to a copy of
+  production; run with the main `.env` sourced and Postgres 17 on PATH).
 - Passed on Staging: `node --env-file-if-exists=.env scripts/staging-audiobook-e2e.mjs`
-  (17 checks: search, Plot-hosted cover, no listing or upload by a client, narrator and
-  length on open, nothing blanked by a second search).
-- A second agent read the diff before the pull request opened. Its findings are fixed:
-  a year-only date no longer counts as a release day, a later search cannot blank a
-  stored cover, narrator or length, and the migration's guard also refuses a storage
-  policy tied to no bucket.
-- NOT RUN: `pnpm run db:migration-test`. It restores a copy of production, and the
-  session's permission check refused that. It must pass before merge.
+  (20 checks: search, Plot-hosted cover, no listing or upload by a client, narrator and
+  length on open, nothing blanked by a second search, book and audiobook link both ways).
+- A second agent read the first commit's diff before the pull request opened; its
+  findings are fixed.
+
+## Added after the first review (Savannah, 30 Dec 2026)
+
+- Fewer Hardcover requests: answers remembered for an hour, no search under three
+  characters, and a pause when Hardcover answers 429 (`catalogHardcover.ts`).
+- "Also as" links a book to its audiobook and back, by title and author, from the catalog
+  only (`alsoAs.ts` `formatLinks`, `sameWorkOtherFormat` in core). Apps ask with `formats: true`.
+- Privacy and Terms name Hardcover; Terms section 5 has a "Copyright" paragraph.
+- The "audiobooks" and "listen" wording (SUH-687) is a separate pull request, to merge
+  only after `HARDCOVER_API_TOKEN` is set in production.
 
 ## Staging was changed
 
@@ -62,19 +70,20 @@ and can be saved, using Hardcover as the source.
 
 ## Next action
 
-1. Savannah: say yes to running `pnpm run db:migration-test`, or run it from the main checkout.
-2. Then: delete this file, `gh pr ready`, and merge with `pnpm run pr:merge -- <number> --wait`
-   once Savannah says yes (the migration applies to production on merge).
-3. After merge: set `HARDCOVER_API_TOKEN` in production (needs her yes), then SUH-687.
+1. Savannah's yes to merge. Then: delete this file, `gh pr ready`, and
+   `pnpm run pr:merge -- 2214 --wait` (the migration applies to production on merge).
+2. After merge: set `HARDCOVER_API_TOKEN` in production (needs her yes), check one search.
+3. Then merge the wording pull request and update the App Store text (SUH-687).
 
 ## Approvals
 
 - Given: use Hardcover on its published rules; build this on a branch (Savannah, 30 Dec 2026).
-- Still needed: merging (the migration applies to production on merge), setting
-  `HARDCOVER_API_TOKEN` in production, adding Hardcover to the Privacy page's list of
-  sources, a takedown contact for covers.
+- Given: the readers-saved count for ordering; the Privacy and Terms wording; running
+  `db:migration-test` (Savannah, 30 Dec 2026).
+- Still needed: merging (the migration applies to production on merge) and setting
+  `HARDCOVER_API_TOKEN` in production.
 
 ## Not in this branch
 
-- Linking a book to its audiobook ("Also as").
-- Putting the "audiobooks" and "listen" wording back (SUH-687).
+- Putting the "audiobooks" and "listen" wording back (SUH-687): its own pull request.
+- A stored (database) memory of Hardcover's answers, if the limit is ever reached in practice.

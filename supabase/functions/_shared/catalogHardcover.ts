@@ -13,8 +13,10 @@
  *   function holds the token.
  * - One token allows 60 requests a minute and 5,000 a day (50,000 on its
  *   Supporter plan) for everyone using Plot together. A search is one request
- *   and so is opening an audiobook for the first time; the ten-minute answer
- *   cache below keeps a person typing from spending it.
+ *   and so is opening an audiobook for the first time. What keeps that from
+ *   being spent: answers are remembered for an hour, a search shorter than
+ *   three characters is not sent, and once Hardcover says the limit is
+ *   reached nothing more is sent until it says the limit resets (see `paused`).
  *
  * Used by catalog-search. Nothing here counts requests against a person's own
  * allowance: the caller asks admit_catalog_search_request (20261205120000) first.
@@ -35,6 +37,36 @@ const LIMIT = 10;
 // Asked for more than are shown: only the books with an audiobook are kept.
 const ASKED = 25;
 const TIMEOUT_MS = 5000;
+/** A shorter search matches half the catalog and is only somebody still typing. */
+const MIN_SEARCH = 3;
+
+/**
+ * Hardcover said the limit is reached (429): until this time, nothing is
+ * sent. Its `RateLimit` header says how long each window has left
+ * (`"Free";r=0;t=12, "daily";r=0;t=51234`); the longest wait among the
+ * windows with nothing remaining is used, a minute when the header cannot be
+ * read, and never more than fifteen minutes, so a wrong header cannot switch
+ * audiobooks off for a day. Kept in this worker's memory only.
+ */
+let pausedUntil = 0;
+const PAUSE_DEFAULT_MS = 60_000;
+const PAUSE_MAX_MS = 15 * 60_000;
+
+/** How long Hardcover's `RateLimit` header says to wait, in milliseconds. */
+export function rateLimitWaitMs(header: string | null): number {
+  let wait = 0;
+  for (const entry of (header ?? '').split(',')) {
+    const remaining = /(?:^|;)\s*r=(\d{1,9})/.exec(entry);
+    const seconds = /(?:^|;)\s*t=(\d{1,9})/.exec(entry);
+    if (remaining && seconds && Number(remaining[1]) === 0) wait = Math.max(wait, Number(seconds[1]) * 1000);
+  }
+  return Math.min(wait || PAUSE_DEFAULT_MS, PAUSE_MAX_MS);
+}
+
+/** Whether requests are being held back after Hardcover's limit was reached. */
+export function hardcoverPaused(): boolean {
+  return Date.now() < pausedUntil;
+}
 
 /** Hardcover's ids are whole numbers; checked because one goes into a query. */
 export const HARDCOVER_ID = /^\d{1,12}$/;
@@ -54,6 +86,8 @@ export function hardcoverConfigured(): boolean {
 async function ask(query: string, variables: Record<string, unknown>): Promise<any> {
   const key = token();
   if (!key) throw new Error('hardcover not configured');
+  // A request now would only be refused, and would count against the limit's reset.
+  if (hardcoverPaused()) throw new Error('hardcover limit reached, waiting');
   const res = await fetch(ENDPOINT, {
     method: 'POST',
     headers: {
@@ -66,7 +100,11 @@ async function ask(query: string, variables: Record<string, unknown>): Promise<a
     signal: AbortSignal.timeout(TIMEOUT_MS),
   });
   // 429 is Hardcover's per-minute or daily limit; 401 an expired or reset token.
-  if (!res.ok) throw new Error(`hardcover ${res.status}`);
+  if (res.status === 429) pausedUntil = Date.now() + rateLimitWaitMs(res.headers.get('ratelimit'));
+  if (!res.ok) {
+    await res.body?.cancel();
+    throw new Error(`hardcover ${res.status}`);
+  }
   const body = await res.json();
   // GraphQL reports errors in the body, usually with a 200.
   if (Array.isArray(body?.errors) && body.errors.length) throw new Error('hardcover query error');
@@ -93,13 +131,15 @@ function searchDocuments(data: any): any[] {
 }
 
 /**
- * The last answers Hardcover gave, kept in this worker's memory for ten
- * minutes, for the same reason as the IGDB and AniList caches: the box
- * searches as you type, and Hardcover's limit is shared by everyone. A failed
- * search is never kept (retryAfterMs 0: the next one asks again).
+ * The last answers Hardcover gave, kept in this worker's memory, for the same
+ * reason as the IGDB and AniList caches: the box searches as you type, and
+ * Hardcover's limit is shared by everyone. For an hour, not their ten
+ * minutes: which books have an audiobook changes slowly, and Hardcover's
+ * limit is the tightest of the three. A failed search is never kept
+ * (retryAfterMs 0: the next one asks again).
  */
 const searches = createLoadingCache<Item[]>({
-  name: 'hardcover_search', ttlMs: 10 * 60_000, maxStaleMs: 0, retryAfterMs: 0, loadTimeoutMs: TIMEOUT_MS * 3, maxEntries: 300,
+  name: 'hardcover_search', ttlMs: 60 * 60_000, maxStaleMs: 0, retryAfterMs: 0, loadTimeoutMs: TIMEOUT_MS * 3, maxEntries: 500,
 });
 
 /**
@@ -109,9 +149,16 @@ const searches = createLoadingCache<Item[]>({
  * carries `sourceCoverUrl` and no `coverUrl`: pass them through hostCovers
  * before they are stored or sent to an app. A search document carries no
  * length or narrator (seen live, 30 Dec 2026); opening the item fetches both.
+ *
+ * Answers with none, and sends nothing, for a search under three characters
+ * and while Hardcover's limit is reached (unless the answer is remembered):
+ * audiobooks are then missing from the results rather than reported as a
+ * failure on every keystroke.
  */
 export async function searchAudiobooks(q: string): Promise<Item[]> {
   const search = q.replace(/\s+/g, ' ').trim();
+  if (search.length < MIN_SEARCH) return [];
+  if (hardcoverPaused() && !searches.peek(search.toLowerCase())) return [];
   let reason: unknown;
   const hit = await searches.get(search.toLowerCase(), () =>
     ask(SEARCH_QUERY, { q: search, per: ASKED })
