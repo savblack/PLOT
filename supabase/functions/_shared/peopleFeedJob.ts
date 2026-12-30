@@ -125,7 +125,7 @@ export async function refreshPeopleFeed(
       rows.push({
         tmdb_person_id: person.id, media_type: 'movie', tmdb_id: f.tmdbId, season_number: 0, kind: 'film',
         person_name: person.name, person_role: f.role, character: f.character, title: f.title,
-        poster_path: f.posterPath, release_date: f.primaryDate, regional_releases: (releases.get(f.tmdbId) ?? {}) as Json,
+        poster_path: f.posterPath, release_date: f.primaryDate, regional_releases: (releases.get(f.tmdbId) ?? {}) as NonNullable<Json>,
         updated_at: stamp,
       });
     }

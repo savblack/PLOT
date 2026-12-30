@@ -192,8 +192,9 @@ async function normalizePlexItem(source: string, raw: Record<string, string> & {
   }
 }
 
-function asJson(value: unknown): Json {
-  return value && typeof value === 'object' ? (value as Json) : {}
+// Never null: the columns it fills are jsonb NOT NULL.
+function asJson(value: unknown): NonNullable<Json> {
+  return value && typeof value === 'object' ? (value as NonNullable<Json>) : {}
 }
 
 function cleanItem(item: Record<string, unknown>, userId: string, integrationId: string) {
