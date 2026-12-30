@@ -98,7 +98,7 @@ function LibraryPanel({ library }) {
 function OnThisDayPanel({ day }) {
   return (
     <section className="hb-shelf" aria-labelledby="hs-otd">
-      <ShelfHeader id="hs-otd" title={P.badges.onThisDay} sub={day.sub} />
+      <ShelfHeader id="hs-otd" title={day.heading ?? P.badges.onThisDay} sub={day.sub} />
       <div className="hs-panel">
         <button type="button" className="hs-poster-open" onClick={day.onOpen} aria-label={MEDIA.withShown(HOME_STAGE_B.forYou.open(day.title), day.kind)}>
           <Cover path={day.posterPath} title={day.title} size="w342" />

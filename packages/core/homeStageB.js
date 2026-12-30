@@ -15,6 +15,9 @@ import { pickKind } from './onboardingPick5.js';
 import { continueShelf, libraryCard, releaseDay } from './mediaShelves.js';
 import { statusLabel } from './mediaCatalog.js';
 import { CATALOG_SEARCH } from './copy/searchPalette.js';
+import { DISCOVER_VIEW } from './copy/discoverView.js';
+import { HOME_STAGE_B } from './copy/homeStageB.js';
+import { MEDIA } from './copy/media.js';
 import { hidesTrackControls, typeGroupFor } from './freeType.js';
 
 /** @typedef {'titles' | 'services' | 'alerts'} HomeSetupStepId */
@@ -611,4 +614,21 @@ export function mergeReleases(screenCards, mediaCards, { limit = 12 } = {}) {
 export function homeMediaCount(media) {
   if (!media?.active || media.loading || media.error) return undefined;
   return Array.isArray(media.rows) ? media.rows.length : undefined;
+}
+
+/**
+ * The heading and line for Home's "On this day" card. tmdb.getOnThisDay
+ * returns a film released on today's date (`anniversary_years`) or, when no
+ * notable film shares the date, a well-liked film from a recent year
+ * (`archive_year`). The second was not released today, so it is headed
+ * "From the archive" and says only its year, never "On this day".
+ * @param {{ release_date?: string | null, anniversary_years?: number | null } | null | undefined} day
+ * @returns {{ heading: string, line: string }}
+ */
+export function onThisDayLabels(day) {
+  const year = day?.release_date ? Number(String(day.release_date).slice(0, 4)) : null;
+  if (day?.anniversary_years) {
+    return { heading: HOME_STAGE_B.page.badges.onThisDay, line: year ? HOME_STAGE_B.page.releasedThisDay(year) : '' };
+  }
+  return { heading: MEDIA.fromTheArchive, line: year ? DISCOVER_VIEW.releasedIn(year) : '' };
 }

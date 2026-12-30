@@ -92,8 +92,9 @@ export const RowsSayWhereAnImportIs = {
     await expect(canvas.getByText(`${IMPORT_JOBS.card.matching(212, 640)}. ${I.keepsGoing}`)).toBeInTheDocument();
     await expect(canvas.getByRole('img', { name: I.importing('Trakt') })).toBeInTheDocument();
     await expect(canvas.queryByRole('button', { name: I.importFrom('Trakt') })).toBeNull();
-    // Never a connected or syncing state on a row.
-    await expect(within(canvas.getByRole('list', { name: I.sourcesLabel })).queryByText(/connected|sync/i)).toBeNull();
+    // Never a connected or syncing state on a row. (Simkl's idle line may say
+    // it can sync later; that is a description, not a state.)
+    await expect(within(canvas.getByRole('list', { name: I.sourcesLabel })).queryByText(/connected|syncing|synced/i)).toBeNull();
     await expect(canvas.getByRole('status')).toHaveTextContent(I.finished(1204));
   },
 };

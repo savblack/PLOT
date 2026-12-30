@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {
   parseHomeSetup, serialiseHomeSetup, deriveHomeSetup, homeStageBMode,
   countOwnTitles, runtimeLabel, homeUpNextRows,
-  savedSeed, railTitles, serviceNames,
+  savedSeed, railTitles, serviceNames, onThisDayLabels,
 } from '../../homeStageB.js';
 import { alertsChosen } from '../../useHomeSetupAlerts.js';
 import { HOME_STAGE_B } from '../../copy/homeStageB.js';
@@ -181,4 +181,16 @@ test('the card has two steps where services are asked elsewhere', () => {
   assert.deepEqual(two.steps.map(s => s.number), [1, 2]);
   assert.equal(two.allDone, true);
   assert.equal(deriveHomeSetup({ titlesCount: 1, alertsOn: true }).allDone, false);
+});
+
+test('On this day heads a film released today, and labels an archive pick as one', () => {
+  assert.deepEqual(onThisDayLabels({ release_date: '1996-12-30', anniversary_years: 30 }), {
+    heading: 'On this day', line: 'Released this day in 1996.',
+  });
+  // tmdb.getOnThisDay's fallback: a recent film not released on this date.
+  assert.deepEqual(onThisDayLabels({ release_date: '2019-12-25', archive_year: 2019 }), {
+    heading: 'From the archive', line: 'Released in 2019.',
+  });
+  assert.deepEqual(onThisDayLabels({ archive_year: 2019 }), { heading: 'From the archive', line: '' });
+  assert.equal(onThisDayLabels(null).heading, 'From the archive');
 });
