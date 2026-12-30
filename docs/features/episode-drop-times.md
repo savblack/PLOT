@@ -122,8 +122,28 @@ no release time published by the service.
 | TVmaze | Rechecked 1 Dec to 6 Jan: an airtime on 0 of 341 Netflix, 0 of 30 Apple TV, 3 of 83 Prime Video, 1 of 32 Disney+, 0 of 28 HBO Max episodes. Still not usable. |
 | Trakt | `first_aired` follows TMDB's date; time accuracy for streaming untested (needs a key). Global, not per country. |
 | Watchmode | Has `release_at` per region with a precision flag, and per-episode sources. Commercial use from $349 a month; its own spec says date-only values are not notification times. |
-| Streaming Availability (Movie of the Night) | A per-country "new episode" change feed that covers the US and Australia. Detection lag is not stated and was not measured. The one candidate for a confirmation step. |
+| Streaming Availability (Movie of the Night) | Measured 30 Dec 2026, see below. Too slow and too patchy to confirm a release. Not used. |
 | JustWatch | Partner contract only. TMDB already carries its per-country, per-show data, which rule 4 uses. |
+
+**Streaming Availability, measured (30 Dec 2026).** Savannah opened a free account
+(1,000 requests a month; the key is `STREAMING_AVAILABILITY_API_KEY` in the main checkout's
+`.env`, used by nothing in the app). 1,315 "new episode" changes over five days, US and
+Australia, matched to TMDB air dates:
+
+- Netflix: first seen 2 hours after midnight Pacific at best, but the median was 26 hours
+  (US) and 41 hours (Australia), and a tenth were over 80 hours late. A weekly Netflix
+  original (The Great Indian Kapil Show) was seen 65 hours after its date.
+- Apple TV: no subscription episode at all in five days, in either country, though TMDB
+  dates two Apple originals in that window. Only store purchases appear.
+- Stan: nothing in 30 days. HBO Max, Disney+, Paramount+, Binge: a handful of fresh
+  episodes each, one to three days late.
+- It did see live events promptly (WWE Raw 53 minutes after its start), and it saw the live
+  tennis event 18 hours after midnight Pacific, which supports leaving live shows out.
+- Polling two countries daily would also outrun the free quota.
+
+So it cannot confirm a release in time, cannot let a show "earn" same-day alerts, and is
+not wired. Holiday week, one sample: worth one re-measure in a normal week before ruling
+it out for good.
 
 **Known gap.** A release later than the service's usual time: an evening event premiere (the
 last season of Stranger Things came out at 5 p.m. Pacific) on a scripted show. No source

@@ -28,7 +28,7 @@ Merging changes a production schedule and a production job. Savannah has not sai
 
 1. A practice run AFTER 08:45 UTC, on Staging or production (`{"dry_run": true}`), to see real same-day titles and compare them with what is actually out in the US and Australia. This is the test that matters and has not been run.
 2. A second agent read the diff on 30 Dec: no blocking bug. Fixed: the run is at 10:00 UTC, not 09:00 (a 12:35 a.m. Pacific-feed show ends about 09:37 UTC in winter); a failed same-day season read no longer costs the ordinary alert; the providers data is only asked for when the pass is on. Accepted and documented: a second alert if TMDB's season list changes overnight for a multi-episode drop.
-3. Open gap: a one-off later release on a scripted show (an evening event premiere). Candidate fix: the Streaming Availability "new episode" feed per country as a confirmation step. Needs Savannah to open an account; its lag is unmeasured.
+3. Open gap: a one-off later release on a scripted show (an evening event premiere). The Streaming Availability feed was measured on 30 Dec with Savannah's free account and is too slow and patchy to confirm releases (feature doc, "Streaming Availability, measured"). Not wired. `STREAMING_AVAILABILITY_API_KEY` is in the main checkout's `.env`; 64 of 1,000 December requests used.
 4. Candidates left next-day on purpose: reality shows (TMDB cannot tell live from pre-recorded), Paramount+, HBO Max and Disney+ (US evening; they gain from the 10:00 run in Australia only).
 5. Staging now runs this branch's function. Staging's cron is still 12:00 UTC until the migration merges.
 6. Remove this file in the last commit before merge.
