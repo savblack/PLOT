@@ -22,6 +22,16 @@ test('rejects a browser origin outside Plot', () => {
   })), 'Origin not allowed');
 });
 
+test('an environment can name extra exact origins, and only those', () => {
+  const env = { EXTRA_ALLOWED_ORIGINS: 'https://one.example.invalid, https://two.example.invalid' };
+  const from = (Origin) => request({ Origin, 'User-Agent': 'Mozilla/5.0' });
+  assert.equal(requestAdmissionError(from('https://two.example.invalid'), env), null);
+  assert.equal(requestAdmissionError(from('https://two.example.invalid')), 'Origin not allowed');
+  assert.equal(requestAdmissionError(from('https://two.example.invalid'), {}), 'Origin not allowed');
+  assert.equal(requestAdmissionError(from('https://three.example.invalid'), env), 'Origin not allowed');
+  assert.equal(requestAdmissionError(from('https://sub.two.example.invalid'), env), 'Origin not allowed');
+});
+
 test('rejects an originless browser before it can reach Supabase', () => {
   assert.equal(requestAdmissionError(request({
     'Sec-Fetch-Mode': 'cors',
