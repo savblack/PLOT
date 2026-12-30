@@ -65,6 +65,7 @@ export default function UserModerationMenu({ targetId, targetName, surface, view
       {confirmingBlock && (
         <ConfirmModal
           title={MODERATION.blockTitle(displayName)}
+          wordmark={false}
           message={MODERATION.blockBody}
           confirmLabel={MODERATION.blockConfirm}
           danger

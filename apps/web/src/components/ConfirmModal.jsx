@@ -19,6 +19,8 @@ import PlotLogo from './PlotLogo.jsx';
  * in place of that word, as mobile's Dialog does. The logo is hidden from
  * screen readers and the dialog is named by the title string itself, so it
  * is still announced as the exact sentence ("plot?", not "plot ?").
+ * Pass `wordmark={false}` when the title carries someone else's text (a
+ * username, a list name), so their "plot" is never drawn as the logo.
  */
 function brandTitle(title, parts) {
   if (!parts) return title;
@@ -36,7 +38,7 @@ function brandTitle(title, parts) {
  * (the sign-up pop-up's "Open Prime Video"). Escape and a click outside still
  * only close. `onSecondary` runs inside the click, so it may open a tab.
  */
-export default function ConfirmModal({ title, message, confirmLabel = COMMON.confirm, danger = false, onConfirm, onClose, confirmPhrase = null, informational = false, secondaryLabel = null, onSecondary = null }) {
+export default function ConfirmModal({ title, message, confirmLabel = COMMON.confirm, danger = false, onConfirm, onClose, confirmPhrase = null, informational = false, secondaryLabel = null, onSecondary = null, wordmark = true }) {
   const cancelRef = useRef(null);
   const confirmRef = useRef(null);
   const restoreFocusRef = useRef(null);
@@ -46,7 +48,7 @@ export default function ConfirmModal({ title, message, confirmLabel = COMMON.con
   const titleId = useId();
   const messageId = useId();
   const phraseId = useId();
-  const brandParts = splitAtWordmark(title);
+  const brandParts = wordmark ? splitAtWordmark(title) : null;
   const phraseMatches = !confirmPhrase || typedPhrase.trim().toLowerCase() === confirmPhrase.toLowerCase();
 
   useEffect(() => {

@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createCustomListRecord, createdListRevert, deleteCustomListRecord, customListCreationError, isCustomListCeilingError, isCustomListLimitError, isSmartListPremiumError, CUSTOM_LIST_CEILING_CODE, CUSTOM_LIST_LIMIT_CODE, SMART_LIST_PREMIUM_CODE } from '../../customListCreation.js';
+import { createCustomListRecord, createdListRevert, deleteCustomListRecord, customListCreationError, isListCreationRefusal, isCustomListCeilingError, isCustomListLimitError, isSmartListPremiumError, CUSTOM_LIST_CEILING_CODE, CUSTOM_LIST_LIMIT_CODE, SMART_LIST_PREMIUM_CODE } from '../../customListCreation.js';
 import { CUSTOM_LISTS } from '../../copy/customLists.js';
+import { readFileSync } from 'node:fs';
+
 
 function client(result, permission = { data: false, error: null }) {
   const calls = [];
@@ -156,4 +158,32 @@ test('the raw database ceiling error maps to the ceiling message too', () => {
   assert.equal(customListCreationError(raw, 'fallback'), CUSTOM_LISTS.ceilingMessage);
   assert.equal(isCustomListCeilingError({ code: 'P0001', message: CUSTOM_LIST_LIMIT_CODE }), false);
   assert.equal(isCustomListCeilingError(null), false);
+});
+
+test('a refused list name reaches the caller as a refusal, not a fault', async () => {
+  const refused = { code: 'PLT01', message: 'list_name_not_allowed' };
+  const db = client({ error: refused });
+  await assert.rejects(createCustomListRecord(db, 'owner', 'Refused'), error => {
+    assert.equal(error, refused);
+    assert.equal(isListCreationRefusal(error), true);
+    assert.equal(isListCreationRefusal(error, { smart: true }), true);
+    assert.equal(customListCreationError(error, 'fallback'), 'That isn’t allowed on Plot. Please change it and try again.');
+    return true;
+  });
+});
+
+test('isListCreationRefusal covers the cap, the ceiling and the smart gate, never a fault', () => {
+  assert.equal(isListCreationRefusal({ code: CUSTOM_LIST_LIMIT_CODE }), true);
+  assert.equal(isListCreationRefusal({ code: CUSTOM_LIST_CEILING_CODE }), true);
+  assert.equal(isListCreationRefusal({ code: SMART_LIST_PREMIUM_CODE }), false, 'plain lists never hit the smart gate');
+  assert.equal(isListCreationRefusal({ code: SMART_LIST_PREMIUM_CODE }, { smart: true }), true);
+  assert.equal(isListCreationRefusal({ code: '42501', message: 'permission denied' }), false);
+  assert.equal(isListCreationRefusal(new Error('network')), false);
+  assert.equal(isListCreationRefusal(null), false);
+});
+
+test('useCustomLists rethrows refusals from both create paths instead of swallowing them', () => {
+  const source = readFileSync(new URL('../../useCustomLists.js', import.meta.url), 'utf8');
+  assert.match(source, /const createList = [\s\S]*?if \(isListCreationRefusal\(error\)\) throw error;/);
+  assert.match(source, /const createSmartList = [\s\S]*?if \(isListCreationRefusal\(error, \{ smart: true \}\)\) throw error;/);
 });

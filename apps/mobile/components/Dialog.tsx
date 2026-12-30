@@ -33,6 +33,9 @@ export type ConfirmOptions = {
   cancelLabel?: string;
   /** The confirm button deletes or removes something. */
   destructive?: boolean;
+  /** False when the title carries someone else's text (a username), so their
+   * "plot" is left as written instead of becoming the brand. */
+  wordmark?: boolean;
 };
 
 export type ChooseOptions = {
@@ -54,14 +57,15 @@ function plainTitle(title: string): string {
 }
 
 async function confirm(options: ConfirmOptions, tint: string): Promise<boolean> {
-  const picked = await showTintedAlert(plainTitle(options.title), options.message, [
+  const title = options.wordmark === false ? options.title : plainTitle(options.title);
+  const picked = await showTintedAlert(title, options.message, [
     { text: options.cancelLabel ?? COMMON.cancel, style: 'cancel' },
     { text: options.confirmLabel ?? COMMON.confirm, style: options.destructive ? 'destructive' : 'default', preferred: !options.destructive },
   ], tint);
   if (picked != null) return picked === 1;
   // No native module in this build: the plain system alert, in system blue.
   return new Promise<boolean>(resolve => {
-    Alert.alert(plainTitle(options.title), options.message, [
+    Alert.alert(title, options.message, [
       { text: options.cancelLabel ?? COMMON.cancel, style: 'cancel', onPress: () => resolve(false) },
       { text: options.confirmLabel ?? COMMON.confirm, style: options.destructive ? 'destructive' : 'default', isPreferred: !options.destructive, onPress: () => resolve(true) },
     ], { cancelable: true, onDismiss: () => resolve(false) });

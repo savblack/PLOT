@@ -4,7 +4,7 @@
 // usePlatformCharts); the saved list, the week's events and the alerts choice
 // come from HomeStageB.jsx. Mobile: apps/mobile/components/stageB/HomeShelvesStageB.tsx.
 import { useMemo, useState } from 'react';
-import { outThisWeek } from '@plot/core/homeStageB.js';
+import { onThisDayLabels, outThisWeek } from '@plot/core/homeStageB.js';
 import { isDefaultStageBShelves, stageBMoveIndex, stageBShelfOrder, stageBShelfSlots } from '@plot/core/homeLayout.js';
 import { useHomeLayout } from '@plot/core/useHomeLayout.js';
 import { usePinnedShelves } from '@plot/core/usePinnedShelves.js';
@@ -145,11 +145,13 @@ export default function HomeShelvesStageB({ todayStr, events, kinds, hideKids, w
   // On this day.
   const day = data.onThisDay;
   const dayTitle = day?.title || day?.name || '';
-  const year = day?.release_date ? Number(day.release_date.slice(0, 4)) : null;
+  // A film not released on today's date is headed "From the archive".
+  const dayLabels = onThisDayLabels(day);
   const onThisDay = day && dayTitle ? {
+    heading: dayLabels.heading,
     title: dayTitle,
     sub: '',
-    line: day.anniversary_years && year ? P.releasedThisDay(year) : '',
+    line: dayLabels.line,
     kind: kinds.movie,
     posterPath: day.poster_path ?? null,
     saved: watchlist.isInList(day.id),
