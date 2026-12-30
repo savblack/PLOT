@@ -66,7 +66,7 @@ test('the two emails about the free plan say the same things as the pricing page
   for (const key of ['day11', 'day15']) {
     const text = textOf(emailByKey(key).body);
     assert.match(text, /\$3 a month or \$24 a year/);
-    assert.match(text, /movies and TV, books and audiobooks, or games/);
+    assert.match(text, /movies and TV, books, or games/);
     assert.match(text, /read-only/);
     assert.match(text, /once every 30 days/);
     assert.match(text, /app\.theplot\.tv/);

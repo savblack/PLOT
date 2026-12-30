@@ -192,7 +192,7 @@ test('what everyone is shown promises the 14 days, never the 7-day card trial', 
 test('the Free plan says what is kept after the 14 days', () => {
   const free = PLANS_PAGE.faqs.find(item => item.q === 'What happens to Free?');
   assert.match(free.a, /14 days of everything/);
-  assert.match(free.a, /movies and TV, books and audiobooks, games, or anime and manga/);
+  assert.match(free.a, /movies and TV, books, games, or anime and manga/);
   assert.match(free.a, /read-only, nothing you saved is removed/);
   assert.match(free.a, /once every 30 days/);
   assert.equal(PLANS_PAGE.freeIntro, '14 days of everything');

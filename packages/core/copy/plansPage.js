@@ -20,7 +20,7 @@
 // The 7-day trial is requested by the stripe-billing checkout, not set on the Stripe Price. It is for
 // new subscribers only. Do not put Stripe price IDs in this file.
 
-const FREE_ANSWER = 'Free stays free. Every account starts with 14 days of everything. After that you keep tracking one for free: movies and TV, books and audiobooks, games, or anime and manga. The rest becomes read-only, nothing you saved is removed, and you can change your pick once every 30 days. Free also includes your watchlist, private watchlist notes, five lists including smart lists, your viewing stats, and More like this on a title. Free does not include personally tailored recommendations.';
+const FREE_ANSWER = 'Free stays free. Every account starts with 14 days of everything. After that you keep tracking one for free: movies and TV, books, games, or anime and manga. The rest becomes read-only, nothing you saved is removed, and you can change your pick once every 30 days. Free also includes your watchlist, private watchlist notes, five lists including smart lists, your viewing stats, and More like this on a title. Free does not include personally tailored recommendations.';
 
 /** Premium's second idea: every way to make Plot look like yours (see premiumCard). */
 export const MAKE_IT_YOURS = {
@@ -45,7 +45,7 @@ export const PLANS_PAGE = {
   // Sans, uppercased by .plans-eyebrow: not the Gabarito wordmark, so it is prose casing.
   eyebrow: 'Plot Premium',
   // Every media, not only watching (Savannah, 24 Dec 2026; the share picture says the same).
-  title: 'Everything you watch, read, play and listen to.',
+  title: 'Everything you watch, read and play.',
   lede: 'A movie for tonight, the next episode or anime, a book to finish, a game to pick back up. All in one place.',
   pendingValidation: 'Pending validation',
   limited: 'Limited',
@@ -119,7 +119,7 @@ export const PLANS_PAGE = {
   // Plan cards. `icon` keys map to the web page's icon set.
   freeIntro: '14 days of everything',
   freeCard: [
-    { icon: 'track', label: 'Movies and TV, books and audiobooks, games, or anime and manga', note: 'Pick the one you keep tracking. The rest stays in your library, read-only' },
+    { icon: 'track', label: 'Movies and TV, books, games, or anime and manga', note: 'Pick the one you keep tracking. The rest stays in your library, read-only' },
     { icon: 'rate', label: 'Ratings, reviews and private notes', note: 'Remember why you saved something' },
     { icon: 'lists', label: 'Up to five lists including smart lists' },
     { icon: 'discover', label: 'Where to watch and More like this' },
@@ -136,7 +136,7 @@ export const PLANS_PAGE = {
   // shelf order is free, so it is not sold here either.
   get premiumCard() {
     return [
-      { icon: 'track', label: 'Track everything together', note: 'Movies and TV, books, audiobooks, games, anime and manga' },
+      { icon: 'track', label: 'Track everything together', note: 'Movies and TV, books, games, anime and manga' },
       { icon: 'customise', label: MAKE_IT_YOURS.title, note: MAKE_IT_YOURS.line },
       { icon: 'people', label: FOLLOW_PEOPLE.title, note: FOLLOW_PEOPLE.line },
       { icon: 'lists', label: 'Unlimited lists', note: 'Make more than five regular or smart lists' },
@@ -249,7 +249,7 @@ export const PLANS_PAGE = {
       allMedia: {
         context: () => 'Your free plan keeps one',
         title: 'Track all your media together.',
-        body: 'Premium tracks everything you watch, read and play in one place: movies and TV, books and audiobooks, games, and anime and manga. Nothing you saved is ever removed.',
+        body: 'Premium tracks everything you watch, read and play in one place: movies and TV, books, games, and anime and manga. Nothing you saved is ever removed.',
         also: ['lists', 'calendar'],
       },
       smartLists: {
@@ -288,7 +288,7 @@ export const PLANS_PAGE = {
         { label: 'More like this', free: true, premium: true },
       ] },
       { title: 'Keeping track', rows: [
-        { label: 'Movies and TV, books and audiobooks, games, anime and manga', free: 'Keep one', premium: 'All', tag: 'After 14 days of everything' },
+        { label: 'Movies and TV, books, games, anime and manga', free: 'Keep one', premium: 'All', tag: 'After 14 days of everything' },
         { label: 'Watchlist, ratings, reviews and private notes', free: true, premium: true },
         { label: 'Viewing stats', free: true, premium: true },
         { label: 'Import history from your other apps', free: true, premium: true },
