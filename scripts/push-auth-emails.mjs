@@ -116,11 +116,17 @@ const layout = ({ preheader, heading, intro, content, note, safety }) => `<!doct
 
           <tr>
             <td align="center" style="padding: 28px 24px 0;">
-              <p style="margin: 0 0 6px; font-family: ${t.sans}; font-size: 12px; line-height: 1.6; color: ${t.textMuted};">${safety}</p>
-              <p style="margin: 0; font-family: ${t.sans}; font-size: 12px; line-height: 1.6; color: ${t.textMuted};">
-                <a href="${SITE_URL}" target="_blank" style="color: ${t.textMuted}; text-decoration: underline;">Plot</a>
-                &middot; Your personal media library.
-                <br>Susumu House &middot; Level 1, 63-73 Ann Street, Surry Hills, NSW 2010, Australia
+              <p style="margin: 0; font-family: ${t.sans}; font-size: 12px; line-height: 1.6; color: ${t.textMuted};">${safety}</p>
+              <!-- Footer, shaped like the lifecycle emails' (apps/web/workers/lifecycle-mail/emails/shell.mjs):
+                   links, a short hairline, then who sends it. Restyled 30 Dec 2026 (Savannah). -->
+              <p style="margin: 20px 0 0; font-family: ${t.sans}; font-size: 13px; line-height: 20px; font-weight: 600; color: ${t.textPrimary};">
+                <a href="${SITE_URL}" target="_blank" style="color: ${t.textPrimary}; text-decoration: none;">theplot.tv</a>
+                &middot;
+                <a href="https://app.theplot.tv" target="_blank" style="color: ${t.textPrimary}; text-decoration: none;">Open the app</a>
+              </p>
+              <table role="presentation" align="center" cellpadding="0" cellspacing="0" border="0" style="margin: 16px auto;"><tr><td width="48" height="1" style="width: 48px; height: 1px; line-height: 1px; font-size: 0; background-color: ${t.border};">&nbsp;</td></tr></table>
+              <p style="margin: 0; font-family: ${t.sans}; font-size: 11px; line-height: 17px; color: ${t.textMuted};">
+                Plot is a product of Susumu House.<br>Level 1, 63-73 Ann Street, Surry Hills, NSW 2010, Australia
               </p>
             </td>
           </tr>
