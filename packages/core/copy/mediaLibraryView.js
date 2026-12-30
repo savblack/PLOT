@@ -11,7 +11,7 @@ export const MEDIA_LIBRARY = {
   all: 'All',
   kinds: { book: 'Books', audiobook: 'Audiobooks', game: 'Games', anime: 'Anime', manga: 'Manga' },
   emptyTitle: 'No books, games or anime yet',
-  emptyBody: 'Search for a book, an audiobook, a game, an anime or a manga and save it. It will show up here.',
+  emptyBody: 'Search for a book, a game, an anime or a manga and save it. It will show up here.',
   emptyKind: {
     book: 'No books saved yet.',
     audiobook: 'No audiobooks saved yet.',
