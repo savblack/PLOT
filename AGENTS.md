@@ -20,6 +20,13 @@ follow it without being re-told. Tickets say only *what* to build.
   to use its API without a contract. This is not a launch blocker. Historical quotes
   are not current cost assumptions. Do not ask Savannah to reconfirm this unless new
   evidence from TMDB directly contradicts it.
+- **Hardcover (audiobooks):** settled by Savannah on 30 Dec 2026 on Hardcover's published
+  API rules, with no separate written OK needed. Plot charges, so it is a "professional
+  project": it may use facts about books, editions and series; it may not use other
+  people's reviews, ratings, prompt answers or lists; and it may not link Hardcover's
+  images, only copy them and serve its own (`supabase/functions/_shared/catalogHardcover.ts`,
+  the `catalog-covers` bucket). Do not ask Savannah to reconfirm this unless Hardcover's
+  rules change.
 
 ## Never do these
 

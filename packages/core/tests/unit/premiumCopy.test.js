@@ -205,6 +205,13 @@ test('Settings credits name IGDB while games are switched on', async () => {
   else assert.equal(SETTINGS_VIEW.credits.igdbNotice, null);
 });
 
+test('Settings credits name Hardcover while audiobooks are switched on', async () => {
+  const { MEDIA_CATALOG_ENABLED } = await import('../../features.js');
+  assert.equal(SETTINGS_VIEW.credits.hardcoverName, 'Hardcover');
+  if (MEDIA_CATALOG_ENABLED) assert.match(SETTINGS_VIEW.credits.hardcoverNotice, /Hardcover/);
+  else assert.equal(SETTINGS_VIEW.credits.hardcoverNotice, null);
+});
+
 test('Settings credits name AniList while anime and manga are switched on', async () => {
   const { MEDIA_CATALOG_ENABLED } = await import('../../features.js');
   assert.equal(SETTINGS_VIEW.credits.anilistName, 'AniList');

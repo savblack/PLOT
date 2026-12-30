@@ -148,6 +148,68 @@ function reachCount(value) {
   const n = Number(value);
   return Number.isFinite(n) && n > 0 ? Math.round(n) : null;
 }
+var NARRATORS_MAX = 12;
+function hardcoverNames(list, wanted) {
+  const out = [];
+  for (const entry of Array.isArray(list) ? list : []) {
+    const name = cleanString(entry?.author?.name);
+    const role = typeof entry?.contribution === "string" ? entry.contribution.trim().toLowerCase() : "";
+    if (name && wanted(role) && !out.includes(name)) out.push(name);
+  }
+  return out;
+}
+var hardcoverAuthor = (role) => role === "" || role === "author";
+var hardcoverNarrator = (role) => role.includes("narrat");
+function minutesFromSeconds(value) {
+  const seconds = Number(value);
+  return Number.isFinite(seconds) && seconds >= 60 ? Math.round(seconds / 60) : null;
+}
+function normalizeHardcoverAudiobook(doc) {
+  const title = cleanString(doc?.title);
+  const id = doc?.id == null ? "" : String(doc.id);
+  if (!title || !/^\d{1,12}$/.test(id)) return null;
+  const lengthMinutes = minutesFromSeconds(doc.audio_seconds);
+  if (doc.has_audiobook !== true && !lengthMinutes) return null;
+  const date = typeof doc.release_date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(doc.release_date) ? doc.release_date : null;
+  const year = yearFrom(doc.release_year) ?? (date ? yearFrom(date.slice(0, 4)) : null);
+  let authors = hardcoverNames(doc.contributions, hardcoverAuthor);
+  if (!authors.length && Array.isArray(doc.author_names)) authors = doc.author_names.filter(cleanString).map((name) => name.trim());
+  const narrators = hardcoverNames(doc.contributions, hardcoverNarrator).slice(0, NARRATORS_MAX);
+  const isbns = Array.isArray(doc.isbns) ? doc.isbns.filter((i) => typeof i === "string" && /^\d{13}$/.test(i)) : [];
+  const slug = cleanString(doc.slug);
+  const cover = cleanString(doc.image?.url);
+  return {
+    kind: "audiobook",
+    group: "books",
+    source: "hardcover",
+    sourceId: id,
+    title,
+    releaseDate: date ?? (year ? `${year}-01-01` : null),
+    year,
+    coverUrl: null,
+    sourceCoverUrl: cover && cover.startsWith("https://") ? cover : null,
+    // Written by Hardcover's members, sometimes with a little HTML: the same
+    // bounded clean-up as AniList's.
+    description: anilistDescription(doc.description),
+    genres: bookGenres(doc.genres),
+    creators: authors.map((name) => ({ name, role: "author" })),
+    externalIds: { hardcover: id, ...slug ? { hardcoverSlug: slug } : {}, ...isbns.length ? { isbn13: isbns.slice(0, 20) } : {} },
+    extension: { narrators, lengthMinutes },
+    reach: reachCount(doc.users_count)
+  };
+}
+function hardcoverAudioDetail(book) {
+  const edition = book?.default_audio_edition;
+  const format = typeof edition?.edition_format === "string" ? edition.edition_format.toLowerCase() : "";
+  const asin = cleanString(edition?.asin);
+  return {
+    narrators: hardcoverNames(edition?.cached_contributors, hardcoverNarrator).slice(0, NARRATORS_MAX),
+    lengthMinutes: minutesFromSeconds(edition?.audio_seconds) ?? minutesFromSeconds(book?.audio_seconds),
+    asin: asin && /^[A-Z0-9]{10}$/i.test(asin) ? asin.toUpperCase() : null,
+    abridged: format.includes("unabridged") ? false : format.includes("abridged") ? true : null,
+    description: anilistDescription(book?.description)
+  };
+}
 function normalizeIgdbGame(game) {
   const title = cleanString(game?.name);
   if (!title || game?.id == null) return null;
@@ -296,6 +358,15 @@ function hoursForItem(kind, facts = {}) {
 }
 var ALSO_AS_MAX = 8;
 var matchKey = (value) => String(value ?? "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "");
+function sameWorkOtherFormat(a, b) {
+  const kinds = [a?.kind, b?.kind].sort().join("+");
+  if (kinds !== "audiobook+book") return false;
+  const title = matchKey(a.title);
+  if (!title || title !== matchKey(b.title)) return false;
+  const authors = (item) => (Array.isArray(item.creators) ? item.creators : []).filter((c) => c?.role === "author").map((c) => matchKey(c?.name)).filter(Boolean);
+  const theirs = new Set(authors(b));
+  return authors(a).some((name) => theirs.has(name));
+}
 function wikidataScreenClaims(bindings) {
   const seen = /* @__PURE__ */ new Set();
   const claims = [];
@@ -357,12 +428,15 @@ export {
   confirmTmdbLink,
   coverThumbUrl,
   groupForKind,
+  hardcoverAudioDetail,
   hoursForItem,
   normalizeAnilistMedia,
+  normalizeHardcoverAudiobook,
   normalizeIgdbGame,
   normalizeIgdbTimeToBeat,
   normalizeOpenLibraryBook,
   openLibraryWorkDescription,
+  sameWorkOtherFormat,
   statusLabel,
   wikidataBookWorks,
   wikidataScreenClaims

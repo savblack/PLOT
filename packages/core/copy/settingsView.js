@@ -438,6 +438,9 @@ export const SETTINGS_VIEW = {
     openLibraryName: 'Open Library',
     // Same rule again: hidden while books are off.
     openLibraryNotice: MEDIA_CATALOG_ENABLED ? 'Book details and covers come from Open Library.' : null,
+    hardcoverName: 'Hardcover',
+    // Same rule again. Hardcover asks that its data is credited as Hardcover's.
+    hardcoverNotice: MEDIA_CATALOG_ENABLED ? 'Audiobook details come from Hardcover.' : null,
   },
 
   dangerZone: {

@@ -32,11 +32,12 @@ export const MIN_CATALOG_TERM = 2;
  */
 
 /**
- * Search books, games, anime and manga. Never throws: a failed search is an empty list plus
+ * Search books, audiobooks, games, anime and manga. Never throws: a failed search is an empty list plus
  * the names of the sources that failed, so the screen can say so and still
  * show whatever else came back.
  * @param {string} term
- * @param {{ kinds?: Array<'book'|'game'|'anime'|'manga'> }} [options]
+ * @param {{ kinds?: Array<'book'|'audiobook'|'game'|'anime'|'manga'> }} [options]
+ *   Left out, the function searches every kind it is set up for.
  * @returns {Promise<{ results: CatalogResult[], failed: string[], rateLimited?: boolean }>}
  *   `rateLimited` is set only when the search was refused for being over the
  *   allowance; `failed` is empty then, because no source was asked.
@@ -44,7 +45,7 @@ export const MIN_CATALOG_TERM = 2;
 export async function searchCatalog(term, { kinds } = {}) {
   const q = String(term ?? '').trim();
   if (!MEDIA_CATALOG_ENABLED || q.length < MIN_CATALOG_TERM) return { results: [], failed: [] };
-  return invokeCatalogSearch({ q, ...(kinds ? { kinds } : {}) }, kinds ?? ['book', 'game', 'anime', 'manga']);
+  return invokeCatalogSearch({ q, ...(kinds ? { kinds } : {}) }, kinds ?? ['book', 'audiobook', 'game', 'anime', 'manga']);
 }
 
 /**
@@ -127,28 +128,32 @@ export async function loadCatalogItem(id) {
 }
 
 /**
- * "Also as" for one title: the movies and shows made from a book, or the
- * books behind a movie or show. Worked out by the catalog-search function
- * (Wikidata's "based on" links, each confirmed with TMDB or Open Library) and
- * stored there, so asking again is cheap.
+ * "Also as" for one title: the movies and shows made from a book, the books
+ * behind a movie or show, and a book's audiobook (or an audiobook's book) when
+ * the catalog holds both. Worked out by the catalog-search function
+ * (Wikidata's "based on" links, each confirmed with TMDB or Open Library; the
+ * other format by title and author) and stored there, so asking again is cheap.
  *
  * Never throws and never reports a failure: the links are an extra, and a
  * page without them is still whole. `pending` means the answer could not be
  * worked out this time, so "no links" is not yet known.
  *
- * @param {{ kind: 'book', id: string } | { kind: 'movie'|'tv', tmdbId: number }} subject
- *   A book by its catalog id; a movie or show by the id TMDB gave for it.
+ * @param {{ kind: 'book'|'audiobook', id: string } | { kind: 'movie'|'tv', tmdbId: number }} subject
+ *   A book or audiobook by its catalog id; a movie or show by the id TMDB gave for it.
  * @returns {Promise<{ links: AlsoAsLink[], pending: boolean }>}
  *
  * @typedef {import('./mediaCatalog.js').ScreenLink
- *   | { kind: 'book', id: string, title: string, year: number|null, coverUrl: string|null,
+ *   | { kind: 'book'|'audiobook', id: string, title: string, year: number|null, coverUrl: string|null,
  *       creators: Array<{ name: string, role: string }> }} AlsoAsLink
  */
 export async function loadAlsoAs(subject) {
   const none = { links: [], pending: false };
   if (!MEDIA_CATALOG_ENABLED || !subject) return none;
-  const alsoAs = subject.kind === 'book'
-    ? (subject.id ? { kind: 'book', id: subject.id } : null)
+  // The function is asked by catalog id either way ("book" is its name for
+  // that). `formats` asks for the other format too: an app that does not send
+  // it (one released before audiobooks) never gets a link it cannot draw.
+  const alsoAs = subject.kind === 'book' || subject.kind === 'audiobook'
+    ? (subject.id ? { kind: 'book', id: subject.id, formats: true } : null)
     : ((subject.kind === 'movie' || subject.kind === 'tv') && Number.isInteger(subject.tmdbId) && subject.tmdbId > 0
       ? { kind: subject.kind, tmdbId: subject.tmdbId } : null);
   if (!alsoAs) return none;

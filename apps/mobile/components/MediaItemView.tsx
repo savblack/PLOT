@@ -42,7 +42,9 @@ import { TextInput } from './TextInput';
 const POSTER_W = 132;
 
 /** An "Also as" link: a movie or show TMDB confirmed, or a book in the catalog. */
-type AlsoAsLink = { kind: 'movie' | 'tv' | 'book'; title: string; year: number | null; id?: string; tmdbId?: number };
+type AlsoAsLink = { kind: 'movie' | 'tv' | 'book' | 'audiobook'; title: string; year: number | null; id?: string; tmdbId?: number };
+/** A book or audiobook opens its own page here; a movie or show opens the title. */
+const inCatalog = (link: AlsoAsLink) => link.kind === 'book' || link.kind === 'audiobook';
 
 type ProgressUnit = 'percent' | 'minutes' | 'hours' | 'episodes' | 'chapters';
 
@@ -219,13 +221,13 @@ export default function MediaItemView({ itemId }: { itemId: string }) {
                 key={`${link.kind}:${link.id ?? link.tmdbId}`}
                 style={styles.link}
                 accessibilityRole="button"
-                onPress={() => (link.kind === 'book'
+                onPress={() => (inCatalog(link)
                   ? router.push({ pathname: '/(app)/media/[id]', params: { id: link.id } } as unknown as Href)
-                  : link.tmdbId != null && open(link.tmdbId, link.kind))}
+                  : link.tmdbId != null && (link.kind === 'movie' || link.kind === 'tv') && open(link.tmdbId, link.kind))}
               >
                 <Text style={styles.linkTitle}>{link.title}</Text>
                 <Text style={styles.meta}>
-                  {[link.kind === 'book' ? itemFacts(link).kindLabel : MEDIA_ITEM.alsoAsKind[link.kind], link.year].filter(Boolean).join(' · ')}
+                  {[inCatalog(link) ? itemFacts(link).kindLabel : MEDIA_ITEM.alsoAsKind[link.kind as 'movie' | 'tv'], link.year].filter(Boolean).join(' · ')}
                 </Text>
               </Pressable>
             ))}

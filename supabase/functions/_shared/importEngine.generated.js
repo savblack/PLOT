@@ -3491,7 +3491,7 @@ var MIN_CATALOG_TERM = 2;
 async function searchCatalog(term, { kinds } = {}) {
   const q = String(term ?? "").trim();
   if (!MEDIA_CATALOG_ENABLED || q.length < MIN_CATALOG_TERM) return { results: [], failed: [] };
-  return invokeCatalogSearch({ q, ...kinds ? { kinds } : {} }, kinds ?? ["book", "game", "anime", "manga"]);
+  return invokeCatalogSearch({ q, ...kinds ? { kinds } : {} }, kinds ?? ["book", "audiobook", "game", "anime", "manga"]);
 }
 var ISBN_LOOKUP_MAX = 20;
 async function lookupCatalogIsbns(isbns) {

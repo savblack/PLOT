@@ -1,10 +1,12 @@
 /**
- * Searches books (Open Library), games (IGDB), and anime and manga (AniList) and
- * caches what it finds in the media_items catalog, so the apps read one shape
- * for every kind.
+ * Searches books (Open Library), audiobooks (Hardcover), games (IGDB), and anime
+ * and manga (AniList) and caches what it finds in the media_items catalog, so
+ * the apps read one shape for every kind.
  *
- * POST { q: string, kinds?: ('book'|'game'|'anime'|'manga')[] }   (kinds optional; default all)
+ * POST { q: string, kinds?: ('book'|'audiobook'|'game'|'anime'|'manga')[] }   (kinds optional; default all)
  * -> { results: MediaItem[] (each with its catalog `id`), failed: string[] }
+ *    Audiobooks are left out of "all" while HARDCOVER_API_TOKEN is not set, so a
+ *    project without the secret answers as it did before audiobooks existed.
  *
  * POST { isbns: string[] }   (1 to 20; used by the Goodreads and StoryGraph import)
  * -> { results: MediaItem[], matches: { [isbn]: catalog id }, failed: string[] }
@@ -12,17 +14,21 @@
  *    simply absent from `matches`.
  *
  * POST { detail: string }   (a catalog item's id; used when a title is opened)
- * -> { item: the media_items row with its media_book / media_game / media_anime / media_manga row, failed: string[] }
+ * -> { item: the media_items row with its media_book / media_audiobook / media_game / media_anime / media_manga row, failed: string[] }
  *    Fills in what search does not carry: a book's description (Open Library
- *    work record) or a game's time to beat (IGDB). Fetched once per item and
+ *    work record), a game's time to beat (IGDB), or an audiobook's narrators,
+ *    length and Audible id (Hardcover, its default audio edition). Fetched once per item and
  *    kept for DETAIL_TTL_DAYS; an item fetched recently is returned as stored,
  *    with no provider request and nothing counted against the allowance.
  *
- * POST { alsoAs: { kind: 'book', id: string } }              (a catalog item's id)
+ * POST { alsoAs: { kind: 'book', id: string, formats?: true } }   (a catalog item's id: a book or an audiobook)
  * POST { alsoAs: { kind: 'movie'|'tv', tmdbId: number } }     (an id TMDB gave the app)
  * -> { links: [...], failed: string[] }
  *    For a book: the movies and shows made from it, each
- *    { kind, tmdbId, title, year, posterPath } as TMDB returned them. For a
+ *    { kind, tmdbId, title, year, posterPath } as TMDB returned them. With
+ *    `formats`, a book's audiobook or an audiobook's book comes first, as
+ *    { kind: 'book'|'audiobook', id, title, year, coverUrl, creators }, when
+ *    the catalog holds both (no request to any source, never stored). For a
  *    movie or show: the books behind it, each { kind: 'book', id, title, year,
  *    coverUrl, creators }. See _shared/alsoAs.ts for where the links come from
  *    and how each is checked. Stored for 30 days; only a lookup that has to be
@@ -59,6 +65,9 @@
  *   which the import-worker uses too.
  * - Mapping lives in packages/core/mediaCatalog.js; _shared/mediaCatalog.generated.js
  *   is its bundle (pnpm run media-catalog).
+ * - Hardcover (audiobooks, _shared/catalogHardcover.ts) needs HARDCOVER_API_TOKEN
+ *   as a function secret. Its covers are copied into the `catalog-covers` bucket
+ *   and never linked (Hardcover's rule for a product that charges).
  * - AniList (anime and manga, _shared/catalogAnilist.ts) needs no key; Hentai
  *   titles are never requested and never kept. Its answers are kept ten minutes.
  * - IGDB needs TWITCH_CLIENT_ID and TWITCH_CLIENT_SECRET as function secrets and
@@ -73,6 +82,7 @@ import { reportError } from '../_shared/posthogLog.ts';
 import { alsoAs, readAlsoAsSubject } from '../_shared/alsoAs.ts';
 import { createLoadingCache } from '../_shared/ttlCache.ts';
 import { searchAnilist } from '../_shared/catalogAnilist.ts';
+import { fetchAudiobookDetail, HARDCOVER_ID, hardcoverConfigured, hostCovers, searchAudiobooks } from '../_shared/catalogHardcover.ts';
 import { collectPicks, picksSources, readPicksRequest } from '../_shared/catalogPicks.ts';
 import {
   cacheItems, fetchWorkDescription, ISBN, type Item, lookupIsbns, MAX_ISBNS, OPENLIBRARY_WORK_ID, searchBooks,
@@ -105,7 +115,7 @@ function json(body: unknown, origin: string | null, status = 200) {
 
 const LIMIT = 10;
 const TIMEOUT_MS = 5000;
-const KINDS = ['book', 'game', 'anime', 'manga'] as const;
+const KINDS = ['book', 'audiobook', 'game', 'anime', 'manga'] as const;
 type Kind = typeof KINDS[number];
 
 // The Twitch app token lasts weeks; keep it for the life of the isolate.
@@ -263,11 +273,15 @@ async function itemDetail(admin: any, id: string, admit: () => Promise<boolean>,
   const stamp = () => admin.from('media_items').update({ details_fetched_at: now }).eq('id', id);
   const book = item.source === 'openlibrary';
   const game = item.source === 'igdb';
+  const audiobook = item.source === 'hardcover';
   // A source with nothing more to fetch (or none this function knows).
-  if (!book && !game) return json({ item, failed: [] }, origin);
+  if (!book && !game && !audiobook) return json({ item, failed: [] }, origin);
   // An id no provider would answer for will never work: record that it was
   // checked, so it is not tried again on every open.
-  if (book ? !OPENLIBRARY_WORK_ID.test(item.source_id) : !/^\d+$/.test(item.source_id)) {
+  const usable = book ? OPENLIBRARY_WORK_ID.test(item.source_id)
+    : audiobook ? HARDCOVER_ID.test(item.source_id)
+    : /^\d+$/.test(item.source_id);
+  if (!usable) {
     await stamp();
     return json({ item, failed: [] }, origin);
   }
@@ -275,10 +289,30 @@ async function itemDetail(admin: any, id: string, admit: () => Promise<boolean>,
   if (game && !(Deno.env.get('TWITCH_CLIENT_ID') && Deno.env.get('TWITCH_CLIENT_SECRET'))) {
     return json({ item, failed: ['game'] }, origin);
   }
+  if (audiobook && !hardcoverConfigured()) return json({ item, failed: ['audiobook'] }, origin);
   if (!(await admit())) return json({ item, failed: [], rateLimited: true }, origin);
 
   try {
-    if (book) {
+    if (audiobook) {
+      // Only what Hardcover gave: an answer without narrators or a length (or
+      // a book Hardcover no longer has) must not blank what is stored.
+      const detail = await fetchAudiobookDetail(item.source_id);
+      const facts = {
+        ...(detail?.narrators.length ? { narrators: detail.narrators } : {}),
+        ...(detail?.lengthMinutes != null ? { length_min: detail.lengthMinutes } : {}),
+        ...(detail?.asin ? { asin: detail.asin } : {}),
+        ...(detail?.abridged != null ? { abridged: detail.abridged } : {}),
+      };
+      if (Object.keys(facts).length) {
+        const { error: audioError } = await admin.from('media_audiobook')
+          .upsert({ media_item_id: id, ...facts }, { onConflict: 'media_item_id' });
+        if (audioError) throw new Error(audioError.message);
+      }
+      const { error: writeError } = await admin.from('media_items')
+        .update({ ...(detail?.description && !item.description ? { description: detail.description } : {}), details_fetched_at: now })
+        .eq('id', id);
+      if (writeError) throw new Error(writeError.message);
+    } else if (book) {
       // No description (or the work is gone) keeps whatever is stored; the
       // timestamp alone records that it was checked.
       const description = await fetchWorkDescription(item.source_id);
@@ -336,7 +370,11 @@ Deno.serve(async (req) => {
   } else {
     q = typeof body?.q === 'string' ? body.q.trim() : '';
     if (q.length < 2 || q.length > 100) return json({ error: 'Invalid q' }, origin, 400);
-    const requested: unknown[] = Array.isArray(body?.kinds) ? body.kinds : [...KINDS];
+    // Asked for everything: audiobooks only where Hardcover is set up. Named
+    // outright without it, the kind is reported in `failed` like any other.
+    const requested: unknown[] = Array.isArray(body?.kinds)
+      ? body.kinds
+      : KINDS.filter((k) => k !== 'audiobook' || hardcoverConfigured());
     kinds = KINDS.filter((k) => requested.includes(k));
     if (!kinds.length) return json({ error: 'Invalid kinds' }, origin, 400);
   }
@@ -368,6 +406,8 @@ Deno.serve(async (req) => {
 
   const searches: Record<Kind, () => Promise<Item[]>> = {
     book: () => (isbnMode ? lookupIsbns(isbns) : searchBooks(q)),
+    // Covers are copied to Plot's bucket before anything is stored or sent.
+    audiobook: async () => hostCovers(admin, await searchAudiobooks(q), 'catalog-search'),
     game: () => searchGames(q),
     anime: () => searchAnilist('anime', q),
     manga: () => searchAnilist('manga', q),

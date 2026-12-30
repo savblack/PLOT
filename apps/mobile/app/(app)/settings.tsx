@@ -1651,6 +1651,7 @@ function LiveSettingsScreen({ view, onOpen, onDelete, onPremium, premiumRows }: 
               { name: SETTINGS_VIEW.credits.igdbName,   notice: SETTINGS_VIEW.credits.igdbNotice },
               { name: SETTINGS_VIEW.credits.anilistName, notice: SETTINGS_VIEW.credits.anilistNotice },
               { name: SETTINGS_VIEW.credits.openLibraryName, notice: SETTINGS_VIEW.credits.openLibraryNotice },
+              { name: SETTINGS_VIEW.credits.hardcoverName, notice: SETTINGS_VIEW.credits.hardcoverNotice },
             ].filter((c) => c.notice).map((c) => (
               <View key={c.name} style={styles.credit}>
                 <Text style={styles.creditName}>{c.name}</Text>
