@@ -41,16 +41,31 @@ and can be saved, using Hardcover as the source.
 
 ## Checks
 
-- Passed: `pnpm run check`, `pnpm run test:unit`, `pnpm run edge:check` (465 Deno tests,
-  38 functions).
-- Pending: `pnpm run db:migration-test`, a run against Staging, a second agent's read of
-  the migration.
+- Passed: `pnpm run check`, `pnpm run test:unit`, `pnpm run edge:check` (38 functions,
+  lint clean).
+- Passed on Staging: `node --env-file-if-exists=.env scripts/staging-audiobook-e2e.mjs`
+  (17 checks: search, Plot-hosted cover, no listing or upload by a client, narrator and
+  length on open, nothing blanked by a second search).
+- A second agent read the diff before the pull request opened. Its findings are fixed:
+  a year-only date no longer counts as a release day, a later search cannot blank a
+  stored cover, narrator or length, and the migration's guard also refuses a storage
+  policy tied to no bucket.
+- NOT RUN: `pnpm run db:migration-test`. It restores a copy of production, and the
+  session's permission check refused that. It must pass before merge.
+
+## Staging was changed
+
+- Migration `20261230120000` is applied and recorded on Staging.
+- `HARDCOVER_API_TOKEN` is set as a Staging function secret.
+- `catalog-search` on Staging is this branch's build, so audiobooks already show in
+  local dev and in previews.
 
 ## Next action
 
-1. Try it on Staging: apply the bucket migration, set the secret, deploy `catalog-search`,
-   search and open one audiobook.
-2. Open the draft pull request.
+1. Savannah: say yes to running `pnpm run db:migration-test`, or run it from the main checkout.
+2. Then: delete this file, `gh pr ready`, and merge with `pnpm run pr:merge -- <number> --wait`
+   once Savannah says yes (the migration applies to production on merge).
+3. After merge: set `HARDCOVER_API_TOKEN` in production (needs her yes), then SUH-687.
 
 ## Approvals
 

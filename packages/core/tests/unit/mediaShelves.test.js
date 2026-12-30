@@ -60,6 +60,9 @@ test('continueShelf lists what is under way, in the order given', () => {
 test('releaseDay never treats a book\'s first-published year as a day', () => {
   assert.equal(releaseDay({ source: 'igdb', release_date: '2027-03-14' }), '2027-03-14');
   assert.equal(releaseDay({ source: 'igdb', release_date: '2027-01-01' }), '2027-01-01');
+  // Hardcover stores a year-only audiobook as 1 January too.
+  assert.equal(releaseDay({ source: 'hardcover', release_date: '2027-01-01' }), null);
+  assert.equal(releaseDay({ source: 'hardcover', release_date: '2027-05-04' }), '2027-05-04');
   assert.equal(releaseDay({ source: 'openlibrary', release_date: '2027-01-01' }), null);
   assert.equal(releaseDay({ source: 'openlibrary', release_date: '2027-05-02' }), '2027-05-02');
   assert.equal(releaseDay({ source: 'igdb', release_date: null }), null);

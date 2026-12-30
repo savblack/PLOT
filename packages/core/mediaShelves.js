@@ -143,7 +143,9 @@ export function catalogResultCard(item) {
 export function releaseDay(item) {
   const day = typeof item?.release_date === 'string' ? item.release_date.slice(0, 10) : '';
   if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return null;
-  if (item.source === 'openlibrary' && day.endsWith('-01-01')) return null;
+  // Hardcover does the same for a book it only knows the year of ("2021-01-01"
+  // for one released that May, seen live 30 Dec 2026).
+  if ((item.source === 'openlibrary' || item.source === 'hardcover') && day.endsWith('-01-01')) return null;
   return day;
 }
 

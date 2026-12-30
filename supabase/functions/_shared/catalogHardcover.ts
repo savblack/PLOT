@@ -209,7 +209,16 @@ async function readCapped(res: Response, max: number): Promise<Uint8Array | null
 // deno-lint-ignore no-explicit-any
 async function copyCover(admin: any, sourceId: string, source: unknown, caller: string): Promise<string | null> {
   const url = hardcoverImageUrl(source);
-  if (!url || !HARDCOVER_ID.test(sourceId)) return null;
+  if (!url) {
+    // Seen live on assets.hardcover.app. If Hardcover moves its images, every
+    // audiobook would lose its cover without a word: say so. Only the host is
+    // reported, never the address.
+    let host = 'unreadable';
+    try { host = new URL(String(source)).hostname; } catch { /* keep */ }
+    reportError(caller, `[${caller}] cover not on a Hardcover host`, host);
+    return null;
+  }
+  if (!HARDCOVER_ID.test(sourceId)) return null;
   try {
     // No redirects: a redirect could point anywhere, and only the checked host is trusted.
     const res = await fetch(url, { headers: { 'User-Agent': userAgent() }, redirect: 'error', signal: AbortSignal.timeout(COVER_TIMEOUT_MS) });

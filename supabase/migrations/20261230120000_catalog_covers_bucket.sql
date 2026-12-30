@@ -36,5 +36,13 @@ begin
              and (coalesce(qual, '') like '%catalog-covers%' or coalesce(with_check, '') like '%catalog-covers%')) then
     raise exception 'catalog-covers must have no storage policy: only the service role writes to it';
   end if;
+  -- So would a policy tied to no bucket at all (one made by hand in the
+  -- dashboard, say): it applies to every bucket, this one included. Every
+  -- policy in the migrations names its bucket, so this fails only if such a
+  -- policy exists on the project; fix that policy rather than this guard.
+  if exists (select 1 from pg_policies where schemaname = 'storage' and tablename = 'objects'
+             and coalesce(qual, '') not like '%bucket_id%' and coalesce(with_check, '') not like '%bucket_id%') then
+    raise exception 'a storage.objects policy is tied to no bucket, so it would open catalog-covers too';
+  end if;
 end
 $guard$;

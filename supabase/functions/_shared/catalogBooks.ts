@@ -262,12 +262,24 @@ export async function cacheItems(admin: any, items: Item[], caller: string): Pro
   }));
   // Open Library's search carries no description; the item's detail fetch
   // fills it in later (catalog-search, `detail`). Rows with none are written
-  // without the column, so searching for a book again never wipes it.
+  // without the column, so searching for a book again never wipes it. The
+  // same goes for a Hardcover cover: Plot holds its own copy, and a search
+  // where the copy could not be made or found must not blank the stored one.
+  // Each batch has one set of columns, so none is filled with a null.
+  const noDescription = (r: typeof rows[number]) => r.description == null;
+  const noCover = (r: typeof rows[number]) => r.source === 'hardcover' && r.cover_url == null;
   // deno-lint-ignore no-explicit-any
   const data: any[] = [];
-  for (const group of [rows.filter((r) => r.description != null), rows.filter((r) => r.description == null)]) {
+  for (const [withoutDescription, withoutCover] of [[false, false], [true, false], [false, true], [true, true]]) {
+    const group = rows.filter((r) => noDescription(r) === withoutDescription && noCover(r) === withoutCover);
     if (!group.length) continue;
-    const payload = group[0].description == null ? group.map(({ description: _none, ...row }) => row) : group;
+    const payload = group.map((row) => {
+      // deno-lint-ignore no-explicit-any
+      const out: any = { ...row };
+      if (withoutDescription) delete out.description;
+      if (withoutCover) delete out.cover_url;
+      return out;
+    });
     const { data: written, error } = await admin.from('media_items')
       .upsert(payload, { onConflict: 'source,source_id' })
       .select('id, source, source_id');
@@ -309,26 +321,27 @@ export async function cacheItems(admin: any, items: Item[], caller: string): Pro
     volumes: i.extension.volumes ?? null,
     publishing_status: i.extension.publishingStatus ?? null,
   }));
-  // A search knows an audiobook's length but usually not who reads it: the
-  // narrators come when the item is opened (catalog-search, `detail`). So a
-  // row is written without a field the search did not carry, and searching
-  // again never blanks what opening it stored.
-  const audio = withIds.filter((i) => i.kind === 'audiobook' && i.id);
-  const narrated = (i: Item) => Array.isArray(i.extension?.narrators) && i.extension.narrators.length > 0;
-  const timed = (i: Item) => Number(i.extension?.lengthMinutes) > 0;
-  const audiobooks = [
-    audio.filter((i) => narrated(i) && timed(i)).map((i) => ({ media_item_id: i.id, narrators: i.extension.narrators, length_min: i.extension.lengthMinutes })),
-    audio.filter((i) => narrated(i) && !timed(i)).map((i) => ({ media_item_id: i.id, narrators: i.extension.narrators })),
-    audio.filter((i) => !narrated(i) && timed(i)).map((i) => ({ media_item_id: i.id, length_min: i.extension.lengthMinutes })),
-    audio.filter((i) => !narrated(i) && !timed(i)).map((i) => ({ media_item_id: i.id })),
-  ];
   for (const [table, extra] of [
     ['media_book', books], ['media_game', games], ['media_anime', anime], ['media_manga', manga],
-    ...audiobooks.map((rows) => ['media_audiobook', rows] as const),
   ] as const) {
     if (!extra.length) continue;
     const { error: extError } = await admin.from(table).upsert(extra, { onConflict: 'media_item_id' });
     if (extError) reportError(caller, `[${caller}] ${table} write failed`, extError.message);
+  }
+  // An audiobook's narrators and length belong to its audio edition, which
+  // only opening the item fetches (catalog-search, `detail`); Hardcover's
+  // search carries neither (seen live, 30 Dec 2026). So a search only ever
+  // creates the row, with whatever it does carry, and never rewrites one that
+  // exists: what opening the item stored is kept.
+  const audiobooks = withIds.filter((i) => i.kind === 'audiobook' && i.id).map((i) => ({
+    media_item_id: i.id,
+    narrators: Array.isArray(i.extension?.narrators) ? i.extension.narrators : [],
+    length_min: Number(i.extension?.lengthMinutes) > 0 ? i.extension.lengthMinutes : null,
+  }));
+  if (audiobooks.length) {
+    const { error: audioError } = await admin.from('media_audiobook')
+      .upsert(audiobooks, { onConflict: 'media_item_id', ignoreDuplicates: true });
+    if (audioError) reportError(caller, `[${caller}] media_audiobook write failed`, audioError.message);
   }
   return withIds;
 }

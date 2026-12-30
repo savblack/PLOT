@@ -234,10 +234,14 @@ Deno.test('a cover that cannot be copied leaves the item with none, and never th
     assertEquals('sourceCoverUrl' in result[0], false, name);
     if (!uploadError) assertEquals(uploads.length, 0, name);
   }
-  // An address that is not Hardcover's is not fetched at all.
+  // An address that is not Hardcover's is not fetched at all (it is reported,
+  // by host only, which is the one request made).
   const { admin } = fakeAdmin();
   const { result, calls } = await withFetch([image()], () =>
-    hostCovers(admin, [hardcoverItem('15', 'https://example.com/cover.jpg'), hardcoverItem('16', null)], 'test'));
-  assertEquals(calls.length, 0);
+    hostCovers(admin, [hardcoverItem('15', 'https://example.com/cover.jpg?token=x'), hardcoverItem('16', null)], 'test'));
+  assertEquals(calls.filter((c) => c.url.includes('example.com')).length, 0);
+  assertEquals(calls.length, 1);
+  assertEquals(JSON.stringify(calls[0].body).includes('example.com'), true);
+  assertEquals(JSON.stringify(calls[0].body).includes('token=x'), false);
   assertEquals(result.map((i) => i.coverUrl), [null, null]);
 });
