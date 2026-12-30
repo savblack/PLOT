@@ -14,7 +14,7 @@ export const META = {
 export const HERO = {
   headline: 'Your personal media library.',
   sub: 'Every movie, show, anime, book, manga and game you love, have finished, or can’t wait for. Kept in one place that’s yours.',
-  cta: 'Start tracking',
+  cta: 'Create a free account', // 'Sign up free' on phones, where the long label leaves no room to type
   note: 'Free to start. Your library starts here.',
   // Try before sign-up (js/try-list.js), shown instead of the two lines above
   // for everyone since 2026-12-13. The two above remain as the fallback.

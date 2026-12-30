@@ -672,7 +672,8 @@ its length. Seasons that would not load are one `load_failed` per search with
 
 ## Homepage search hand-off
 
-The theplot.tv hero is a search bar with Start tracking inside it. Submitting
+The theplot.tv hero is a search bar with a sign-up button inside it ("Create a
+free account"; it said "Start tracking" until 2026-12-30). Submitting
 sends the visitor to `/signup?q=<title>&src=hero_search`. Web only: the
 marketing site never hands off to mobile.
 
@@ -717,7 +718,7 @@ day and was turned on for all visitors the same day, by Savannah's decision,
 without an A/B test. So there is no control group: compare sign-ups before and
 after that date, not between variants.
 
-**Off switch.** The old "Start tracking" hero still ships in the page.
+**Off switch.** The old sign-up hero still ships in the page.
 `apps/website/js/try-list.js` puts it back for everyone PostHog reaches if a
 flag named `homepage_try_before_signup` answers the variant `off`. No such flag
 exists today; create it only to turn the flow off. Visitors PostHog cannot

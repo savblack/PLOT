@@ -252,10 +252,12 @@
       color: var(--text-secondary);
     }
 
-    /* Search bar: one field with Start tracking inside it. Submitting goes to
-       signup with the typed title as ?q=, and the app opens search for it once
-       the account exists. With try before sign-up on (see below) the button
-       says Search and stays on this page. */
+    /* Search bar: one field with the sign-up button inside it. Submitting goes
+       to signup with the typed title as ?q=, and the app opens search for it
+       once the account exists, so the button says so: "Create a free account"
+       ("Sign up free" on phones, where the long label leaves no room to type).
+       With try before sign-up on (see below) the button says Search and stays
+       on this page. */
     .hero-search {
       display: flex;
       align-items: center;
@@ -284,6 +286,7 @@
     .hero-search input::placeholder { color: var(--text-secondary); opacity: 1; }
     .hero-search input::-webkit-search-cancel-button { display: none; }
     .hero-search .btn { height: 52px; padding: 0 1.6rem; font-size: 0.95rem; font-weight: 700; }
+    .hero-search .cta-narrow { display: none; }
     /* Live results under the search bar (js/hero-search.js). Picking one goes
        to signup with that exact title. */
     .hero-search-wrap { position: relative; width: 100%; max-width: 640px; z-index: 6; }
@@ -337,6 +340,22 @@
     .hero-shelf li { position: relative; margin: 0; flex-shrink: 0; }
     .hero-shelf .shelf-link { display: block; border-radius: 12px; }
     .hero-shelf img { display: block; object-fit: cover; border-radius: 12px; background: var(--surface); }
+    /* Each poster's title, so the row reads as named things in a library and
+       not only as artwork. width: 0 + min-width keeps a long title from
+       widening its poster's slot; it is cut with an ellipsis instead. */
+    .hero-shelf .shelf-title {
+      display: block;
+      width: 0;
+      min-width: 100%;
+      margin-top: 10px;
+      font-size: 0.8125rem;
+      font-weight: 600;
+      line-height: 17px;
+      color: var(--text);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
     .hero-shelf .shelf-outer img { width: 132px; height: 198px; }
     .hero-shelf .shelf-mid img { width: 150px; height: 225px; }
     .hero-shelf .shelf-center img { width: 176px; height: 264px; border-radius: 14px; box-shadow: 0 18px 40px -18px rgba(41, 41, 36, 0.55); }
@@ -364,7 +383,7 @@
     /* ── Try before sign-up (js/try-list.js) ─────────────────────
        The hero for everyone since 2026-12-13: <body> ships with try-enabled.
        Both wordings are still in the page. try-list.js takes the class off
-       (and the old "Start tracking" hero is back) for a tab opened with
+       (and the old sign-up hero is back) for a tab opened with
        ?try=0, or for everyone if a PostHog flag homepage_try_before_signup
        ever answers "off". */
     .try-on { display: none; }
@@ -407,7 +426,8 @@
       display: inline-flex;
       position: absolute;
       left: 50%;
-      bottom: 14px;
+      /* 14px up from the poster's foot: the title (27px) sits below it. */
+      bottom: 41px;
       transform: translateX(-50%);
       border: 0;
       background: var(--fill);
@@ -882,6 +902,8 @@
       .hero-search { height: 60px; padding: 0 6px 0 18px; gap: 10px; }
       .hero-search input { font-size: 1rem; }
       .hero-search .btn { height: 48px; padding: 0 1rem; }
+      .hero-search .cta-wide { display: none; }
+      .hero-search .cta-narrow { display: inline; }
       /* Room for the typed title: the arrow goes on phones. */
       .hero-search .btn::after { display: none; }
       .hero-shelf { margin: 44px 0 32px; gap: 12px; }
@@ -893,7 +915,7 @@
       body.try-enabled .hero-results { top: 68px; }
       .hero-result--pick { min-height: 56px; }
       .hero-result-pill { height: 36px; }
-      body.try-enabled .shelf-add:not([hidden]) { bottom: 10px; padding: 0 12px; }
+      body.try-enabled .shelf-add:not([hidden]) { bottom: 37px; padding: 0 12px; }
       .try-tray {
         position: fixed;
         left: 0;
@@ -1270,7 +1292,7 @@
         <label class="sr-only" for="heroSearch">Search any movie or show</label>
         <input id="heroSearch" name="q" type="search" placeholder="Search any title" autocomplete="off" maxlength="100" enterkeyhint="go" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="heroResults">
         <input type="hidden" name="src" value="hero_search">
-        <button type="submit" class="btn btn-primary"><span class="try-off">Start tracking</span><span class="try-on">Search</span></button>
+        <button type="submit" class="btn btn-primary"><span class="try-off"><span class="cta-wide">Create a free account</span><span class="cta-narrow">Sign up free</span></span><span class="try-on">Search</span></button>
       </form>
       <ul class="hero-results" id="heroResults" role="listbox" aria-label="Matching movies and shows" hidden></ul>
       </div>
@@ -1278,11 +1300,11 @@
     </div>
 
     <ul class="hero-shelf" id="heroShelf" aria-label="Movies and shows this week">
-      <li class="shelf-outer"><img src="https://image.tmdb.org/t/p/w342/A8UIMJTwSaflmWmUlfPOFdenSBT.jpg" alt="Nosferatu poster" width="132" height="198" decoding="async"></li>
-      <li class="shelf-mid"><img src="https://image.tmdb.org/t/p/w342/dJPT2Uf12X6aFg8i5N67NTpIZ9t.jpg" alt="Street Fighter poster" width="150" height="225" decoding="async"></li>
-      <li class="shelf-center"><img src="https://image.tmdb.org/t/p/w342/yBKMAIj7clP42UkFejhGDBBoTpb.jpg" alt="Runner poster" width="176" height="264" decoding="async" fetchpriority="high"><span class="hero-shelf-tag" id="heroShelfTag">Out now</span></li>
-      <li class="shelf-mid"><img src="https://image.tmdb.org/t/p/w342/jOiEa1NMdGHktRE3lVwErq0nCNT.jpg" alt="Sinners poster" width="150" height="225" decoding="async"></li>
-      <li class="shelf-outer"><img src="https://image.tmdb.org/t/p/w342/WGyAyBPncfuu8MZhLY9RtfZPM0.jpg" alt="VisionQuest poster" width="132" height="198" decoding="async"></li>
+      <li class="shelf-outer"><img src="https://image.tmdb.org/t/p/w342/A8UIMJTwSaflmWmUlfPOFdenSBT.jpg" alt="Nosferatu poster" width="132" height="198" decoding="async"><span class="shelf-title">Nosferatu</span></li>
+      <li class="shelf-mid"><img src="https://image.tmdb.org/t/p/w342/dJPT2Uf12X6aFg8i5N67NTpIZ9t.jpg" alt="Street Fighter poster" width="150" height="225" decoding="async"><span class="shelf-title">Street Fighter</span></li>
+      <li class="shelf-center"><img src="https://image.tmdb.org/t/p/w342/yBKMAIj7clP42UkFejhGDBBoTpb.jpg" alt="Runner poster" width="176" height="264" decoding="async" fetchpriority="high"><span class="shelf-title">Runner</span><span class="hero-shelf-tag" id="heroShelfTag">Out now</span></li>
+      <li class="shelf-mid"><img src="https://image.tmdb.org/t/p/w342/jOiEa1NMdGHktRE3lVwErq0nCNT.jpg" alt="Sinners poster" width="150" height="225" decoding="async"><span class="shelf-title">Sinners</span></li>
+      <li class="shelf-outer"><img src="https://image.tmdb.org/t/p/w342/WGyAyBPncfuu8MZhLY9RtfZPM0.jpg" alt="VisionQuest poster" width="132" height="198" decoding="async"><span class="shelf-title">VisionQuest</span></li>
     </ul>
   </section>
   </div>
@@ -1711,6 +1733,8 @@
           live.forEach(function (r, i) {
             imgs[i].src = IMG + r.poster_path;
             imgs[i].alt = (r.title || r.name) + ' poster';
+            var caption = imgs[i].closest('li').querySelector('.shelf-title');
+            if (caption) caption.textContent = r.title || r.name || '';
             // This week's posters open their public page (where to watch).
             // The committed fallbacks carry no TMDB id, so they stay unlinked.
             var kind = i === 0 || i === 4 ? 'tv' : 'movie';
