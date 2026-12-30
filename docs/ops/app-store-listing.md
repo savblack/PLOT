@@ -73,6 +73,13 @@ subtitle, promotional text, copyright and the description were changed in App
 Store Connect that day. The table above and the description below are the
 saved values.
 
+**Audiobooks (SUH-687):** search finds audiobooks through Hardcover, so the
+description and keywords in App Store Connect can name them again ("FIND WHAT TO
+WATCH, READ, LISTEN TO OR PLAY", "Want to listen", the keyword `audiobooks`).
+That is a change by hand in App Store Connect, and only once the build people
+download can find an audiobook: `HARDCOVER_API_TOKEN` set in production, and a
+search for one tried on the released app.
+
 **Description** (4000 max; this is ~1300). Saved in App Store Connect on
 2026-12-30; the block below is exactly that text. It leaves out audiobooks.
 Nothing in this repo updates the live listing: a change here has to be pasted
