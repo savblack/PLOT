@@ -6,8 +6,8 @@ yours. It keeps track of what you've watched and what you want to get to, tells 
 coming and where it's streaming, and is your first stop for deciding what to watch, read or
 play next instead of searching every service one by one. "Tracker" and "tracking" can still
 describe what it does, but the lead identity is the library (decided 30 Dec 2026; before
-that Plot was a "movie & TV companion"). Don't claim audiobooks or "listen" in new copy
-until there is an audiobook data source. (Plot moved from a "journal" positioning to
+that Plot was a "movie & TV companion"). Audiobooks and "listen" are back
+in copy now that search finds audiobooks through Hardcover (SUH-687). (Plot moved from a "journal" positioning to
 "companion" in November 2026; don't bring the journal framing back.)
 
 Solo project. There is no team to consult — when a decision is reversible, make it and

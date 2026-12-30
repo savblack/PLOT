@@ -73,6 +73,23 @@ subtitle, promotional text, copyright and the description were changed in App
 Store Connect that day. The table above and the description below are the
 saved values.
 
+**Audiobooks (SUH-687): text to paste, not yet in App Store Connect.** Search
+finds audiobooks through Hardcover, so the listing can name them again. This is
+a change by hand in App Store Connect, and only once the build people download
+can find an audiobook: `HARDCOVER_API_TOKEN` is set in production (done 30 Dec
+2026), and a search for one has been tried on the released app. When it is
+pasted, move these values into the table and the description block and delete
+this section.
+
+- Keywords (99 characters; `shows` gives way to `audiobooks`, and
+  "TV" in the subtitle already covers it): `movie tracker,tv tracker,watchlist,audiobooks,anime,manga,games,letterboxd,trakt,streaming,calendar`
+- Promotional text (166 characters): `Your movies, shows, anime, books, audiobooks and games in one library you curate. See what's coming, where it's streaming, and what to watch, read, hear or play next.`
+- Description, four lines change:
+  - First line: `...every movie, show, anime, book, audiobook, manga and game you love...`
+  - BUILD YOUR LIBRARY: `Mark what you've watched, read, listened to and played, rate it...`
+  - Heading: `FIND WHAT TO WATCH, READ, LISTEN TO OR PLAY`
+  - Last line: `Film and TV data from TMDB. Games from IGDB, anime and manga from AniList, books from Open Library, audiobooks from Hardcover.`
+
 **Description** (4000 max; this is ~1300). Saved in App Store Connect on
 2026-12-30; the block below is exactly that text. It leaves out audiobooks.
 Nothing in this repo updates the live listing: a change here has to be pasted

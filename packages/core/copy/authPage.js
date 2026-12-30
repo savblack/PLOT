@@ -29,7 +29,7 @@ export const AUTH_PAGE = {
   // Label over the poster shelf beside the sign-in, sign-up and sign-out forms.
   newThisWeek: 'New this week',
   subheading: {
-    signup: 'Keep track of everything you watch, read and play.',
+    signup: 'Keep track of everything you watch, read, play and listen to.',
     login: 'Good to see you again.',
     forgot: "We'll send a link to your inbox.",
   },

@@ -4,8 +4,8 @@
 // Copy rules (test/emails.test.mjs holds the ones a machine can check):
 //   - American English, sentence case, no em or en dashes.
 //   - "Plot" in prose. Never the owner's name: say "we" or "Plot".
-//   - Never call media "types". Name them: movies and TV, anime, books,
-//     games. Audiobooks stay out until search can find them (SUH-687).
+//   - Never call media "types". Name them: movies and TV, anime, books and
+//     audiobooks, games.
 //   - Premium is $3 a month or $24 a year, bought on the web. No card trial.
 //   - What the free plan keeps and the refund wording must match the pricing
 //     page FAQ (apps/website/pricing.html). Change them together.
@@ -74,7 +74,7 @@ export const EMAILS = [
     preview: 'Your personal media library is ready.',
     body: [
       greeting,
-      p(esc("Welcome to Plot, your personal media library. Everything you watch, read and play, and everything you've sworn you'll get around to, kept in one place that's yours: movies and TV, anime, books and games.")),
+      p(esc("Welcome to Plot, your personal media library. Everything you watch, read and play, and everything you've sworn you'll get around to, kept in one place that's yours: movies and TV, anime, books and audiobooks, and games.")),
       p(esc("For your first 14 days, everything is switched on. No card, no catch. Track all of it, build lists, and tell Search what you're in the mood for in plain words (try \"80s horror on Netflix\").")),
       p(esc('The fastest way to start is with the last thing you finished. Search for it, mark it done, and give it the rating it deserves. One title in and Plot starts to feel like yours.')),
       button(url('/search', 'lifecycle_welcome', 'cta_button'), 'Add your first title'),
@@ -130,7 +130,7 @@ export const EMAILS = [
       p(esc('A heads-up, not a sales pitch: your 14 days of everything end in about three days.')),
       p(esc("Here's exactly what happens then:"), 12),
       list([
-        `${strong('You keep tracking one for free,')} ${esc("for as long as you like: movies and TV, books, or games. Your pick. If you don't choose, movies and TV carry on as they are, and you can change your pick once every 30 days.")}`,
+        `${strong('You keep tracking one for free,')} ${esc("for as long as you like: movies and TV, books and audiobooks, or games. Your pick. If you don't choose, movies and TV carry on as they are, and you can change your pick once every 30 days.")}`,
         `${strong('The rest becomes read-only.')} ${esc("You can still see all of it. You just can't add to it.")}`,
         `${strong('Nothing is deleted.')} ${esc('Not a title, not a rating, not a list. Your stats and Insights stay free too.')}`,
       ]),
@@ -151,7 +151,7 @@ export const EMAILS = [
       greeting,
       p(esc("Your 14 days of everything are up, so your free plan starts today. Here's where things stand:"), 12),
       list([
-        `${strong('You keep tracking one for free:')} ${esc("movies and TV, books, or games. If you haven't chosen yet, Plot will ask the next time you open it. No rush: until you pick, movies and TV carry on as they are. You can change your pick once every 30 days.")}`,
+        `${strong('You keep tracking one for free:')} ${esc("movies and TV, books and audiobooks, or games. If you haven't chosen yet, Plot will ask the next time you open it. No rush: until you pick, movies and TV carry on as they are. You can change your pick once every 30 days.")}`,
         `${strong('The rest is safe and read-only.')} ${esc("It's all still there to look at. Nothing was deleted, and nothing will be.")}`,
         `${strong('Stats and Insights are still free.')} ${esc('So are up to five lists.')}`,
       ]),
@@ -172,7 +172,7 @@ export const EMAILS = [
       p(esc('Thank you. Really. Plot is a small, independent app, and Premium members are the reason it gets to keep going.')),
       p(esc("Here's what you have now:"), 12),
       list([
-        esc('Everything together: movies and TV, anime, books and games.'),
+        esc('Everything together: movies and TV, anime, books and audiobooks, and games.'),
         esc('Make Plot yours: every theme in light and dark, your own app icon, and your lists pinned to the top of Home.'),
         esc('Unlimited lists, including smart lists.'),
         esc('Release dates in your calendar app.'),
