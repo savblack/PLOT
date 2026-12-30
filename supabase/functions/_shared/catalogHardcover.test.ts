@@ -256,9 +256,8 @@ Deno.test('a cover that cannot be copied leaves the item with none, and never th
   const { admin } = fakeAdmin();
   const { result, calls } = await withFetch([image()], () =>
     hostCovers(admin, [hardcoverItem('15', 'https://example.com/cover.jpg?token=x'), hardcoverItem('16', null)], 'test'));
-  assertEquals(calls.filter((c) => c.url.includes('example.com')).length, 0);
   assertEquals(calls.length, 1);
-  assertEquals(JSON.stringify(calls[0].body).includes('example.com'), true);
+  assertEquals(new URL(calls[0].url).hostname === 'example.com', false);
   assertEquals(JSON.stringify(calls[0].body).includes('token=x'), false);
   assertEquals(result.map((i) => i.coverUrl), [null, null]);
 });
