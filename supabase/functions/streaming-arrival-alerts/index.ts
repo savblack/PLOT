@@ -289,7 +289,7 @@ Deno.serve(async (req) => {
   const finish = async (status: number, body: Record<string, unknown>) => {
     if (runId !== null) {
       const { error } = await db.from('alert_job_runs')
-        .update({ finished_at: new Date().toISOString(), ok: body.ok === true, stats: body as Json })
+        .update({ finished_at: new Date().toISOString(), ok: body.ok === true, stats: body as NonNullable<Json> })
         .eq('id', runId);
       if (error) reportError('streaming-arrival-alerts', 'alert_job_runs update failed:', error);
     }
@@ -398,9 +398,9 @@ Deno.serve(async (req) => {
         const { error } = await db.from('title_availability').upsert(
           batch.map(p => ({
             tmdb_id: p.tmdbId, region: p.region,
-            confirmed: p.step.state.confirmed as unknown as Json,
-            pending: p.step.state.pending as unknown as Json,
-            missing: p.step.state.missing as unknown as Json,
+            confirmed: p.step.state.confirmed as unknown as NonNullable<Json>,
+            pending: p.step.state.pending as unknown as NonNullable<Json>,
+            missing: p.step.state.missing as unknown as NonNullable<Json>,
             last_checked_at: nowIso, updated_at: nowIso,
           })),
           { onConflict: 'tmdb_id,region' },
