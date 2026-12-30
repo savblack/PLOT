@@ -52,6 +52,7 @@ export default function UserModerationMenu({
   const confirmBlock = async () => {
     if (await confirm({
       title: MODERATION.blockTitle(displayName),
+      wordmark: false,
       message: MODERATION.blockBody,
       confirmLabel: MODERATION.blockConfirm,
       cancelLabel: COMMON.cancel,

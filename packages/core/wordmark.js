@@ -68,11 +68,18 @@ export function wordmarkSvg({ fill = 'currentColor', className = '', label = 'pl
  * `spaceAfter` say whether a word space sat next to it, so the wordmark
  * closes up to punctuation ("plot?", "plot's").
  *
+ * Only the standalone word counts: "plot" inside a username, handle, file
+ * name or address ("plot-fan", "my_plot", "@plot", "plot.tv") is someone
+ * else's text and stays text. A title that interpolates a person's or a
+ * list's name should still opt out at the surface (ConfirmModal's
+ * `wordmark={false}`, mobile Dialog's `wordmark: false`), because a name can
+ * be exactly "plot".
+ *
  * @param {string} text
  * @returns {{ before: string, after: string, spaceBefore: boolean, spaceAfter: boolean } | null}
  */
 export function splitAtWordmark(text) {
-  const match = /\bplot\b/.exec(typeof text === 'string' ? text : '');
+  const match = /(?<![\w@./-])plot(?![\w-]|\.\w)/.exec(typeof text === 'string' ? text : '');
   if (!match) return null;
   const before = text.slice(0, match.index);
   const after = text.slice(match.index + match[0].length);

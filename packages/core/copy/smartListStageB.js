@@ -39,8 +39,10 @@ export const SMART_LIST_STAGE_B = {
   addRule: SMART_LISTS.addRule,
   removeRule: SMART_LISTS.removeRule,
   hideWatched: SMART_LISTS.hideWatched,
-  /** @param {number} n */
-  matchNow: (n) => (n === 1 ? '1 title matches right now' : `${n} titles match right now`),
+  /** TMDB's reported total for the rules (an upper bound when two queries
+   * merge), so it can run to five or six figures: grouped for reading.
+   * @param {number} n */
+  matchNow: (n) => (n === 1 ? '1 title matches right now' : `${Number(n).toLocaleString('en-US')} titles match right now`),
   counting: SMART_LISTS.counting,
   countFailed: SMART_LISTS.countFailed,
   countSource: SMART_LISTS.liveCountSource,

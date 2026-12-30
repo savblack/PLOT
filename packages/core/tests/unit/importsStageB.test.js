@@ -26,7 +26,11 @@ test('every app the live picker offers gets a row, in the same order', () => {
 test('nothing imported yet: the row says how, and offers Import', () => {
   const rows = importsStageBRows({ sources: SOURCES });
   assert.deepEqual(row(rows, 'letterboxd'), { id: 'letterboxd', name: 'Letterboxd', lane: 'upload', jobId: null, state: 'idle', line: C.idle.upload, action: 'import' });
-  assert.equal(row(rows, 'trakt').line, C.idle.connect);
+  // Trakt and Simkl keep Sync now after the first import, so their row does not say "once".
+  assert.equal(row(rows, 'trakt').line, C.idle.sync);
+  assert.equal(row(rows, 'simkl').line, C.idle.sync);
+  assert.equal(row(importsStageBRows({ sources: [{ id: 'plex', name: 'Plex', lane: 'connect' }] }), 'plex').line, C.idle.connect);
+  assert.doesNotMatch(C.intro, /Nothing stays connected/);
 });
 
 test('the import that is running says how far it is and that you can leave', () => {

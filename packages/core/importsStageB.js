@@ -8,6 +8,10 @@ import { importJobActive, importJobFinished, importJobStatusLine, importSourceNa
 
 const C = SETTINGS_STAGE_B.imports;
 
+/** Sources that stay connected after the first import, with Sync now in
+ * Settings (SettingsSources' accountSync), so their row does not say "once". */
+const SYNCING_SOURCES = new Set(['trakt', 'simkl']);
+
 /** A Trakt export file is the same source as a connected Trakt account. */
 const sourceOf = (job) => (job.source === 'trakt-export' ? 'trakt' : job.source);
 
@@ -52,7 +56,7 @@ export function importsStageBRows({ sources, jobs = [], current = null }) {
     }
     // The newest import that was not cancelled is the one the row reports.
     const last = mine.find(job => importJobFinished(job) && job.status !== 'cancelled');
-    if (!last) return { ...base, state: 'idle', line: C.idle[src.lane], action: 'import' };
+    if (!last) return { ...base, state: 'idle', line: SYNCING_SOURCES.has(src.id) ? C.idle.sync : C.idle[src.lane], action: 'import' };
     if (last.status === 'failed') {
       return { ...base, state: 'failed', line: last.last_error || IMPORT_JOBS.errors.gaveUp, action: 'retry' };
     }

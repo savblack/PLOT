@@ -30,7 +30,7 @@ import { shortDayMonth } from '@plot/core/date.js';
 import { useNews } from '@plot/core/useNews.js';
 import { countNewsShelfSeen } from '@plot/core/news.js';
 import { useNewsTiles } from './newsTiles';
-import { outThisWeek, weekdayShort } from '@plot/core/homeStageB.js';
+import { onThisDayLabels, outThisWeek, weekdayShort } from '@plot/core/homeStageB.js';
 import { HOME_STAGE_B } from '@plot/core/copy/homeStageB.js';
 import { SHARING } from '@plot/core/copy/sharing.js';
 import { buildTitleShareUrl } from '@plot/core/sharing.js';
@@ -146,7 +146,8 @@ export default function HomeShelvesStageB({
   const nextOut = week[0] ?? null;
 
   const onThisDay = data.onThisDay as Item | null;
-  const year = onThisDay?.release_date ? Number(onThisDay.release_date.slice(0, 4)) : null;
+  // A film not released on today's date is headed "From the archive" (as on web).
+  const dayLabels = onThisDayLabels(onThisDay);
   const dayTitle = onThisDay?.title || onThisDay?.name || '';
 
   const save = (item: { id: number; media_type: string }, title: string, poster: string | null | undefined, source: string) => {
@@ -204,13 +205,13 @@ export default function HomeShelvesStageB({
       {/* On this day sits just above the Top 20, and has no Details button: a tap on the card opens the title (Savannah, 26 Dec 2026). */}
       {onThisDay && dayTitle ? (
         <ImageCard
-          badge={P.badges.onThisDay}
+          badge={dayLabels.heading}
           artPath={onThisDay.backdrop_path ?? onThisDay.poster_path}
           artworkOf={{ id: onThisDay.id, mediaType: 'movie' }}
           backdrop={!!onThisDay.backdrop_path}
           kind={P.captions.movie}
           title={dayTitle}
-          meta={onThisDay.anniversary_years && year ? P.releasedThisDay(year) : undefined}
+          meta={dayLabels.line || undefined}
           onOpen={() => open(onThisDay.id, 'movie')}
           openLabel={HOME_STAGE_B.feed.open(dayTitle)}
           actions={[

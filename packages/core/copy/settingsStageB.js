@@ -100,9 +100,11 @@ export const SETTINGS_STAGE_B = {
   // ── Imports ──
   imports: {
     title: 'Import your history',
-    intro: 'Bring in what you logged somewhere else. Each import runs once and copies your history into Plot. Nothing stays connected, and Plot never writes back to the other app.',
+    // Trakt and Simkl stay connected for Sync now (and Simkl's Premium
+    // automatic sync), so the page no longer says every import is one-time.
+    intro: 'Bring in what you logged somewhere else. Most imports copy your history into Plot once. Trakt and Simkl can stay connected and sync again. Plot never writes back to the other app.',
     sourcesLabel: 'Apps you can import from',
-    idle: { connect: ONBOARDING_FLOW.pick5.express.connect, upload: ONBOARDING_FLOW.pick5.express.upload },
+    idle: { connect: ONBOARDING_FLOW.pick5.express.connect, upload: ONBOARDING_FLOW.pick5.express.upload, sync: 'Copy your history, then sync anytime' },
     importAction: COMMON.import,
     importFrom: (name) => `Import from ${name}`,
     // An import runs on Plot's side, so the page can be closed.

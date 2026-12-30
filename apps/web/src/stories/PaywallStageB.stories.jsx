@@ -62,6 +62,8 @@ export const PlansAndPrice = {
     await expect(monthly).toHaveTextContent('$3 a month');
     await expect(yearly).toHaveAttribute('aria-checked', 'true');
     await expect(body.getByText(S.price.yearly)).toBeVisible();
+    // Checkout charges in local currency, as the Plans page says (#2171).
+    await expect(body.getByText(PLANS_PAGE.premium.localCurrency)).toBeVisible();
     await userEvent.click(monthly);
     await expect(monthly).toHaveAttribute('aria-checked', 'true');
     await expect(yearly).toHaveAttribute('aria-checked', 'false');

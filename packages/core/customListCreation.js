@@ -32,6 +32,20 @@ export function customListCreationError(error, fallback) {
   return fallback;
 }
 
+/** True when a create failed for a reason the person should read (the Free
+ * cap, the smart-list Premium gate, the 1,000-list ceiling, or a name the
+ * screening trigger refused), not a fault. The hook rethrows these for
+ * customListCreationError and does not report them as action_failed.
+ * @param {any} error
+ * @param {{ smart?: boolean }} [options] smart adds the smart-list Premium gate.
+ */
+export function isListCreationRefusal(error, { smart = false } = {}) {
+  return isCustomListLimitError(error)
+    || isCustomListCeilingError(error)
+    || isScreenedTextError(error)
+    || (smart && isSmartListPremiumError(error));
+}
+
 /** True when the server refused smart list rules because the account is not
  * Premium (a stale tab can think it is). Callers open the upgrade sheet for it. */
 export function isSmartListPremiumError(error) {
