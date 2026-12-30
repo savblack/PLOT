@@ -8,8 +8,7 @@
  *   books      Open Library (search.json)
  *   games      IGDB (/v4/games)
  *   anime, manga  AniList (GraphQL Media)
- * Hardcover (books, audiobooks) is added in a later slice once its response
- * shape has been checked against a live key.
+ *   audiobooks Hardcover (GraphQL `search`, then the book's default audio edition)
  *
  * Never invent an external ID. Every `sourceId` here came from a provider
  * response, never from a hardcoded list.
@@ -22,7 +21,7 @@
  * @typedef {Object} MediaItem
  * @property {MediaKind} kind
  * @property {MediaGroup} group    Drives the free-type rule and the search chips.
- * @property {string} source       Provider name, e.g. 'openlibrary', 'igdb', 'anilist'.
+ * @property {string} source       Provider name, e.g. 'openlibrary', 'igdb', 'anilist', 'hardcover'.
  * @property {string} sourceId     The provider's own ID, as a string.
  * @property {string} title
  * @property {string|null} releaseDate  ISO date (YYYY-MM-DD) or null.
@@ -32,10 +31,10 @@
  * @property {string[]} genres
  * @property {Array<{name: string, role: string}>} creators
  * @property {Record<string, string|string[]>} externalIds
- * @property {Object} extension    Fields for the per-type table (media_book, media_game, media_anime, media_manga).
+ * @property {Object} extension    Fields for the per-type table (media_book, media_audiobook, media_game, media_anime, media_manga).
  * @property {number|null} [reach]  How many people have rated or logged it at its source
  *   (IGDB `total_rating_count`, Open Library `readinglog_count`,
- *   AniList `popularity`). Sent with search results
+ *   AniList `popularity`, Hardcover `users_count`). Sent with search results
  *   so the list can be ordered (search.js resultReach); not stored in the catalog.
  * @property {string[]} [altTitles]  AniList only, search only: its other names, used to
  *   hide an anime TMDB already has (search.js anilistIsOnTmdb).
@@ -224,6 +223,112 @@ export function normalizeOpenLibraryBook(doc) {
 function reachCount(value) {
   const n = Number(value);
   return Number.isFinite(n) && n > 0 ? Math.round(n) : null;
+}
+
+/** The most narrators one audiobook keeps (a full-cast recording can list dozens). */
+const NARRATORS_MAX = 12;
+
+/**
+ * Names from Hardcover's contributor lists (a search document's
+ * `contributions`, an edition's `cached_contributors`): each entry is
+ * `{ author: { name }, contribution }`, where `contribution` is null or
+ * "Author" for the writer and "Narrator" for the reader.
+ * @param {unknown} list
+ * @param {(role: string) => boolean} wanted Given the role in lower case ('' when none).
+ * @returns {string[]}
+ */
+function hardcoverNames(list, wanted) {
+  const out = [];
+  for (const entry of Array.isArray(list) ? list : []) {
+    const name = cleanString(entry?.author?.name);
+    const role = typeof entry?.contribution === 'string' ? entry.contribution.trim().toLowerCase() : '';
+    if (name && wanted(role) && !out.includes(name)) out.push(name);
+  }
+  return out;
+}
+const hardcoverAuthor = (role) => role === '' || role === 'author';
+const hardcoverNarrator = (role) => role.includes('narrat');
+
+/** Whole minutes from Hardcover's `audio_seconds`, or null. */
+function minutesFromSeconds(value) {
+  const seconds = Number(value);
+  return Number.isFinite(seconds) && seconds >= 60 ? Math.round(seconds / 60) : null;
+}
+
+/**
+ * One book document from Hardcover's `search` (query_type "Book"), kept only
+ * when Hardcover knows an audiobook of it: Plot's books come from Open Library,
+ * and Hardcover is asked for audiobooks alone. The item is the *book* on
+ * Hardcover (`sourceId` is its book id); the narrator and exact length belong
+ * to its default audio edition and are filled in when the item is opened
+ * (hardcoverAudioDetail).
+ *
+ * Hardcover's rules for a product that charges: facts about books and editions
+ * may be used, other people's reviews, ratings and lists may not, and its
+ * images must be copied and served from Plot, never linked. So the cover's
+ * address is carried as `sourceCoverUrl` for the server to copy
+ * (catalogHardcover.ts) and `coverUrl` stays null here: nothing built from
+ * this mapping can show an image from Hardcover's servers. `users_count` (how
+ * many readers have saved it, an aggregate Hardcover allows with credit) is
+ * only used to order search results.
+ * @param {Object} doc
+ * @returns {(MediaItem & { sourceCoverUrl: string|null })|null}
+ */
+export function normalizeHardcoverAudiobook(doc) {
+  const title = cleanString(doc?.title);
+  const id = doc?.id == null ? '' : String(doc.id);
+  if (!title || !/^\d{1,12}$/.test(id)) return null;
+  const lengthMinutes = minutesFromSeconds(doc.audio_seconds);
+  if (doc.has_audiobook !== true && !lengthMinutes) return null;
+  const date = typeof doc.release_date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(doc.release_date) ? doc.release_date : null;
+  const year = yearFrom(doc.release_year) ?? (date ? yearFrom(date.slice(0, 4)) : null);
+  let authors = hardcoverNames(doc.contributions, hardcoverAuthor);
+  if (!authors.length && Array.isArray(doc.author_names)) authors = doc.author_names.filter(cleanString).map((name) => name.trim());
+  const narrators = hardcoverNames(doc.contributions, hardcoverNarrator).slice(0, NARRATORS_MAX);
+  const isbns = Array.isArray(doc.isbns) ? doc.isbns.filter((i) => typeof i === 'string' && /^\d{13}$/.test(i)) : [];
+  const slug = cleanString(doc.slug);
+  const cover = cleanString(doc.image?.url);
+  return {
+    kind: 'audiobook',
+    group: 'books',
+    source: 'hardcover',
+    sourceId: id,
+    title,
+    releaseDate: date ?? (year ? `${year}-01-01` : null),
+    year,
+    coverUrl: null,
+    sourceCoverUrl: cover && cover.startsWith('https://') ? cover : null,
+    // Written by Hardcover's members, sometimes with a little HTML: the same
+    // bounded clean-up as AniList's.
+    description: anilistDescription(doc.description),
+    genres: bookGenres(doc.genres),
+    creators: authors.map((name) => ({ name, role: 'author' })),
+    externalIds: { hardcover: id, ...(slug ? { hardcoverSlug: slug } : {}), ...(isbns.length ? { isbn13: isbns.slice(0, 20) } : {}) },
+    extension: { narrators, lengthMinutes },
+    reach: reachCount(doc.users_count),
+  };
+}
+
+/**
+ * What opening an audiobook adds, from Hardcover's book record with its
+ * `default_audio_edition { audio_seconds asin edition_format cached_contributors }`:
+ * who reads it, how long it runs, its Audible id, and whether it is abridged
+ * (only when the edition's format says so). Each is null or empty when
+ * Hardcover does not know it, so the caller keeps what is stored.
+ * @param {Object|null|undefined} book
+ * @returns {{ narrators: string[], lengthMinutes: number|null, asin: string|null, abridged: boolean|null, description: string|null }}
+ */
+export function hardcoverAudioDetail(book) {
+  const edition = book?.default_audio_edition;
+  const format = typeof edition?.edition_format === 'string' ? edition.edition_format.toLowerCase() : '';
+  const asin = cleanString(edition?.asin);
+  return {
+    narrators: hardcoverNames(edition?.cached_contributors, hardcoverNarrator).slice(0, NARRATORS_MAX),
+    lengthMinutes: minutesFromSeconds(edition?.audio_seconds) ?? minutesFromSeconds(book?.audio_seconds),
+    asin: asin && /^[A-Z0-9]{10}$/i.test(asin) ? asin.toUpperCase() : null,
+    abridged: format.includes('unabridged') ? false : format.includes('abridged') ? true : null,
+    description: anilistDescription(book?.description),
+  };
 }
 
 /**

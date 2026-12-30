@@ -5,6 +5,7 @@ import {
   normalizeOpenLibraryBook, normalizeIgdbGame, statusLabel, groupForKind, hoursForItem, MEDIA_STATUSES, STATUS_LABELS, openLibraryWorkDescription, normalizeIgdbTimeToBeat, DESCRIPTION_MAX,
   wikidataScreenClaims, wikidataBookWorks, confirmTmdbLink, ALSO_AS_MAX,
   normalizeAnilistMedia, anilistDescription, coverThumbUrl, PROGRESS_UNITS,
+  normalizeHardcoverAudiobook, hardcoverAudioDetail,
 } from '../../mediaCatalog.js';
 
 // The IDs below are inline provider-response shapes, not looked-up titles: the
@@ -417,4 +418,119 @@ test('AniList: an anime and a manga with the same number get different source id
 test('AniList: a cover from another host is not kept', () => {
   const item = normalizeAnilistMedia(anilistAnime({ coverImage: { large: 'https://example.com/x.jpg' } }));
   assert.equal(item.coverUrl, null);
+});
+
+// A Hardcover search document, in the shape its API returned on 30 Dec 2026
+// (ids as strings, `contributions` with a role each, no length). Made-up values.
+const hardcoverDoc = (extra = {}) => ({
+  id: '900001', title: 'A Made-up Audiobook', subtitle: 'A Novel', slug: 'a-made-up-audiobook',
+  has_audiobook: true, has_ebook: true, release_year: 2021, release_date: '2021-05-04',
+  author_names: ['Avery Writer'],
+  contributions: [
+    { author: { id: 1, name: 'Avery Writer', slug: 'avery-writer' }, contribution: 'Author', primary: true },
+    { author: { id: 2, name: 'Tess Translator' }, contribution: 'Translator' },
+  ],
+  description: 'First line.<br>Second <i>line</i>.',
+  genres: ['Science Fiction', 'Space', 'Adventure'],
+  image: { url: 'https://assets.hardcover.app/editions/1/cover.jpg', width: 994, height: 1500 },
+  isbns: ['1234567890', '9780000000001'],
+  users_count: 22307, rating: 4.5, ratings_count: 100, reviews_count: 9,
+  ...extra,
+});
+
+test('normalizeHardcoverAudiobook maps a book that has an audiobook', () => {
+  const item = normalizeHardcoverAudiobook(hardcoverDoc());
+  assert.equal(item.kind, 'audiobook');
+  assert.equal(item.group, 'books');
+  assert.equal(item.source, 'hardcover');
+  assert.equal(item.sourceId, '900001');
+  assert.equal(item.title, 'A Made-up Audiobook');
+  assert.equal(item.year, 2021);
+  assert.equal(item.releaseDate, '2021-05-04');
+  assert.deepEqual(item.creators, [{ name: 'Avery Writer', role: 'author' }]);
+  assert.equal(item.description, 'First line.\nSecond line.');
+  assert.deepEqual(item.genres, ['Science fiction', 'Adventure']);
+  assert.deepEqual(item.externalIds, { hardcover: '900001', hardcoverSlug: 'a-made-up-audiobook', isbn13: ['9780000000001'] });
+  // A search document carries neither; opening the item fills them in.
+  assert.deepEqual(item.extension, { narrators: [], lengthMinutes: null });
+  assert.equal(item.reach, 22307);
+});
+
+test("normalizeHardcoverAudiobook never puts Hardcover's image address in coverUrl", () => {
+  const item = normalizeHardcoverAudiobook(hardcoverDoc());
+  // Hardcover's images may not be linked: the server copies sourceCoverUrl and removes it.
+  assert.equal(item.coverUrl, null);
+  assert.equal(item.sourceCoverUrl, 'https://assets.hardcover.app/editions/1/cover.jpg');
+  assert.equal(normalizeHardcoverAudiobook(hardcoverDoc({ image: { url: 'http://assets.hardcover.app/x.jpg' } })).sourceCoverUrl, null);
+  assert.equal(normalizeHardcoverAudiobook(hardcoverDoc({ image: null })).sourceCoverUrl, null);
+});
+
+test("normalizeHardcoverAudiobook carries no other reader's ratings or reviews", () => {
+  const item = normalizeHardcoverAudiobook(hardcoverDoc());
+  const text = JSON.stringify(item);
+  for (const field of ['rating', 'ratings_count', 'reviews_count', 'lists_count', 'moods', 'tags']) {
+    assert.equal(text.includes(`"${field}"`), false, field);
+  }
+});
+
+test('normalizeHardcoverAudiobook keeps only books Hardcover knows an audiobook of', () => {
+  assert.equal(normalizeHardcoverAudiobook(hardcoverDoc({ has_audiobook: false })), null);
+  assert.equal(normalizeHardcoverAudiobook(hardcoverDoc({ has_audiobook: undefined })), null);
+  // A length is as good as the flag.
+  const timed = normalizeHardcoverAudiobook(hardcoverDoc({ has_audiobook: false, audio_seconds: 58253 }));
+  assert.equal(timed.extension.lengthMinutes, 971);
+  assert.equal(normalizeHardcoverAudiobook(hardcoverDoc({ id: 'abc' })), null);
+  assert.equal(normalizeHardcoverAudiobook(hardcoverDoc({ id: null })), null);
+  assert.equal(normalizeHardcoverAudiobook(hardcoverDoc({ title: ' ' })), null);
+  assert.equal(normalizeHardcoverAudiobook(null), null);
+});
+
+test('normalizeHardcoverAudiobook tolerates a sparse document', () => {
+  const item = normalizeHardcoverAudiobook({ id: 900002, title: 'Sparse', has_audiobook: true, author_names: ['Only Names'] });
+  assert.equal(item.sourceId, '900002');
+  assert.deepEqual(item.creators, [{ name: 'Only Names', role: 'author' }]);
+  assert.equal(item.year, null);
+  assert.equal(item.releaseDate, null);
+  assert.equal(item.description, null);
+  assert.deepEqual(item.genres, []);
+  assert.deepEqual(item.externalIds, { hardcover: '900002' });
+  assert.equal(item.reach, null);
+});
+
+test('normalizeHardcoverAudiobook reads a narrator when the document names one', () => {
+  const item = normalizeHardcoverAudiobook(hardcoverDoc({
+    contributions: [
+      { author: { name: 'Avery Writer' }, contribution: null },
+      { author: { name: 'Nora Reader' }, contribution: 'Narrator' },
+      { author: { name: 'Nora Reader' }, contribution: 'Narrator' },
+    ],
+  }));
+  assert.deepEqual(item.creators, [{ name: 'Avery Writer', role: 'author' }]);
+  assert.deepEqual(item.extension.narrators, ['Nora Reader']);
+});
+
+test('hardcoverAudioDetail reads the default audio edition', () => {
+  const detail = hardcoverAudioDetail({
+    id: 900001, description: 'About it.', audio_seconds: null,
+    default_audio_edition: {
+      id: 5, asin: 'b000test01', audio_seconds: 58253, edition_format: 'Audible',
+      cached_contributors: [
+        { author: { name: 'Avery Writer' }, contribution: 'Author' },
+        { author: { name: 'Nora Reader' }, contribution: 'Narrator' },
+        { author: { name: 'Cy Painter' }, contribution: 'Cover Artist' },
+      ],
+    },
+  });
+  assert.deepEqual(detail, { narrators: ['Nora Reader'], lengthMinutes: 971, asin: 'B000TEST01', abridged: null, description: 'About it.' });
+});
+
+test('hardcoverAudioDetail says abridged only when the format does, and tolerates no edition', () => {
+  const edition = (edition_format) => hardcoverAudioDetail({ default_audio_edition: { edition_format } });
+  assert.equal(edition('Audiobook (Unabridged)').abridged, false);
+  assert.equal(edition('Abridged CD').abridged, true);
+  assert.equal(edition('Audible').abridged, null);
+  assert.deepEqual(hardcoverAudioDetail({ audio_seconds: 3600, default_audio_edition: null }),
+    { narrators: [], lengthMinutes: 60, asin: null, abridged: null, description: null });
+  assert.deepEqual(hardcoverAudioDetail(null), { narrators: [], lengthMinutes: null, asin: null, abridged: null, description: null });
+  assert.equal(hardcoverAudioDetail({ default_audio_edition: { asin: 'not an asin' } }).asin, null);
 });

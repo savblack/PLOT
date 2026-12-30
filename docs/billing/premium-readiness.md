@@ -19,7 +19,7 @@ where it was checked on 14 December.
    (`MEDIA_CATALOG_ENABLED = false` in `packages/core/features.js`). With them,
    Premium also means tracking everything together (`packages/core/freeType.js`).
    Savannah reports that IGDB agreed to commercial use in writing on 13 December
-   2026. Hardcover's written OK is still outstanding. Both are a checklist item in
+   2026. Hardcover is settled on its published API rules (Savannah, 30 Dec 2026). Both are a checklist item in
    free-plan-switch-on.md.
 3. **The 2 December 2026 pivot removed much of the September "wider scope".**
    Watch together and shared-watchlist intersections were deleted. Actor and

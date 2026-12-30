@@ -319,4 +319,4 @@ The September "restore path" is done in code: web `startCheckout` is real (`apps
 2. **Was the Plex + Trakt gate lifted?** See section 0, item 1. Checkout is open. Was "do not open Checkout until Plex + Trakt sync works for a real Premium user" lifted when automatic sync stopped being a Premium benefit, was the real-account test run, or is it still owed?
 3. **Has a real purchase ever completed?** The boxes in `docs/billing/pilot-purchase-checklist.md` are unticked and no result is recorded, for the pilot or for any purchase since.
 4. **Which hidden features, if any, are meant to come back as Premium** (person alerts, themes, alert emails), and which are gone for good? The answer decides whether their briefs stay in this file.
-5. **Hardcover's written OK** is still outstanding, and the IGDB agreement of 13 December 2026 is not yet recorded in the repo outside this file. Where should the record of both live?
+5. **Hardcover** is settled on its published API rules (Savannah, 30 Dec 2026; `AGENTS.md`, "Settled external approvals"). The IGDB agreement of 13 December 2026 is not yet recorded in the repo outside this file. Where should that record live?

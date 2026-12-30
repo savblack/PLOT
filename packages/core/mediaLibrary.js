@@ -32,11 +32,12 @@ export const MIN_CATALOG_TERM = 2;
  */
 
 /**
- * Search books, games, anime and manga. Never throws: a failed search is an empty list plus
+ * Search books, audiobooks, games, anime and manga. Never throws: a failed search is an empty list plus
  * the names of the sources that failed, so the screen can say so and still
  * show whatever else came back.
  * @param {string} term
- * @param {{ kinds?: Array<'book'|'game'|'anime'|'manga'> }} [options]
+ * @param {{ kinds?: Array<'book'|'audiobook'|'game'|'anime'|'manga'> }} [options]
+ *   Left out, the function searches every kind it is set up for.
  * @returns {Promise<{ results: CatalogResult[], failed: string[], rateLimited?: boolean }>}
  *   `rateLimited` is set only when the search was refused for being over the
  *   allowance; `failed` is empty then, because no source was asked.
@@ -44,7 +45,7 @@ export const MIN_CATALOG_TERM = 2;
 export async function searchCatalog(term, { kinds } = {}) {
   const q = String(term ?? '').trim();
   if (!MEDIA_CATALOG_ENABLED || q.length < MIN_CATALOG_TERM) return { results: [], failed: [] };
-  return invokeCatalogSearch({ q, ...(kinds ? { kinds } : {}) }, kinds ?? ['book', 'game', 'anime', 'manga']);
+  return invokeCatalogSearch({ q, ...(kinds ? { kinds } : {}) }, kinds ?? ['book', 'audiobook', 'game', 'anime', 'manga']);
 }
 
 /**

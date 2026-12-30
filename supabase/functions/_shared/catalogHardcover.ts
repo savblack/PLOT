@@ -1,0 +1,272 @@
+/**
+ * Audiobooks from Hardcover's GraphQL API (https://api.hardcover.app/v1/graphql).
+ * Needs the function secret HARDCOVER_API_TOKEN (a Hardcover account's API
+ * key). Without it nothing here makes a request.
+ *
+ * Hardcover's rules for a product that charges (its policies page and API
+ * docs, read 30 Dec 2026; Savannah confirmed Plot may use it on those terms):
+ * - Facts about books, editions and series may be used. Other people's
+ *   reviews, ratings, lists and libraries may not, so none are requested.
+ * - Its images may not be linked. hostCovers copies each cover into Plot's own
+ *   `catalog-covers` bucket once and the catalog stores Plot's address.
+ * - Requests must come from a server, never a browser. They do: only this
+ *   function holds the token.
+ * - One token allows 60 requests a minute and 5,000 a day (50,000 on its
+ *   Supporter plan) for everyone using Plot together. A search is one request
+ *   and so is opening an audiobook for the first time; the ten-minute answer
+ *   cache below keeps a person typing from spending it.
+ *
+ * Used by catalog-search. Nothing here counts requests against a person's own
+ * allowance: the caller asks admit_catalog_search_request (20261205120000) first.
+ * Mapping lives in packages/core/mediaCatalog.js (normalizeHardcoverAudiobook,
+ * hardcoverAudioDetail), bundled into mediaCatalog.generated.js.
+ */
+import { createLoadingCache } from './ttlCache.ts';
+import { reportError } from './posthogLog.ts';
+import { studyAid, userAgent } from './catalogBooks.ts';
+// @ts-ignore generated JS bundle, no types
+import { hardcoverAudioDetail, normalizeHardcoverAudiobook } from './mediaCatalog.generated.js';
+
+// deno-lint-ignore no-explicit-any
+type Item = any;
+
+const ENDPOINT = 'https://api.hardcover.app/v1/graphql';
+const LIMIT = 10;
+// Asked for more than are shown: only the books with an audiobook are kept.
+const ASKED = 25;
+const TIMEOUT_MS = 5000;
+
+/** Hardcover's ids are whole numbers; checked because one goes into a query. */
+export const HARDCOVER_ID = /^\d{1,12}$/;
+
+/** The token as Hardcover expects it. Its settings page shows it with "Bearer " already in front. */
+function token(): string | null {
+  const raw = (Deno.env.get('HARDCOVER_API_TOKEN') ?? '').trim().replace(/^Bearer\s+/i, '');
+  return raw || null;
+}
+
+/** Whether audiobooks can be searched at all on this project. */
+export function hardcoverConfigured(): boolean {
+  return token() !== null;
+}
+
+// deno-lint-ignore no-explicit-any
+async function ask(query: string, variables: Record<string, unknown>): Promise<any> {
+  const key = token();
+  if (!key) throw new Error('hardcover not configured');
+  const res = await fetch(ENDPOINT, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Accept: 'application/json',
+      Authorization: `Bearer ${key}`,
+      'User-Agent': userAgent(),
+    },
+    body: JSON.stringify({ query, variables }),
+    signal: AbortSignal.timeout(TIMEOUT_MS),
+  });
+  // 429 is Hardcover's per-minute or daily limit; 401 an expired or reset token.
+  if (!res.ok) throw new Error(`hardcover ${res.status}`);
+  const body = await res.json();
+  // GraphQL reports errors in the body, usually with a 200.
+  if (Array.isArray(body?.errors) && body.errors.length) throw new Error('hardcover query error');
+  return body?.data ?? null;
+}
+
+const SEARCH_QUERY = `query ($q: String!, $per: Int!) {
+  search(query: $q, query_type: "Book", per_page: $per, page: 1) { results }
+}`;
+
+/**
+ * The book documents in a search answer. `results` is what Hardcover's search
+ * index returned: `{ hits: [{ document }] }`.
+ */
+// deno-lint-ignore no-explicit-any
+function searchDocuments(data: any): any[] {
+  let results = data?.search?.results;
+  if (typeof results === 'string') {
+    try { results = JSON.parse(results); } catch { results = null; }
+  }
+  const hits = Array.isArray(results?.hits) ? results.hits : Array.isArray(results) ? results : [];
+  // deno-lint-ignore no-explicit-any
+  return hits.map((hit: any) => hit?.document ?? hit).filter(Boolean);
+}
+
+/**
+ * The last answers Hardcover gave, kept in this worker's memory for ten
+ * minutes, for the same reason as the IGDB and AniList caches: the box
+ * searches as you type, and Hardcover's limit is shared by everyone. A failed
+ * search is never kept (retryAfterMs 0: the next one asks again).
+ */
+const searches = createLoadingCache<Item[]>({
+  name: 'hardcover_search', ttlMs: 10 * 60_000, maxStaleMs: 0, retryAfterMs: 0, loadTimeoutMs: TIMEOUT_MS * 3, maxEntries: 300,
+});
+
+/**
+ * Audiobooks whose book matches the search, in Hardcover's order (best match,
+ * then most saved), never a study aid about another book (catalogBooks
+ * studyAid: "Summary and Analysis of ..." has audio editions too). Each still
+ * carries `sourceCoverUrl` and no `coverUrl`: pass them through hostCovers
+ * before they are stored or sent to an app. A search document carries no
+ * length or narrator (seen live, 30 Dec 2026); opening the item fetches both.
+ */
+export async function searchAudiobooks(q: string): Promise<Item[]> {
+  const search = q.replace(/\s+/g, ' ').trim();
+  let reason: unknown;
+  const hit = await searches.get(search.toLowerCase(), () =>
+    ask(SEARCH_QUERY, { q: search, per: ASKED })
+      .then((data) => searchDocuments(data)
+        .filter((doc) => !studyAid({ title: doc?.title, author_name: doc?.author_names }))
+        .map(normalizeHardcoverAudiobook).filter(Boolean).slice(0, LIMIT))
+      .catch((error) => { reason = error; throw error; }));
+  if (!hit) throw reason ?? new Error('hardcover search failed');
+  // Copies, so whatever the caller adds to an item never lands in the memory.
+  return hit.value.map((item: Item) => ({ ...item }));
+}
+
+const DETAIL_QUERY = `query ($id: Int!) {
+  books_by_pk(id: $id) {
+    id description audio_seconds
+    default_audio_edition { id asin audio_seconds edition_format cached_contributors }
+  }
+}`;
+
+/**
+ * Who reads an audiobook, how long it runs, its Audible id and its
+ * description, from the book's default audio edition. Null when Hardcover no
+ * longer has the book: a final answer. Throws when Hardcover does not answer
+ * properly, so the caller can try again another time.
+ */
+export async function fetchAudiobookDetail(hardcoverId: string) {
+  if (!HARDCOVER_ID.test(hardcoverId)) throw new Error('not a Hardcover id');
+  const data = await ask(DETAIL_QUERY, { id: Number(hardcoverId) });
+  const book = data?.books_by_pk;
+  return book ? hardcoverAudioDetail(book) : null;
+}
+
+/* ── Covers. Hardcover does not allow its images to be linked from a product
+ * that charges: each is copied once into the public `catalog-covers` bucket
+ * (20261230120000) and the catalog stores that copy's address.
+ */
+
+export const COVER_BUCKET = 'catalog-covers';
+/** The bucket's own limit is the same (20261230120000). */
+const COVER_MAX_BYTES = 4 * 1024 * 1024;
+const COVER_TIMEOUT_MS = 4000;
+const COVER_TYPES: Record<string, string> = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' };
+
+/**
+ * Whether an address is one of Hardcover's own image hosts. The address comes
+ * from Hardcover's answer, and its members upload the images, so it is checked
+ * before this function fetches it: https, and a hardcover.app host.
+ */
+export function hardcoverImageUrl(value: unknown): URL | null {
+  if (typeof value !== 'string') return null;
+  try {
+    const url = new URL(value);
+    const host = url.hostname.toLowerCase();
+    return url.protocol === 'https:' && (host === 'hardcover.app' || host.endsWith('.hardcover.app')) ? url : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Reads a body up to `max` bytes; null when it is larger. */
+async function readCapped(res: Response, max: number): Promise<Uint8Array | null> {
+  const declared = Number(res.headers.get('content-length'));
+  if (Number.isFinite(declared) && declared > max) {
+    await res.body?.cancel();
+    return null;
+  }
+  const reader = res.body?.getReader();
+  if (!reader) return null;
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.byteLength;
+    if (size > max) {
+      await reader.cancel();
+      return null;
+    }
+    chunks.push(value);
+  }
+  const out = new Uint8Array(size);
+  let at = 0;
+  for (const chunk of chunks) {
+    out.set(chunk, at);
+    at += chunk.byteLength;
+  }
+  return out;
+}
+
+/**
+ * Copies one cover into Plot's bucket and returns Plot's address for it, or
+ * null when it cannot be copied (not Hardcover's host, not a JPEG, PNG or
+ * WebP, too large, or the download or upload failed). Never throws.
+ */
+// deno-lint-ignore no-explicit-any
+async function copyCover(admin: any, sourceId: string, source: unknown, caller: string): Promise<string | null> {
+  const url = hardcoverImageUrl(source);
+  if (!url || !HARDCOVER_ID.test(sourceId)) return null;
+  try {
+    // No redirects: a redirect could point anywhere, and only the checked host is trusted.
+    const res = await fetch(url, { headers: { 'User-Agent': userAgent() }, redirect: 'error', signal: AbortSignal.timeout(COVER_TIMEOUT_MS) });
+    if (!res.ok) {
+      await res.body?.cancel();
+      return null;
+    }
+    const type = (res.headers.get('content-type') ?? '').split(';')[0].trim().toLowerCase();
+    const ext = COVER_TYPES[type];
+    if (!ext) {
+      await res.body?.cancel();
+      return null;
+    }
+    const bytes = await readCapped(res, COVER_MAX_BYTES);
+    if (!bytes?.byteLength) return null;
+    const path = `hardcover/${sourceId}.${ext}`;
+    const { error } = await admin.storage.from(COVER_BUCKET)
+      .upload(path, bytes, { contentType: type, upsert: true, cacheControl: '31536000' });
+    if (error) {
+      reportError(caller, `[${caller}] cover upload failed`, error.message);
+      return null;
+    }
+    return admin.storage.from(COVER_BUCKET).getPublicUrl(path).data?.publicUrl ?? null;
+  } catch {
+    // Too slow or unreachable: the item goes out without a cover and the next search tries again.
+    return null;
+  }
+}
+
+/**
+ * Gives every Hardcover item a cover Plot serves itself, and removes
+ * `sourceCoverUrl` so Hardcover's address is never stored or sent to an app.
+ * An item the catalog already has a cover for keeps it (one read, no
+ * download); the rest are copied at the same time. One that cannot be copied
+ * goes out with no cover. Items from other sources pass through untouched.
+ * Never throws.
+ */
+// deno-lint-ignore no-explicit-any
+export async function hostCovers(admin: any, items: Item[], caller: string): Promise<Item[]> {
+  const ours = items.filter((i) => i?.source === 'hardcover');
+  if (!ours.length) return items;
+  const stored = new Map<string, string>();
+  try {
+    const { data } = await admin.from('media_items').select('source_id, cover_url')
+      .eq('source', 'hardcover').in('source_id', ours.map((i) => String(i.sourceId)));
+    for (const row of Array.isArray(data) ? data : []) {
+      // Only an address Plot serves counts as stored.
+      if (typeof row?.cover_url === 'string' && row.cover_url && !hardcoverImageUrl(row.cover_url)) stored.set(row.source_id, row.cover_url);
+    }
+  } catch { /* nothing known: copy them all */ }
+  const copied = new Map<string, string | null>();
+  await Promise.all(ours.filter((i) => !stored.has(i.sourceId) && i.sourceCoverUrl).map(async (i) => {
+    copied.set(i.sourceId, await copyCover(admin, i.sourceId, i.sourceCoverUrl, caller));
+  }));
+  return items.map((item) => {
+    if (item?.source !== 'hardcover') return item;
+    const { sourceCoverUrl: _source, ...rest } = item;
+    return { ...rest, coverUrl: stored.get(item.sourceId) ?? copied.get(item.sourceId) ?? null };
+  });
+}

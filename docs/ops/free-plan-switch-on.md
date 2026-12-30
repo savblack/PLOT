@@ -63,8 +63,19 @@ whether or not books, games and anime are visible.
       Supabase is not deploying on merge, see AGENTS.md). Needs Savannah's yes. Without it a
       search for anime or manga finds nothing, and so does the new migration
       (`20261216110000_anime_group.sql`) until it is confirmed applied on production.
-- [ ] Hardcover's written OK. No code calls Hardcover yet (books come from Open Library),
-      so this is needed before that source is added, not before books go live.
+- [x] Hardcover (audiobooks) is settled on its published API rules (Savannah, 30 Dec 2026;
+      `AGENTS.md`, "Settled external approvals"). A product that charges may use facts about
+      books and editions, may not use other people's reviews, ratings or lists, and must copy
+      covers and serve its own, which `catalog-search` does (`_shared/catalogHardcover.ts`).
+- [ ] `HARDCOVER_API_TOKEN` is set as a function secret in production (a Hardcover account's
+      API key; it expires on the date chosen when it was made, so note that date). Without
+      it audiobooks are simply left out of search and nothing else changes. One key allows 60
+      requests a minute and 5,000 a day for everyone together (50,000 on Hardcover's
+      Supporter plan); a search is one request and so is opening an audiobook the first time.
+- [ ] The Privacy page's list of data sources names Hardcover before audiobook search is on
+      for people (it lists Open Library, AniList, IGDB, TVmaze and OMDb today), and a
+      takedown contact exists for covers Plot now holds copies of (Hardcover's docs ask for
+      a DMCA policy when its images are shown publicly). Both need Savannah's yes.
 - [ ] A Twitch developer app exists and its `TWITCH_CLIENT_ID` and `TWITCH_CLIENT_SECRET` are
       set as function secrets in production. IGDB is reached through them; without both, a
       game search finds nothing.

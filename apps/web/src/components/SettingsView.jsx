@@ -2250,6 +2250,12 @@ export default function SettingsView() {
               <p className="settings-credit-notice">{SETTINGS_VIEW.credits.openLibraryNotice}</p>
             </div>
           )}
+          {SETTINGS_VIEW.credits.hardcoverNotice && (
+            <div className="settings-credit">
+              <span className="settings-credit-name">{SETTINGS_VIEW.credits.hardcoverName}</span>
+              <p className="settings-credit-notice">{SETTINGS_VIEW.credits.hardcoverNotice}</p>
+            </div>
+          )}
         </div>
       </div>
 

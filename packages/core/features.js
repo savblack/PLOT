@@ -178,8 +178,9 @@ export const HIDDEN_NOTIFICATION_TYPES = Object.freeze([
  *
  * IGDB agreed to commercial use in writing (Savannah, 13 Dec 2026). AniList is
  * free under $150 a month of revenue and needs no permission (16 Dec 2026). Hardcover
- * is not called anywhere yet: books come from Open Library, so its permission
- * is only needed before that source is added.
+ * (audiobooks) is settled on its published API rules (Savannah, 30 Dec 2026): facts
+ * about books and editions only, and its covers copied and served by Plot, never
+ * linked. Audiobook search also needs the HARDCOVER_API_TOKEN function secret.
  *
  * On here means on for everyone on web the moment it reaches `main`. Before
  * that, the steps in docs/ops/free-plan-switch-on.md ("To switch on") had to

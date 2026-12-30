@@ -309,8 +309,22 @@ export async function cacheItems(admin: any, items: Item[], caller: string): Pro
     volumes: i.extension.volumes ?? null,
     publishing_status: i.extension.publishingStatus ?? null,
   }));
+  // A search knows an audiobook's length but usually not who reads it: the
+  // narrators come when the item is opened (catalog-search, `detail`). So a
+  // row is written without a field the search did not carry, and searching
+  // again never blanks what opening it stored.
+  const audio = withIds.filter((i) => i.kind === 'audiobook' && i.id);
+  const narrated = (i: Item) => Array.isArray(i.extension?.narrators) && i.extension.narrators.length > 0;
+  const timed = (i: Item) => Number(i.extension?.lengthMinutes) > 0;
+  const audiobooks = [
+    audio.filter((i) => narrated(i) && timed(i)).map((i) => ({ media_item_id: i.id, narrators: i.extension.narrators, length_min: i.extension.lengthMinutes })),
+    audio.filter((i) => narrated(i) && !timed(i)).map((i) => ({ media_item_id: i.id, narrators: i.extension.narrators })),
+    audio.filter((i) => !narrated(i) && timed(i)).map((i) => ({ media_item_id: i.id, length_min: i.extension.lengthMinutes })),
+    audio.filter((i) => !narrated(i) && !timed(i)).map((i) => ({ media_item_id: i.id })),
+  ];
   for (const [table, extra] of [
     ['media_book', books], ['media_game', games], ['media_anime', anime], ['media_manga', manga],
+    ...audiobooks.map((rows) => ['media_audiobook', rows] as const),
   ] as const) {
     if (!extra.length) continue;
     const { error: extError } = await admin.from(table).upsert(extra, { onConflict: 'media_item_id' });
