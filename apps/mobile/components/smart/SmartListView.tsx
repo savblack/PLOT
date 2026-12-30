@@ -20,7 +20,7 @@ import { PosterCaption, POSTER_GAP, posterColumnWidth } from '../PosterCard';
 import { cardMetaLine } from '@plot/core/media.js';
 import { listCardMarkers } from '@plot/core/listCardMarkers.js';
 import { useGenreCatalog } from '@plot/core/useGenres.js';
-import { isSmartListPremiumError } from '@plot/core/customListCreation.js';
+import { customListRenameMessage, isSmartListPremiumError } from '@plot/core/customListCreation.js';
 import { pickerProviderIds } from '@plot/core/tonightPicker.js';
 import { smartListInRollUp, smartListRollUpEligible } from '@plot/core/smartLists.js';
 import { dateToLocalStr, shortDayMonth } from '@plot/core/date.js';
@@ -99,6 +99,7 @@ export default function SmartListView({ listId }: { listId: string }) {
   const [editing, setEditing] = useState(false);
   const [renaming, setRenaming] = useState(false);
   const [renameValue, setRenameValue] = useState(list?.name ?? '');
+  const [renameError, setRenameError] = useState<string | null>(null);
   const [upgrade, setUpgrade] = useState(false);
   const [rollUpDraft, setRollUpDraft] = useState<boolean | null>(null);
   const [rollUpError, setRollUpError] = useState(false);
@@ -166,12 +167,14 @@ export default function SmartListView({ listId }: { listId: string }) {
   const submitRename = async () => {
     const next = renameValue.trim();
     if (!next) return;
-    const ok = await customLists.renameList(list.id, next);
-    if (ok) setRenaming(false);
+    // A refused name and any other failure both get a message (customListRenameMessage).
+    const message = await customListRenameMessage(customLists.renameList, list.id, next);
+    setRenameError(message);
+    if (!message) setRenaming(false);
   };
 
   const menuItems: KebabMenuItem[] = [
-    { label: 'Rename', onPress: () => { setRenameValue(list.name); setRenaming(true); } },
+    { label: 'Rename', onPress: () => { setRenameValue(list.name); setRenameError(null); setRenaming(true); } },
     { label: SMART_LISTS.editRules, onPress: () => setEditing(true) },
     { label: 'Delete list', danger: true, onPress: async () => {
       if (!(await confirm({ title: `Delete "${list.name}"?`, message: "This can't be undone.", confirmLabel: 'Delete list', destructive: true }))) return;
@@ -208,9 +211,12 @@ export default function SmartListView({ listId }: { listId: string }) {
               accessibilityLabel={`Rename ${list.name}`}
             />
             <TextLink label={COMMON.save} onPress={submitRename} />
-            <TextLink quiet label={COMMON.cancel} onPress={() => setRenaming(false)} />
+            <TextLink quiet label={COMMON.cancel} onPress={() => { setRenaming(false); setRenameError(null); }} />
           </View>
         )}
+        {renaming && renameError ? (
+          <Text style={styles.renameError} accessibilityRole="alert">{renameError}</Text>
+        ) : null}
 
         <SmartListRules
           rules={rules}
@@ -383,6 +389,7 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
   subtitle: { fontFamily: fontFamily.sans, fontSize: fontSize.xs, color: colors.textMuted },
   count: { fontFamily: fontFamily.sans, fontSize: fontSize.sm, color: colors.textMuted },
   renameRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginTop: spacing.md },
+  renameError: { color: colors.danger, fontFamily: fontFamily.sans, fontSize: fontSize.sm, marginTop: spacing.xs },
   renameInput: {
     flex: 1,
     fontFamily: fontFamily.sansMedium,

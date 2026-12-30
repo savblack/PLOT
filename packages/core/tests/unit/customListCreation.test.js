@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createCustomListRecord, createdListRevert, deleteCustomListRecord, customListCreationError, isListCreationRefusal, isCustomListCeilingError, isCustomListLimitError, isSmartListPremiumError, CUSTOM_LIST_CEILING_CODE, CUSTOM_LIST_LIMIT_CODE, SMART_LIST_PREMIUM_CODE } from '../../customListCreation.js';
+import { createCustomListRecord, createdListRevert, deleteCustomListRecord, customListCreationError, customListRenameError, customListRenameMessage, isListRenameRefusal, sharedListCreationRefusal, isListCreationRefusal, isCustomListCeilingError, isCustomListLimitError, isSmartListPremiumError, CUSTOM_LIST_CEILING_CODE, CUSTOM_LIST_LIMIT_CODE, SMART_LIST_PREMIUM_CODE } from '../../customListCreation.js';
 import { CUSTOM_LISTS } from '../../copy/customLists.js';
+import { MODERATION } from '../../copy/moderation.js';
 import { readFileSync } from 'node:fs';
 
 
@@ -186,4 +187,63 @@ test('useCustomLists rethrows refusals from both create paths instead of swallow
   const source = readFileSync(new URL('../../useCustomLists.js', import.meta.url), 'utf8');
   assert.match(source, /const createList = [\s\S]*?if \(isListCreationRefusal\(error\)\) throw error;/);
   assert.match(source, /const createSmartList = [\s\S]*?if \(isListCreationRefusal\(error, \{ smart: true \}\)\) throw error;/);
+});
+
+/* ── Renaming a list ── */
+
+test('a refused new name gets the moderation message; any other failure the generic one', () => {
+  const refused = { code: 'PLT01', message: 'list_name_not_allowed' };
+  assert.equal(isListRenameRefusal(refused), true);
+  assert.equal(customListRenameError(refused), MODERATION.textNotAllowed);
+  assert.equal(isListRenameRefusal({ code: '42501', message: 'permission denied' }), false);
+  assert.equal(customListRenameError({ code: '42501', message: 'permission denied' }), CUSTOM_LISTS.renameFailed);
+  assert.equal(customListRenameError(null), CUSTOM_LISTS.renameFailed);
+  assert.doesNotMatch(CUSTOM_LISTS.renameFailed, /\u2014/);
+});
+
+test('customListRenameMessage: null when saved, a message for a refusal or a fault', async () => {
+  assert.equal(await customListRenameMessage(async () => ({ id: 'l1', name: 'New' }), 'l1', 'New'), null);
+  assert.equal(await customListRenameMessage(async () => null, 'l1', 'New'), CUSTOM_LISTS.renameFailed);
+  const refused = async () => { throw { code: 'PLT01', message: 'list_name_not_allowed' }; };
+  assert.equal(await customListRenameMessage(refused, 'l1', 'Admin'), MODERATION.textNotAllowed);
+  const calls = [];
+  await customListRenameMessage(async (...args) => { calls.push(args); return {}; }, 'l1', 'Name');
+  assert.deepEqual(calls, [['l1', 'Name']]);
+});
+
+test('useCustomLists rethrows a refused rename on both paths and never reports it as action_failed', () => {
+  const source = readFileSync(new URL('../../useCustomLists.js', import.meta.url), 'utf8');
+  const rename = source.match(/const renameList = [\s\S]*?\n {2}\}, \[userId, isShared\]\);/)[0];
+  assert.equal(rename.match(/if \(isListRenameRefusal\(error\)\) throw error;/g)?.length, 2);
+  // The refusal is rethrown before the action_failed report, so it never reaches it.
+  assert.ok(rename.lastIndexOf('isListRenameRefusal') < rename.indexOf('reportActionFailure'));
+});
+
+/* ── Shared lists (create_shared_list) ── */
+
+test('a shared list at the 1,000-list ceiling gets the ceiling message', () => {
+  const refusal = sharedListCreationRefusal({ code: 'P0001', message: CUSTOM_LIST_CEILING_CODE });
+  assert.equal(refusal.code, CUSTOM_LIST_CEILING_CODE);
+  assert.equal(isListCreationRefusal(refusal), true);
+  assert.equal(customListCreationError(refusal, 'fallback'), CUSTOM_LISTS.ceilingMessage);
+});
+
+test('a shared list refused by the Free cap or the name screen keeps its message', () => {
+  const cap = sharedListCreationRefusal({ code: 'P0001', message: CUSTOM_LIST_LIMIT_CODE });
+  assert.equal(cap.code, CUSTOM_LIST_LIMIT_CODE);
+  assert.equal(customListCreationError(cap, 'fallback'), CUSTOM_LISTS.limitMessage);
+  const name = { code: 'PLT01', message: 'list_name_not_allowed' };
+  assert.equal(sharedListCreationRefusal(name), name);
+  assert.equal(customListCreationError(sharedListCreationRefusal(name), 'fallback'), MODERATION.textNotAllowed);
+});
+
+test('other shared list failures are faults, not refusals', () => {
+  for (const failure of [{ code: 'P0001', message: 'premium_required' }, { code: 'P0001', message: 'not_allowed' }, new Error('offline'), null]) {
+    assert.equal(sharedListCreationRefusal(failure), null);
+  }
+});
+
+test('useCustomLists rethrows shared list refusals instead of returning null', () => {
+  const source = readFileSync(new URL('../../useCustomLists.js', import.meta.url), 'utf8');
+  assert.match(source, /const createSharedList = [\s\S]*?const refusal = sharedListCreationRefusal\(error\);\s*if \(refusal\) throw refusal;/);
 });

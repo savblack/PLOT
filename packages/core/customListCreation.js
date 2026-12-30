@@ -46,6 +46,54 @@ export function isListCreationRefusal(error, { smart = false } = {}) {
     || (smart && isSmartListPremiumError(error));
 }
 
+/** create_shared_list inserts through the same cap, ceiling and name-screening
+ * triggers as a plain create, but its error comes back raw (the message is the
+ * code). Returns the error createCustomListRecord would have thrown for the
+ * same refusal, so customListCreationError reads it the same way, or null when
+ * the failure is a fault rather than a refusal.
+ * @param {any} error
+ * @returns {Error | any | null}
+ */
+export function sharedListCreationRefusal(error) {
+  if (error?.message === CUSTOM_LIST_LIMIT_CODE) {
+    return Object.assign(new Error(CUSTOM_LISTS.limitMessage), { code: CUSTOM_LIST_LIMIT_CODE });
+  }
+  if (error?.message === CUSTOM_LIST_CEILING_CODE) {
+    return Object.assign(new Error(CUSTOM_LISTS.ceilingMessage), { code: CUSTOM_LIST_CEILING_CODE });
+  }
+  if (isScreenedTextError(error)) return error;
+  return null;
+}
+
+/** True when a rename failed because the screening trigger refused the new
+ * name (`trg_screen_custom_list_name` fires on update of name too). renameList
+ * rethrows these and does not report them as action_failed. */
+export function isListRenameRefusal(error) {
+  return isScreenedTextError(error);
+}
+
+/** What a rename screen shows when the new name did not save: the refused-name
+ * message, or the generic one for any other failure. */
+export function customListRenameError(error) {
+  return isListRenameRefusal(error) ? MODERATION.textNotAllowed : CUSTOM_LISTS.renameFailed;
+}
+
+/** Run a rename for a screen and say what to show: null when it saved, else
+ * the message. renameList returns null for a fault (already reported) and
+ * throws a refused name, so both land on a message here.
+ * @param {(listId: string, name: string) => Promise<any>} renameList
+ * @param {string} listId
+ * @param {string} name
+ * @returns {Promise<string | null>}
+ */
+export async function customListRenameMessage(renameList, listId, name) {
+  try {
+    return (await renameList(listId, name)) ? null : CUSTOM_LISTS.renameFailed;
+  } catch (error) {
+    return customListRenameError(error);
+  }
+}
+
 /** True when the server refused smart list rules because the account is not
  * Premium (a stale tab can think it is). Callers open the upgrade sheet for it. */
 export function isSmartListPremiumError(error) {

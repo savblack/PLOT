@@ -6,8 +6,7 @@ import { genreIdsFromItem, mediaIdentityRow, tmdbIdFromItem } from './media.js';
 import { getConfig } from './config.js';
 import { reportActionFailure, reportLoadFailure, FAILED_ACTIONS, FAILED_LOADS } from './actionFailures.js';
 import { registerUndo, removalConfirmed, restoreRow, UNDO_ACTIONS } from './undo.js';
-import { createCustomListRecord, createdListRevert, deleteCustomListRecord, isListCreationRefusal, SMART_LIST_PREMIUM_CODE } from './customListCreation.js';
-import { isScreenedTextError } from './profileFields.js';
+import { createCustomListRecord, createdListRevert, deleteCustomListRecord, isListCreationRefusal, isListRenameRefusal, sharedListCreationRefusal, SMART_LIST_PREMIUM_CODE } from './customListCreation.js';
 import { LIST_VISIBILITIES, listVisibility, findDuplicateCustomList, listHasTitle, listTitleRow, listItemsWithout, listHoldsOtherTitle } from './customLists.js';
 import { matchesTitle } from './userMedia.js';
 import { curatedListRows } from './curatedLists.js';
@@ -266,7 +265,12 @@ export function useCustomLists(userId, { includeShared = false } = {}) {
     if (!userId || !name?.trim()) return null;
     if (isShared(listId)) {
       const { error } = await supabase.rpc('rename_shared_list', { p_list: listId, p_name: name.trim() });
-      if (error) { console.error('Failed to rename shared list', error); return null; }
+      if (error) {
+        // A refused name has its own message (customListRenameError), not a retry.
+        if (isListRenameRefusal(error)) throw error;
+        console.error('Failed to rename shared list', error);
+        return null;
+      }
       setLists(prev => prev.map(l => l.id === listId ? { ...l, name: name.trim() } : l));
       return { id: listId, name: name.trim() };
     }
@@ -278,9 +282,11 @@ export function useCustomLists(userId, { includeShared = false } = {}) {
       .select()
       .single();
     if (error) {
+      // A name the screening trigger refused is not a fault: the caller shows
+      // its message (customListRenameError) and it is not action_failed.
+      if (isListRenameRefusal(error)) throw error;
       console.error('Failed to rename custom list', error);
-      // A name the screening trigger refused is not a fault.
-      if (!isScreenedTextError(error)) reportActionFailure(FAILED_ACTIONS.CUSTOM_LIST_RENAME, error, { list_id: listId });
+      reportActionFailure(FAILED_ACTIONS.CUSTOM_LIST_RENAME, error, { list_id: listId });
       return null;
     }
     if (data) {
@@ -433,7 +439,14 @@ export function useCustomLists(userId, { includeShared = false } = {}) {
   const createSharedList = useCallback(async (name, memberIds, seedPartnerId = null) => {
     if (!userId || !name?.trim() || !memberIds?.length) return null;
     const { data, error } = await supabase.rpc('create_shared_list', { p_name: name.trim(), p_members: memberIds, p_seed_partner: seedPartnerId });
-    if (error) { console.error('Failed to create shared list', error); return null; }
+    if (error) {
+      // The cap, the 1,000-list ceiling and a refused name come back raw from
+      // the RPC; rethrow them as createList does, for customListCreationError.
+      const refusal = sharedListCreationRefusal(error);
+      if (refusal) throw refusal;
+      console.error('Failed to create shared list', error);
+      return null;
+    }
     await load();
     getConfig().onCustomListChange?.({ list_id: data, action: 'created' });
     return data;

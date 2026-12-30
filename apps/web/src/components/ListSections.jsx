@@ -1,5 +1,5 @@
 import PrivateNote from './PrivateNote.jsx';
-import { customListCreationError, isCustomListLimitError } from '@plot/core/customListCreation.js';
+import { customListCreationError, customListRenameMessage, isCustomListLimitError } from '@plot/core/customListCreation.js';
 import { useContext, useState, useEffect, useRef } from 'react';
 import { SectionFoldContext } from './sectionFold.js';
 import { useApp } from '../hooks/useApp.js';
@@ -791,6 +791,7 @@ export function CustomListSection({ list, visibleItems, count, customLists, type
   const selection = useListSelection();
   const [renaming, setRenaming] = useState(false);
   const [renameValue, setRenameValue] = useState(list.name);
+  const [renameError, setRenameError] = useState(/** @type {string | null} */ (null));
   const [showAdd, setShowAdd] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
 
@@ -803,8 +804,10 @@ export function CustomListSection({ list, visibleItems, count, customLists, type
 
   const submitRename = async () => {
     if (!renameValue.trim()) return;
-    const ok = await renameList(list.id, renameValue);
-    if (ok) setRenaming(false);
+    // A refused name and any other failure both get a message (customListRenameMessage).
+    const message = await customListRenameMessage(renameList, list.id, renameValue);
+    setRenameError(message);
+    if (!message) setRenaming(false);
   };
   const removeSelected = async () => {
     const ids = [...selection.selected];
@@ -814,7 +817,7 @@ export function CustomListSection({ list, visibleItems, count, customLists, type
     batch.offer({ meta: { listName: list.name } });
   };
   const menuItems = [
-    ...(isOwner ? [{ label: 'Rename', onClick: () => { setRenameValue(list.name); setRenaming(true); } }] : []),
+    ...(isOwner ? [{ label: 'Rename', onClick: () => { setRenameValue(list.name); setRenameError(null); setRenaming(true); } }] : []),
     // Adding new people is paused (Watch Together removed).
     ...(shared ? [{ label: COLLABORATIVE_LISTS.addPeoplePaused, disabled: true }] : []),
     // Only the creator sets visibility, shares or deletes; members can leave.
@@ -907,14 +910,15 @@ export function CustomListSection({ list, visibleItems, count, customLists, type
             type="text"
             value={renameValue}
             onChange={e => setRenameValue(e.target.value)}
-            onKeyDown={e => { if (e.key === 'Enter') submitRename(); if (e.key === 'Escape') setRenaming(false); }}
+            onKeyDown={e => { if (e.key === 'Enter') submitRename(); if (e.key === 'Escape') { setRenaming(false); setRenameError(null); } }}
             autoFocus
             aria-label={`Rename ${list.name}`}
           />
           <button className="btn btn-primary btn-sm" onClick={submitRename}>{COMMON.save}</button>
-          <button className="btn btn-text btn-sm" onClick={() => setRenaming(false)}>{COMMON.cancel}</button>
+          <button className="btn btn-text btn-sm" onClick={() => { setRenaming(false); setRenameError(null); }}>{COMMON.cancel}</button>
         </div>
       )}
+      {renaming && renameError && <p className="mylists-rename-error" role="alert">{renameError}</p>}
 
       {allItems.length === 0 ? (
         <Empty onAdd={screenReadOnly ? undefined : () => setShowAdd(true)} addLabel={`Add item to ${list.name}`}>No items yet.</Empty>

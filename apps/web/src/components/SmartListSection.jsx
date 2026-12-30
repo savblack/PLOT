@@ -13,7 +13,7 @@ import { useSmartListSeen } from '@plot/core/useSmartListSeen.js';
 import { normalizeSmartListRules, smartListInRollUp, smartListRollUpEligible } from '@plot/core/smartLists.js';
 import { pickerProviderIds } from '@plot/core/tonightPicker.js';
 import { dateToLocalStr, shortDayMonth } from '@plot/core/date.js';
-import { isSmartListPremiumError } from '@plot/core/customListCreation.js';
+import { customListRenameMessage, isSmartListPremiumError } from '@plot/core/customListCreation.js';
 import { DEFAULT_REGION } from '@plot/core/regions.js';
 import { SMART_LISTS } from '@plot/core/copy/smartLists.js';
 import { CUSTOM_LISTS } from '@plot/core/copy/customLists.js';
@@ -71,6 +71,7 @@ export function SmartListSection({ list, customLists, historyEntries, historyRea
   const [editing, setEditing] = useState(false);
   const [renaming, setRenaming] = useState(false);
   const [renameValue, setRenameValue] = useState(list.name);
+  const [renameError, setRenameError] = useState(/** @type {string | null} */ (null));
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [upgrade, setUpgrade] = useState(false);
   // The roll-up switch shows the new value at once and rolls back if not saved.
@@ -132,8 +133,10 @@ export function SmartListSection({ list, customLists, historyEntries, historyRea
   };
   const submitRename = async () => {
     if (!renameValue.trim()) return;
-    const ok = await customLists.renameList(list.id, renameValue);
-    if (ok) setRenaming(false);
+    // A refused name and any other failure both get a message (customListRenameMessage).
+    const message = await customListRenameMessage(customLists.renameList, list.id, renameValue);
+    setRenameError(message);
+    if (!message) setRenaming(false);
   };
   const saveRules = async (_name, next) => {
     try {
@@ -147,7 +150,7 @@ export function SmartListSection({ list, customLists, historyEntries, historyRea
   };
 
   const menuItems = [
-    { label: 'Rename', onClick: () => { setRenameValue(list.name); setRenaming(true); } },
+    { label: 'Rename', onClick: () => { setRenameValue(list.name); setRenameError(null); setRenaming(true); } },
     { label: SMART_LISTS.editRules, onClick: () => setEditing(true) },
     { label: 'Delete list', onClick: () => setConfirmDelete(true), danger: true },
   ];
@@ -296,14 +299,15 @@ export function SmartListSection({ list, customLists, historyEntries, historyRea
             type="text"
             value={renameValue}
             onChange={e => setRenameValue(e.target.value)}
-            onKeyDown={e => { if (e.key === 'Enter') submitRename(); if (e.key === 'Escape') setRenaming(false); }}
+            onKeyDown={e => { if (e.key === 'Enter') submitRename(); if (e.key === 'Escape') { setRenaming(false); setRenameError(null); } }}
             autoFocus
             aria-label={`Rename ${list.name}`}
           />
           <button className="btn btn-primary btn-sm" onClick={submitRename}>{COMMON.save}</button>
-          <button className="btn btn-text btn-sm" onClick={() => setRenaming(false)}>{COMMON.cancel}</button>
+          <button className="btn btn-text btn-sm" onClick={() => { setRenaming(false); setRenameError(null); }}>{COMMON.cancel}</button>
         </div>
       )}
+      {renaming && renameError && <p className="mylists-rename-error" role="alert">{renameError}</p>}
 
       {rulesLine}
       {body}
