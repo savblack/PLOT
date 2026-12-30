@@ -38,6 +38,10 @@ export const MEDIA_ITEM = {
   removing: 'Removing',
   saveFailed: "Couldn't save. Try again.",
   signedOut: 'Sign in to save this and keep track of it.',
+  // Under the private note box on an item not in the Library yet: the note is
+  // kept on the Library entry, so saving one saves the item too. `status` is
+  // the kind's planned word from statusLabel ("Want to read", "Want to play").
+  noteAddsToLibrary: (status) => `Saving a note also saves this to your Library as ${status}.`,
 
   progressLabel: {
     percent: 'Percent read', minutes: 'Minutes listened', hours: 'Hours played',

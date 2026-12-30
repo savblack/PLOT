@@ -126,16 +126,17 @@ test('descriptionText drops Markdown emphasis marks and keeps the words', () => 
   assert.equal(descriptionText(null), '');
 });
 
-test('itemNoteState: a note needs a saved row, and read-only shows a saved note without editing', () => {
-  assert.deepEqual(itemNoteState(null), { show: false, canEdit: false, note: '' });
-  // A row not yet written (no id) has nothing to hold the note.
-  assert.deepEqual(itemNoteState({ id: null, note: null }), { show: false, canEdit: false, note: '' });
-  assert.deepEqual(itemNoteState({ id: 'row-1', note: null }), { show: true, canEdit: true, note: '' });
-  assert.deepEqual(itemNoteState({ id: 'row-1', note: 'Lent by a friend.' }), { show: true, canEdit: true, note: 'Lent by a friend.' });
-  // Blank is no note.
+test('itemNoteState: a note can be written any time, and read-only shows a saved note without editing', () => {
+  // Not saved yet: the box shows and can be written; saving it adds the item to the library.
+  assert.deepEqual(itemNoteState(null), { show: true, canEdit: true, note: '', addsToLibrary: true });
+  assert.deepEqual(itemNoteState({ id: null, note: null }), { show: true, canEdit: true, note: '', addsToLibrary: true });
+  assert.deepEqual(itemNoteState({ id: 'row-1', note: null }), { show: true, canEdit: true, note: '', addsToLibrary: false });
+  assert.deepEqual(itemNoteState({ id: 'row-1', note: 'Lent by a friend.' }), { show: true, canEdit: true, note: 'Lent by a friend.', addsToLibrary: false });
   assert.equal(itemNoteState({ id: 'row-1', note: '   ' }).note, '');
-  assert.deepEqual(itemNoteState({ id: 'row-1', note: 'Lent by a friend.' }, { readOnly: true }), { show: true, canEdit: false, note: 'Lent by a friend.' });
-  assert.deepEqual(itemNoteState({ id: 'row-1', note: null }, { readOnly: true }), { show: false, canEdit: false, note: '' });
+  // Read-only (the free plan keeps another media): a saved note shows, nothing can be written or added.
+  assert.deepEqual(itemNoteState({ id: 'row-1', note: 'Lent by a friend.' }, { readOnly: true }), { show: true, canEdit: false, note: 'Lent by a friend.', addsToLibrary: false });
+  assert.deepEqual(itemNoteState({ id: 'row-1', note: null }, { readOnly: true }), { show: false, canEdit: false, note: '', addsToLibrary: false });
+  assert.deepEqual(itemNoteState(null, { readOnly: true }), { show: false, canEdit: false, note: '', addsToLibrary: false });
 });
 
 test('a book with a page count asks for the page and stores the percent', async () => {

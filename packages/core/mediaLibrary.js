@@ -314,6 +314,77 @@ export async function updateMediaItem(row, changes = {}, { source = 'library' } 
 }
 
 /**
+ * Write the private note on an item from its own page, whether or not it is
+ * in the library yet. The note lives on the library row (media_library.note,
+ * readable only by its owner), so a note on an item that is not saved creates
+ * the row as 'planned' ("Want to read", "Want to play", ...) with the note in
+ * the same insert. Savannah, 30 Dec 2026: a private note can go on any title
+ * at any time.
+ *
+ * Sends only note (and, for a new row, the same status and unit saveMediaItem
+ * would): never the row's id or owner. If the row exists it is updated; if
+ * not it is created; if two creates race, the safe update runs again.
+ *
+ * Reports `media_item_updated` (`change: note`) when it changed a saved row,
+ * `media_item_saved` (`via: note`) when the note put the item in the library,
+ * and `action_failed` when the write fails. A blank note on an item that is
+ * not saved is nothing to write: it succeeds without a request.
+ *
+ * @param {CatalogResult} item The catalog item (needs its `id` and `kind`).
+ * @param {string|null} note Null or blank clears it.
+ * @param {{ source?: string }} [options]
+ * @returns {Promise<{ ok: boolean, created: boolean, error: any }>}
+ */
+export async function saveMediaItemNote(item, note, { source = 'item_page' } = {}) {
+  if (!item?.id || (note !== null && typeof note !== 'string')) {
+    reportActionFailure(FAILED_ACTIONS.MEDIA_ITEM_UPDATE, null, { kind: 'client_state', source });
+    return { ok: false, created: false, error: new Error('invalid_change') };
+  }
+  const text = typeof note === 'string' && note.trim() ? note : null;
+  const now = new Date().toISOString();
+  const update = () => supabase
+    .from('media_library')
+    .update({ note: text, updated_at: now })
+    .eq('media_item_id', item.id)
+    .select('id')
+    .maybeSingle();
+  const updated = () => {
+    forgetMediaLibrary();
+    reportUpdate({ change: 'note', source });
+    return { ok: true, created: false, error: null };
+  };
+
+  const first = await update();
+  if (first.error) {
+    reportActionFailure(FAILED_ACTIONS.MEDIA_ITEM_UPDATE, first.error, { source, fields: ['note'] });
+    return { ok: false, created: false, error: first.error };
+  }
+  if (first.data) return updated();
+  if (!text) return { ok: true, created: false, error: null };
+
+  const { error: insertError } = await supabase
+    .from('media_library')
+    .insert({ media_item_id: item.id, status: 'planned', progress_unit: PROGRESS_UNITS[item.kind] ?? null, note: text });
+  if (!insertError) {
+    forgetMediaLibrary();
+    try { getConfig().onMediaItemSave?.({ kind: item.kind, status: 'planned', source, via: 'note' }); } catch { /* analytics is best-effort */ }
+    return { ok: true, created: true, error: null };
+  }
+  if (insertError.code !== '23505') {
+    reportActionFailure(FAILED_ACTIONS.MEDIA_ITEM_SAVE, insertError, { source, via: 'note' });
+    return { ok: false, created: false, error: insertError };
+  }
+
+  // Two saves raced and the other created it: the safe update again.
+  const again = await update();
+  if (again.error || !again.data) {
+    reportActionFailure(FAILED_ACTIONS.MEDIA_ITEM_UPDATE, again.error, { source, fields: ['note'] });
+    return { ok: false, created: false, error: again.error || new Error('not_found') };
+  }
+  return updated();
+}
+
+/**
  * Take an item out of the library. Removing one that is already gone is a
  * success: the person wanted it gone and it is.
  * @param {string} libraryId The library row's id, not the catalog item's.

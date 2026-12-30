@@ -235,15 +235,18 @@ export function ratingFromTen(ten) {
 /**
  * The note on a book's, audiobook's, game's, anime's or manga's own page: the
  * library row's `note`, which only its owner can read, worded as the private
- * note on a movie or show. It needs a saved row. While the person's free plan
- * keeps another media the page is read-only: a note already saved still
- * shows, and it cannot be written. Both apps' item pages use this.
+ * note on a movie or show. It can be written at any time (Savannah, 30 Dec
+ * 2026): on an item that is not saved yet, saving the note saves the item as
+ * 'planned', and `addsToLibrary` tells the page to say so. While the person's
+ * free plan keeps another media the page is read-only: a note already saved
+ * still shows, and it cannot be written. Both apps' item pages use this, and
+ * only for a signed-in person.
  * @param {{ id?: string|null, note?: string|null } | null | undefined} row
  * @param {{ readOnly?: boolean }} [options]
- * @returns {{ show: boolean, canEdit: boolean, note: string }}
+ * @returns {{ show: boolean, canEdit: boolean, note: string, addsToLibrary: boolean }}
  */
 export function itemNoteState(row, { readOnly = false } = {}) {
   const saved = Boolean(row?.id);
   const note = saved && typeof row?.note === 'string' && row.note.trim() ? row.note : '';
-  return { show: saved && (!readOnly || Boolean(note)), canEdit: saved && !readOnly, note };
+  return { show: !readOnly || Boolean(note), canEdit: !readOnly, note, addsToLibrary: !saved && !readOnly };
 }

@@ -14,6 +14,7 @@ const { configure } = await import('../../config.js');
 const {
   saveMediaItem, searchCatalog, loadMediaLibrary, lookupCatalogIsbns, updateMediaItem, removeMediaItem, loadCatalogItem,
   loadAlsoAs, loadMediaLibraryStats, loadLibraryRow, LIBRARY_SELECT, loadMediaLibraryShared, forgetMediaLibrary, loadCatalogPicks,
+  saveMediaItemNote,
 } = await import('../../mediaLibrary.js');
 const { progressPercent } = await import('../../mediaShelves.js');
 const { createInMemorySupabase } = await import('../support/inMemorySupabase.js');
@@ -354,4 +355,80 @@ test('loadLibraryRow returns the saved row for one item, or null when it is not 
   assert.deepEqual({ id: row.id, status: row.status, progress_value: row.progress_value }, { id: 'row-1', status: 'in_progress', progress_value: 20 });
   assert.deepEqual(await loadLibraryRow('item-2'), { row: null, error: null });
   assert.deepEqual(await loadLibraryRow(''), { row: null, error: null });
+});
+
+test('a note on an item not in the library saves it as planned with the note, in one insert and one event', async () => {
+  const { client, saves, updates, failures } = setup();
+  const result = await saveMediaItemNote(GAME, 'Lent by a friend.', { source: 'item_page' });
+  assert.deepEqual({ ok: result.ok, created: result.created }, { ok: true, created: true });
+  const rows = client.__db.tables.media_library;
+  assert.equal(rows.length, 1);
+  assert.deepEqual(
+    { media_item_id: rows[0].media_item_id, status: rows[0].status, progress_unit: rows[0].progress_unit, note: rows[0].note },
+    { media_item_id: 'item-2', status: 'planned', progress_unit: 'hours', note: 'Lent by a friend.' },
+  );
+  assert.equal('user_id' in rows[0], false, 'the owner is never sent');
+  assert.deepEqual(saves, [{ kind: 'game', status: 'planned', source: 'item_page', via: 'note' }]);
+  assert.deepEqual(updates, []);
+  assert.equal(failures.length, 0);
+});
+
+test('a note on a saved item changes only its note and fires one media_item_updated', async () => {
+  const { client, saves, updates } = setup();
+  await saveMediaItem(BOOK, 'in_progress');
+  const result = await saveMediaItemNote(BOOK, 'For the book club.');
+  assert.deepEqual({ ok: result.ok, created: result.created }, { ok: true, created: false });
+  const rows = client.__db.tables.media_library;
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].status, 'in_progress', 'the status a person chose is kept');
+  assert.equal(rows[0].note, 'For the book club.');
+  assert.equal(saves.length, 1);
+  assert.deepEqual(updates, [{ change: 'note', source: 'item_page' }]);
+  // Clearing it is the same write with null.
+  assert.equal((await saveMediaItemNote(BOOK, '   ')).ok, true);
+  assert.equal(rows[0].note, null);
+});
+
+test('a blank note on an item not in the library writes nothing and is not a failure', async () => {
+  const { client, saves, updates, failures } = setup();
+  const result = await saveMediaItemNote(BOOK, '  ');
+  assert.deepEqual({ ok: result.ok, created: result.created }, { ok: true, created: false });
+  assert.equal(client.__db.tables.media_library.length, 0);
+  assert.deepEqual([saves.length, updates.length, failures.length], [0, 0, 0]);
+});
+
+test('a note that loses a create race to another device updates the row instead', async () => {
+  const { client, saves, updates, failures } = setup();
+  const from = client.from.bind(client);
+  let raced = false;
+  client.from = (table) => {
+    const query = from(table);
+    const insert = query.insert?.bind(query);
+    if (insert && !raced) {
+      query.insert = (values) => {
+        raced = true;
+        // The other device's save lands first, then this insert hits the unique key.
+        client.__db.tables.media_library.push({ id: 'row-other', media_item_id: values.media_item_id, status: 'finished', note: null });
+        return insert(values);
+      };
+    }
+    return query;
+  };
+  const result = await saveMediaItemNote(BOOK, 'Read it twice.');
+  client.from = from;
+  assert.deepEqual({ ok: result.ok, created: result.created }, { ok: true, created: false });
+  const rows = client.__db.tables.media_library;
+  assert.equal(rows.length, 1);
+  assert.deepEqual({ status: rows[0].status, note: rows[0].note }, { status: 'finished', note: 'Read it twice.' });
+  assert.equal(saves.length, 0);
+  assert.deepEqual(updates, [{ change: 'note', source: 'item_page' }]);
+  assert.equal(failures.length, 0);
+});
+
+test('a note with no catalog id or a non-text note is refused before anything is sent', async () => {
+  const { client, failures } = setup();
+  assert.equal((await saveMediaItemNote({ kind: 'book' }, 'x')).ok, false);
+  assert.equal((await saveMediaItemNote(BOOK, /** @type {any} */ (42))).ok, false);
+  assert.equal(client.__db.tables.media_library.length, 0);
+  assert.deepEqual(failures.map(f => f.action), ['media_item_update', 'media_item_update']);
 });
