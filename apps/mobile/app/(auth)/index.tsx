@@ -931,7 +931,7 @@ export default function AuthScreen() {
         {/* Wordmark at top */}
         <View style={[styles.wordmarkWrap, { paddingTop: insets.top + spacing.xl }]}>
           <PlotWordmark size={52} color={PAPER} />
-          <Text style={styles.tagline}>Your personal movie & TV companion</Text>
+          <Text style={styles.tagline}>{AUTH_PAGE.tagline}</Text>
         </View>
 
         {/* Glass panel */}

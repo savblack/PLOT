@@ -1,7 +1,7 @@
 {
-  "name": "Plot: Your Movie & TV Companion",
+  "name": "Plot: Your Personal Media Library",
   "short_name": "Plot",
-  "description": "The beautiful way to track what you watch. Log, rate, and share your movie and TV taste.",
+  "description": "Your personal media library. Every movie, show, anime, book, manga and game you love, have finished, or want to get to next, in one place.",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#ffffff",

@@ -151,7 +151,7 @@ export const SETTINGS_VIEW = {
 
   shareTaglines: [
     'This is where my evenings and weekends go.',
-    'Everything I love to watch, in one place.',
+    'Everything I love, in one library.',
     'A curated view of my screen time.',
     "Keep up with what I'm watching, on Plot.",
   ],

@@ -9,7 +9,7 @@
 // mirror the change here.
 
 export const FOOTER_PARTIAL = {
-  tagline: ["Everything you've watched.", 'Everything you want to watch.'],
+  tagline: ["Everything you've loved.", 'Everything you want to get to next.'],
   cta: 'Start tracking',
   login: 'Log in',
   columns: {

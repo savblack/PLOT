@@ -53,20 +53,28 @@ they are the ones to argue over. Everything else is read by humans.
 
 | Field | Limit | Value |
 | --- | --- | --- |
-| Name | 30 | `Plot: Movie & TV Tracker` |
-| Subtitle | 30 | `Watchlist, history, releases` |
+| Name | 30 | `Plot: Your Media Library` |
+| Subtitle | 30 | `Track movies, TV, books & more` |
 | Primary category | | Entertainment |
 | Secondary category | | Lifestyle |
-| Keywords | 100 | `watchlist,movie tracker,tv tracker,series,episodes,letterboxd,trakt,streaming,calendar,diary` |
-| Promotional text | 170 | `Everything you've watched and everything you want to watch, in one home. Free streaming alerts for your watchlist, and a calendar of what's coming.` |
+| Keywords | 100 | Changed in App Store Connect on 2026-12-30; copy the saved value here. The old value was `watchlist,movie tracker,tv tracker,series,episodes,letterboxd,trakt,streaming,calendar,diary` |
+| Promotional text | 170 | `Your movies, shows, anime, books and games in one library you curate. See what's coming, where it's streaming, and what to watch, read or play next.` |
 | Support URL | | <https://theplot.tv/support> |
 | Marketing URL | | <https://theplot.tv> |
 | Privacy Policy URL | | <https://theplot.tv/privacy> |
-| Copyright | | `2026 Savannah Black` |
+| Copyright | | `2026 Susumu House` |
 
 Keywords: no spaces after commas, no words already in the name or subtitle
 (Apple indexes those for free), competitor names are allowed as plain words.
 "Plot" alone is not reservable as a name; the suffix is what makes it unique.
+
+**Positioning since 2026-12-30:** Plot is "your personal media library". Name,
+subtitle, promotional text, copyright and the description were changed in App
+Store Connect that day. The table above has the saved values. The description
+below still shows the 2026-12-04 draft except its first line; App Store Connect
+holds the full 30 Dec text (it also leaves out audiobooks, and its import line
+is "Import from Letterboxd, Trakt, IMDb and more."). Copy it in here when
+someone next edits this file.
 
 **Description** (4000 max; this is ~900). Updated 2026-12-04 for the 2 Dec
 cuts: the "Watch with friends" block is gone (follows, public profiles and
@@ -75,7 +83,7 @@ or collaborative lists. **App Store Connect still holds the October text. It
 has to be pasted in by hand; nothing in this repo updates the live listing.**
 
 ```
-Plot is your personal movie and TV companion: for everything you've watched and everything you want to watch, all in one beautiful home.
+Plot is your personal media library: every movie, show, anime, book, manga and game you love, have finished, or want to get to next, kept in one place that's yours.
 
 SAVE IT FOR LATER
 Add any film or series to your watchlist in a tap. Keep custom lists for anything: date nights, comfort rewatches, the whole Nolan back catalogue.

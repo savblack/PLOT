@@ -6,7 +6,7 @@
 export const CHANGELOG_PAGE = {
   meta: {
     title: 'Changelog · Plot',
-    description: 'What is new, improved, and fixed in Plot. Dated release notes for the movie and TV companion.',
+    description: 'What is new, improved, and fixed in Plot. Dated release notes for your personal media library.',
   },
   h1: 'Changelog',
   pageMeta: 'What shipped in Plot, newest first.',

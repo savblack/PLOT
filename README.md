@@ -1,6 +1,6 @@
 # Plot
 
-Plot is a private React/Vite app for discovering and logging movies and TV shows. Public profile sharing is deferred from the first public release while account-visibility rules are still being designed. It uses Supabase for auth, storage, database access, and edge functions, TMDB for media metadata, and PostHog for product analytics.
+Plot is a personal media library: a React/Vite app (plus an iPhone app) for keeping the movies, TV, anime, books, manga and games you love, have finished, or want to get to next. Public profile sharing is deferred from the first public release while account-visibility rules are still being designed. It uses Supabase for auth, storage, database access, and edge functions, TMDB for media metadata, and PostHog for product analytics.
 
 ## Stack
 

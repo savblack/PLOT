@@ -138,7 +138,7 @@ async function profilePage({ request, params }, profilesEnabled) {
     const title = `${name} on Plot`;
     const desc = profile.watchCount
       ? `@${profile.username} has tracked ${profile.watchCount} film${profile.watchCount === 1 ? '' : 's'} & shows on Plot${profile.followers ? `, with ${profile.followers} follower${profile.followers === 1 ? '' : 's'}` : ''}. See their taste.`
-      : `See what @${profile.username} is watching: their film & TV taste on Plot.`;
+      : `See what @${profile.username} is watching, reading and playing on Plot.`;
     // The branded profile card: avatar, name, stats — see _lib/og-card.js.
     const image = ogCard(host, { u: profile.username });
     const url = `https://${host}/u/${encodeURIComponent(profile.username)}`;

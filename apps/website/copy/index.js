@@ -6,16 +6,16 @@
 // is long and sections don't share much vocabulary.
 
 export const META = {
-  title: 'Plot · Movie & TV Tracker',
-  description: "Plot is your personal movie and TV companion: for everything you've watched and everything you want to watch, all in one beautiful home.",
-  ogImageAlt: 'Plot: your movie & TV companion',
+  title: 'Plot · Your Personal Media Library',
+  description: "Plot is your personal media library: every movie, show, anime, book, manga and game you love, have finished, or want to get to next, kept in one place that's yours.",
+  ogImageAlt: 'Plot: your personal media library',
 };
 
 export const HERO = {
-  headline: 'Always know what to watch.',
-  sub: 'Every movie and show you’ve seen, saved, or can’t wait for. Finally in one place.',
+  headline: 'Your personal media library.',
+  sub: 'Every movie, show, anime, book, manga and game you love, have finished, or can’t wait for. Kept in one place that’s yours.',
   cta: 'Start tracking',
-  note: 'Free to start. Your watchlist starts here.',
+  note: 'Free to start. Your library starts here.',
   // Try before sign-up (js/try-list.js), shown instead of the two lines above
   // for everyone since 2026-12-13. The two above remain as the fallback.
   tryList: {

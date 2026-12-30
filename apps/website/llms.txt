@@ -1,6 +1,6 @@
 # Plot
 
-Plot is a movie and television companion for tracking what you watch, keeping a watchlist, writing private notes and ratings, and deciding what to watch next.
+Plot is a personal media library for movies, TV, anime, books, manga and games: tracking what you watch, read and play, keeping a watchlist, writing private notes and ratings, and deciding what to start next.
 
 The public website explains Plot and its plans. The web app at https://app.theplot.tv is where signed-in members keep their watch history, lists and watchlist.
 

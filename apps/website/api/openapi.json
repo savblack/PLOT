@@ -4,7 +4,7 @@
     "title": "Plot public API",
     "version": "1.0.0",
     "summary": "The endpoints theplot.tv serves to anyone, without an account.",
-    "description": "Plot is a film and television companion. This description covers the only endpoints theplot.tv offers publicly: newsletter and waitlist signup, and a health check for them. There is no public API for member data. Watch history, lists, ratings and private notes are reachable only through an authenticated session in the Plot app, and no part of this API exposes them.",
+    "description": "Plot is a personal media library. This description covers the only endpoints theplot.tv offers publicly: newsletter and waitlist signup, and a health check for them. There is no public API for member data. Watch history, lists, ratings and private notes are reachable only through an authenticated session in the Plot app, and no part of this API exposes them.",
     "contact": {
       "name": "Plot",
       "url": "https://theplot.tv/about.html"

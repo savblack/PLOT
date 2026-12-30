@@ -9,8 +9,8 @@
 
 export const ABOUT_PAGE = {
   meta: {
-    title: "About Plot: the free movie & TV companion built by one person",
-    description: "Plot is a free movie and TV companion built by a solo developer. Track what you watch, never miss a release, and pick what to watch tonight. Premium from $2 a month.",
+    title: "About Plot: the free personal media library built by one person",
+    description: "Plot is a free personal media library built by a solo developer. Keep movies, TV, anime, books and games in one place, never miss a release, and pick what to watch tonight. Premium from $2 a month.",
   },
   pageLabel: "About",
   h1: "About Plot",

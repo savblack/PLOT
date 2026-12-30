@@ -1,6 +1,6 @@
 # Plot public API
 
-Plot is a film and television companion for tracking what you watch. Almost all of
+Plot is a personal media library for tracking what you watch, read and play. Almost all of
 it lives behind a member's own account. This page covers the small part that
 theplot.tv serves to anyone, with no account and no key.
 

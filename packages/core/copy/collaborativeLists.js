@@ -100,7 +100,7 @@ export const COLLABORATIVE_LISTS = Object.freeze({
   landing: {
     title: (owner) => `${owner} invited you to a list`,
     body: 'Join to add titles and see what everyone else has added. It’s free.',
-    bodyNew: (owner) => `Plot keeps track of what you watch. Join for free and add your ideas to ${owner}’s list.`,
+    bodyNew: (owner) => `Plot is a personal media library for everything you watch, read and play. Join for free and add your ideas to ${owner}’s list.`,
     join: 'Join list',
     joinNote: (owner) => `Joining doesn’t follow ${owner}. You can leave the list any time.`,
     ownerTitle: 'This is your list’s invite link',

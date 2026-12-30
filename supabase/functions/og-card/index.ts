@@ -345,7 +345,7 @@ function listCard(list: Awaited<ReturnType<typeof loadList>>) {
 // ── Title card: backdrop + gradient scrim + display title + DM Sans meta ──
 function titleCard(t: Title | null) {
   const title = t && t.title ? t.title : 'Plot';
-  const metaBits = t ? [t.year, t.type === 'tv' ? 'Series' : 'Movie'].filter(Boolean).join('   ·   ') : 'Your film & TV companion';
+  const metaBits = t ? [t.year, t.type === 'tv' ? 'Series' : 'Movie'].filter(Boolean).join('   ·   ') : 'Your personal media library';
   const n = title.length;
   const titleSize = n <= 15 ? 106 : n <= 24 ? 86 : n <= 36 ? 70 : 58;
   return h('div', { style: { width: '100%', height: '100%', display: 'flex', position: 'relative', background: '#0b0a0e', color: '#f0efe8', fontFamily: 'Gabarito', fontWeight: 700 } },
@@ -416,7 +416,7 @@ function profileCard(profile: Awaited<ReturnType<typeof loadProfile>>) {
   if (!profile) {
     return h('div', { style: { width: '100%', height: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', background: BG, color: '#fafafa', fontFamily: 'Gabarito', fontWeight: 700 } },
       h('div', { style: { display: 'flex' } }, wordmark(120, '#fafafa')),
-      h('div', { style: { display: 'flex', fontSize: 36, color: MUTED, marginTop: 10 } }, 'Your film & TV companion'),
+      h('div', { style: { display: 'flex', fontSize: 36, color: MUTED, marginTop: 10 } }, 'Your personal media library'),
     );
   }
 
