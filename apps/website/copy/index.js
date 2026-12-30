@@ -70,7 +70,7 @@ export const MEMORIES = {
 // Never miss a drop: the "Coming up" card fills from /api/discover movie/upcoming.
 export const DROPS = {
   headline: 'Every release date, in one place.',
-  body: 'Save what you’re waiting for and Plot tells you when it’s out, in theaters or streaming.',
+  body: 'Save what you’re waiting for and Plot notifies you the day it’s out, in theaters or streaming.',
   note: 'Premium puts them in the calendar you already use.',
   cardTitle: 'Coming up',
   cardSub: 'From your watchlist',

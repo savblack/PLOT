@@ -28,3 +28,18 @@
 - "Start tracking" is still the label in the footer and on other pages.
 - Figma annotation 1 still suggests the old headline; left as written.
 - Figma still shows audiobook screens and labels in app designs and lower concept sections.
+
+## Second pass, 2026-12-30: every annotation on the Figma "Website" page (38)
+
+**In everyday words:** all 38 notes on the Website page were checked against the live site. Most were already handled, in the live site or in the design. Two more small site changes were made: the footer links are easier to tap on phones, and the release-dates line now says Plot notifies you on the day. 34 notes were removed from Figma; 4 are left for Savannah.
+
+- Site: `apps/website/_partials/footer.css` (44px tap targets on touch for footer and legal links, regenerated with `pnpm run footer` into every page and both `footer.generated.ts`), `apps/website/index.html` and `copy/index.js` ("Plot notifies you the day it's out"; the in-app alert is `movie-release-notifications`).
+- Figma text: homepage mock button "Search" (176:796), footer button 14px (165:10), trial and free-plan wording (226:864, 226:815), privacy cookies paragraph matched to live (172:596).
+- Checks: `pnpm run check`, `footer:check`, `csp:check` pass; `pnpm run edge:check` pass (38 functions, run outside the sandbox because it writes to /tmp).
+- Merging redeploys `title-page` and `marketing-feed` (their footer copies changed). Watch the Supabase deploy run.
+
+Annotations left in Figma, each needs Savannah:
+- 170:274 TV page providers: should "Watch on <service>" be the main action over "Save to your Plot"?
+- 172:596 Privacy: a legal read of the analytics wording.
+- 174:408 What's On: the mock's sample dates look stale; the live feed is automatic.
+- 226:693 "Also as" tiles: needs real cover art.
