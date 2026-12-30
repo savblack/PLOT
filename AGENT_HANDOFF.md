@@ -27,7 +27,7 @@
 ## Not done, for Savannah to decide
 - "Start tracking" is still the label in the footer and on other pages.
 - Figma annotation 1 still suggests the old headline; left as written.
-- Figma still shows audiobook screens and labels in app designs and lower concept sections.
+- Decided 2026-12-30 (Savannah): audiobook wording in the Figma designs stays, because audiobooks are being worked on. Nothing to do.
 
 ## Second pass, 2026-12-30: every annotation on the Figma "Website" page (38)
 
