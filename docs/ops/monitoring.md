@@ -199,7 +199,7 @@ failure here shows nowhere until that check is back.
 | Job | What it does | When (UTC) | If it fails |
 |---|---|---|---|
 | `new-episode-notifications` | Creates "new episode" alerts for shows people follow. | Daily 10:00 | Nothing |
-| `new-episode-evening` | Creates the same alerts that night for HBO shows on HBO Max (US and Australia). | Daily 04:30 | Nothing. The 10:00 run announces them instead. |
+| `new-episode-evening` | Creates the same alerts that night for HBO shows on HBO Max and Disney+ originals (US and Australia). | Daily 04:30 | Nothing. The 10:00 run announces them instead. |
 | `movie-release-notifications` | Creates movie release alerts. | Daily 21:45 | Nothing |
 | `streaming-arrival-alerts` | Creates "now streaming" alerts. | Daily 22:15 | Nothing |
 | `news-refresh` | Collects headlines for the Home news shelf. | Daily at 21:50 UTC | Nothing |

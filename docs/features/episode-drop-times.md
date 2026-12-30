@@ -100,9 +100,19 @@ nobody gets one episode twice.
 **Why these three services.** Netflix publishes its time (12:00 a.m. Pacific, worldwide).
 Apple TV releases the evening before the listed date and Prime Video at midnight Pacific or
 the evening before, so both are out by the rule's moment. HBO Max releases in the US evening
-of the listed date, after the run, and has its own evening run (below). Disney+ publishes no
-usual release time, and Paramount+, Hulu, Peacock, Stan and Binge have none published by the
-service, so they stay next-day: no rule is built on a guess.
+of the listed date, after the run, and has its own evening run (below), which Disney+
+originals share. Hulu's FX shows come out at 9 p.m. Pacific by Disney's own schedule, after
+both runs. Paramount+, Peacock, Stan and Binge have no release time published by the
+service. Those stay next-day: no rule is built on a guess.
+
+**Reality shows, as batches only.** TMDB types a live tennis event and a pre-recorded dating
+show the same way, so reality was left out. A drop of two or more episodes on one date is
+not a broadcast, so a Reality show on the three services now gets the same-day alert on a
+date it drops a batch (`batchService`, `BATCH_MIN_EPISODES`). Checked on 30 Dec 2026: six
+live shows (Six Kings Slam, Dinner Time Live, Star Search, Pop the Balloon LIVE, Good
+Morning STARTO, Dancing with the Stars; about 70 episodes) never have two episodes on one
+date, and 16 of 18 recent reality seasons on Netflix and Prime Video came in batches. A
+single reality episode (a weekly show, a finale, a live reunion) stays next-day.
 
 **What the live data showed (30 Dec 2026).**
 
@@ -158,6 +168,19 @@ Australia.
 different dates), the next day's ordinary pass can key a multi-episode drop on a different
 first episode, and a follower who already had the same-day alert gets a second one. The
 reviewer rated it low; nothing guards it.
+
+**Disney+ joins the evening run.** Disney publishes a monthly schedule
+(press.disneyplus.com, "Next on Disney+") that prints a time only on the exceptions. In
+April, May, September, October and December 2026 every timed Disney+ Original was at 6 p.m.
+Pacific (Daredevil: Born Again, The Punisher special); the rest have no time and are out
+earlier in the day. TMDB dates the 6 p.m. episodes on that US day (all of Daredevil: Born
+Again season 2 checked), and the Australian press gives the same instant, 1 p.m. AEDT the
+next day. So a show whose only TMDB network is Disney+ is announced by the evening run, two
+and a quarter hours after the latest listed time. A show with Hulu beside Disney+ (Percy
+Jackson) is not, and neither is anything typed Reality or Talk: the same schedule has a
+reality show at 10 p.m. Pacific and live shows at their own times. Not done: the morning
+alert for Disney+'s untimed releases. Their usual hour is not printed anywhere official, and
+a 6 p.m. show cannot be told from them without reading that schedule every month.
 
 **The evening run, for HBO Max (30 Dec 2026).** HBO Max puts an HBO episode up as it starts
 on HBO's US East Coast feed, in the US and in Australia (the service's own help pages for

@@ -19,8 +19,15 @@
 //     talk shows go out when they happen, not at the service's usual time, and
 //     TMDB types those Reality, Talk Show or News. On 30 Dec 2026 a live run of
 //     this rule would otherwise have announced a tennis event and a daily
-//     morning show at midnight Pacific. Pre-recorded reality is lost with them:
-//     TMDB cannot tell it from live.
+//     morning show at midnight Pacific. TMDB cannot tell pre-recorded reality
+//     from live by its type, so a Reality show qualifies only when it drops
+//     TWO OR MORE episodes on the date (batchService below): a batch is not a
+//     broadcast. Checked on 30 Dec 2026: every live show found (Six Kings Slam,
+//     Dinner Time Live, Star Search, Pop the Balloon LIVE, Good Morning STARTO,
+//     Dancing with the Stars; about 70 episodes) has one episode per day, and
+//     16 of 18 recent reality seasons on Netflix and Prime Video came in
+//     batches. A single reality episode (a weekly show, a finale, a live
+//     reunion) keeps the next-day alert.
 //  2. The service's release moment for that date has passed, with a margin.
 //     All three release at or before 12:00 a.m. US Pacific on the listed date,
 //     at the same instant worldwide:
@@ -35,14 +42,14 @@
 //     follower's own country. A show the service does not carry there stays
 //     next-day for that person.
 //
-// HBO Max is the evening case (the second half of this file): its episodes go
-// out in the US evening of the listed date, after the daily run, so a second,
-// small run announces them that night.
+// HBO Max and Disney+ are the evening cases (the second half of this file):
+// their episodes can go out in the US evening of the listed date, after the
+// daily run, so a second, small run announces them that night.
 //
 // Left out on purpose, so they stay next-day until there is evidence:
-//   Disney+ publishes no usual release time. Paramount+, Hulu, Peacock, Stan
-//   and Binge have no release time published by the service itself, or none at
-//   all. No rule is built on a guess.
+//   Hulu: Disney's own schedule lists FX shows there at 9 p.m. Pacific, after
+//   the evening run. Paramount+, Peacock, Stan and Binge have no release time
+//   published by the service itself, or none at all. No rule is built on a guess.
 //
 // Known gap, not solvable from any source found (docs/features/episode-drop-times.md,
 // "Same-day alerts"): a one-off release later than the service's usual time,
@@ -70,15 +77,19 @@ export const RELEASE_MARGIN_MINUTES = 45;
 const isDay = (v: unknown): v is string => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v);
 
 const RELEASED_ON_SCHEDULE = new Set(['scripted', 'miniseries', 'documentary']);
+/** Released on schedule only when several episodes arrive at once (rule 1). */
+const RELEASED_IN_BATCHES = new Set(['reality']);
+/** Fewest episodes on one date that count as a batch. */
+export const BATCH_MIN_EPISODES = 2;
 const GOES_OUT_LIVE = /^(talk|news)$/i;
 
 type ShowRecord = { networks?: unknown; type?: unknown; genres?: unknown } | null | undefined;
 
-/** A show's network names when it is a kind released on a schedule rather than live; null otherwise. */
-function scheduledNetworks(show: ShowRecord): string[] | null {
+/** A show's network names when its TMDB type is one of `kinds` and it is not talk or news; null otherwise. */
+function scheduledNetworks(show: ShowRecord, kinds = RELEASED_ON_SCHEDULE): string[] | null {
   const networks = show?.networks;
   if (!Array.isArray(networks) || !networks.length) return null;
-  if (typeof show?.type !== 'string' || !RELEASED_ON_SCHEDULE.has(show.type.trim().toLowerCase())) return null;
+  if (typeof show?.type !== 'string' || !kinds.has(show.type.trim().toLowerCase())) return null;
   const genres = Array.isArray(show.genres) ? show.genres : [];
   if (genres.some(g => typeof (g as { name?: unknown } | null)?.name === 'string' && GOES_OUT_LIVE.test((g as { name: string }).name.trim()))) return null;
   const names = networks.map(n => (n as { name?: unknown } | null)?.name);
@@ -92,7 +103,18 @@ function scheduledNetworks(show: ShowRecord): string[] | null {
  * on the service's schedule rather than live, qualifies (rule 1 above).
  */
 export function sameDayService(show: ShowRecord): SameDayService | null {
-  const names = scheduledNetworks(show);
+  return serviceOf(scheduledNetworks(show));
+}
+
+/**
+ * The same, for a Reality show: the service applies only to a date on which
+ * the show drops BATCH_MIN_EPISODES or more (the caller checks the count).
+ */
+export function batchService(show: ShowRecord): SameDayService | null {
+  return serviceOf(scheduledNetworks(show, RELEASED_IN_BATCHES));
+}
+
+function serviceOf(names: string[] | null): SameDayService | null {
   if (!names || names.length !== 1) return null;
   const key = (Object.keys(SERVICES) as SameDayService[]).find(k => SERVICES[k].network.test(names[0]));
   return key ?? null;
@@ -187,59 +209,89 @@ export function sameDayBlock(
   return { airDate: today, season, firstEpisode, count: Math.max(...numbers) - firstEpisode + 1 };
 }
 
-// ── The evening run: HBO Max ────────────────────────────────────────────────
+// ── The evening run: HBO Max and Disney+ ────────────────────────────────────
 //
-// HBO Max puts an HBO episode up as it starts on HBO's US East Coast feed, on
-// the listed date, in the US and in Australia alike (HBO Max's own help pages
-// for both countries, read 30 Dec 2026). That is the US evening: after the
-// daily run, and the reason these episodes used to wait for the next one.
+// Two services whose episodes can come out in the US evening of the listed
+// date: after the daily run, which is why these used to wait for the next one.
 //
-// So the daily run only NOTES which followed HBO shows have an episode dated
-// today (episode_evening_due), and a second run that night announces them once
-// EVENING_RELEASED has passed. That run asks TMDB about the noted shows only.
+//   HBO Max  puts an HBO episode up as it starts on HBO's US East Coast feed,
+//            in the US and in Australia alike (HBO Max's own help pages for
+//            both countries, read 30 Dec 2026). HBO's scripted evening starts
+//            between 8 and 11 p.m. Eastern.
+//   Disney+  releases its originals either early on the listed date or at
+//            6 p.m. Pacific on it, at the same instant worldwide. Disney's own
+//            monthly schedule (press.disneyplus.com, "Next on Disney+") prints
+//            a time only on the exceptions: in April, May, September, October
+//            and December 2026 every timed Disney+ Original was at 6 p.m.
+//            Pacific (Daredevil: Born Again, The Punisher special). TMDB dates
+//            those episodes on that US day (checked: all of Daredevil: Born
+//            Again season 2), and the Australian press gives the same instant
+//            (1 p.m. AEDT the next day).
+//
+// So the daily run only NOTES which followed shows of these two have an episode
+// dated today (episode_evening_due), and a second run that night announces them
+// once EVENING_RELEASED has passed. That run asks TMDB about the noted shows only.
 //
 // An episode is announced by the evening run only when ALL of these hold:
 //
-//  1. Every network TMDB lists for the show is HBO's own (HBO, HBO Max, Max).
-//     More than one is allowed here, unlike above, because TMDB lists the
-//     renamed service twice for one show (seen: "Max" beside "HBO Max"). A
-//     network outside the family (BBC One beside HBO, Crave) means the release
-//     follows someone else's schedule. The same kinds of show as above only:
-//     no talk, news, sport or reality.
-//  2. It is past 11:15 p.m. US Eastern on the listed date. HBO's scripted
-//     evening starts between 8 and 11 p.m. Eastern; the time is not in TMDB,
-//     so the rule waits for the latest of them rather than guess per show.
-//  3. TMDB's streaming data lists HBO Max itself for the show in the follower's
-//     country, and that country is one where the service's own page was read:
-//     the US and Australia. (The Gilded Age is on Paramount+ in Australia and
-//     Hacks on Stan: those followers keep the next-day alert.) Other countries
-//     keep the next-day alert until their release time is checked too.
+//  1. Every network TMDB lists for the show belongs to ONE of the two services.
+//     For HBO that is HBO, HBO Max or Max, and more than one is allowed,
+//     because TMDB lists the renamed service twice for one show (seen: "Max"
+//     beside "HBO Max"). For Disney+ it is Disney+ alone. A network outside
+//     the family means the release follows someone else's schedule: BBC One
+//     beside HBO; Crave; Hulu beside Disney+ (Percy Jackson), and Hulu's FX
+//     shows come out at 9 p.m. Pacific, after this run. The same kinds of show
+//     as above only: no talk, news, sport or reality (Disney's schedule has a
+//     reality show at 10 p.m. Pacific and live shows at their own times).
+//  2. It is past 11:15 p.m. US Eastern (8:15 p.m. Pacific) on the listed date.
+//     The start time is not in TMDB, so the rule waits for the latest of them
+//     rather than guess per show.
+//  3. TMDB's streaming data lists the service itself for the show in the
+//     follower's country, and that country is the US or Australia, the two
+//     whose release time was checked. (The Gilded Age is on Paramount+ in
+//     Australia and Hacks on Stan: those followers keep the next-day alert.)
+//     Other countries keep the next-day alert until theirs is checked too.
 //
-// Not covered: a show whose episodes go up earlier in the day (some made for
-// HBO Max do, at midnight Pacific) is still announced in the evening. Later
-// than it could be, never before it is out.
+// Not covered: a show whose episodes go up earlier in the day (Disney+'s
+// untimed releases, some made for HBO Max) is still announced in the evening.
+// Later than it could be, never before it is out.
 
-const EVENING_NETWORK = /^(hbo|hbo max|max)$/i;
-const EVENING_PROVIDER = /^hbo max$/i;
-/** Countries whose HBO Max release time was read from the service's own page. */
+type EveningService = 'hbo' | 'disney';
+const EVENING: Record<EveningService, { network: RegExp; provider: RegExp }> = {
+  hbo: { network: /^(hbo|hbo max|max)$/i, provider: /^hbo max$/i },
+  // TMDB names the network "Disney+" and the streaming service "Disney Plus".
+  disney: { network: /^disney\+$/i, provider: /^disney (plus|\+)$/i },
+};
+/** Countries whose release time on these services was checked. */
 const EVENING_REGIONS = new Set(['US', 'AU']);
 const EVENING_ZONE = 'America/New_York';
 /** 11:15 p.m., in minutes after midnight. */
 const EVENING_RELEASED = 23 * 60 + 15;
 
-/** True for a show the evening run may announce (rule 1). */
-export function eveningShow(show: ShowRecord): boolean {
+function eveningService(show: ShowRecord): EveningService | null {
   const names = scheduledNetworks(show);
-  return !!names && names.every(name => EVENING_NETWORK.test(name));
+  if (!names) return null;
+  const key = (Object.keys(EVENING) as EveningService[]).find(k => names.every(name => EVENING[k].network.test(name)));
+  return key ?? null;
 }
 
-/** True once an HBO episode dated `airDate` is on HBO Max (rule 2). */
+/** True for a show the evening run may announce (rule 1). */
+export function eveningShow(show: ShowRecord): boolean {
+  return eveningService(show) !== null;
+}
+
+/** True once an episode dated `airDate` is out on an evening service (rule 2). */
 export function eveningReleasedBy(airDate: string, now: Date): boolean {
   const instant = wallInstant(airDate, EVENING_RELEASED, EVENING_ZONE);
   return !!instant && now.getTime() >= instant.getTime();
 }
 
-/** The checked countries where TMDB lists HBO Max for this show (rule 3). */
-export function eveningRegions(providers: unknown): Set<string> {
-  return new Set([...regionsListing(providers, EVENING_PROVIDER)].filter(region => EVENING_REGIONS.has(region)));
+/**
+ * The checked countries where TMDB lists the show's own evening service for it
+ * (rule 3). `show` is TMDB's /tv/{id} record with `watch/providers` appended.
+ */
+export function eveningRegions(show: (NonNullable<ShowRecord> & { 'watch/providers'?: unknown }) | null | undefined): Set<string> {
+  const service = eveningService(show);
+  if (!service) return new Set();
+  return new Set([...regionsListing(show?.['watch/providers'], EVENING[service].provider)].filter(region => EVENING_REGIONS.has(region)));
 }

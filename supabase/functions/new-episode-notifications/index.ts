@@ -10,20 +10,20 @@
  *
  * The exception is the same-day pass (30 Dec 2026, _shared/episodeSameDay.ts):
  * an episode of a scripted or documentary show dated today on Netflix, Apple TV
- * or Prime Video is announced
+ * or Prime Video (or two or more episodes of a reality show there) is announced
  * today, to followers in a country where TMDB lists that service for the show,
  * once the service's release moment (midnight US Pacific) has passed. Everyone
  * else gets it from the ordinary pass tomorrow; the unique key means nobody
  * gets it twice. Set the EPISODE_SAME_DAY secret to "off" to stop the pass
  * without a deploy.
  *
- * The evening run (30 Dec 2026): HBO Max puts an HBO episode up in the US
- * evening of its date, after this run. So this run notes the followed HBO shows
- * with an episode dated today in episode_evening_due, and a second call that
+ * The evening run (30 Dec 2026): HBO Max and Disney+ can put an episode up in
+ * the US evening of its date, after this run. So this run notes their followed
+ * shows with an episode dated today in episode_evening_due, and a second call that
  * night, POST {"pass": "evening"} at 04:30 UTC (run_new_episode_evening, which
  * calls only when that list has a row for the date), asks
  * TMDB about those shows only and announces them to followers in the US and
- * Australia where HBO Max has the show. Everyone else, and anything that run
+ * Australia where that service has the show. Everyone else, and anything that run
  * misses, is covered by this run the next morning as before.
  *
  * Runs at 10:00 UTC (was 12:00 until 30 Dec 2026): two hours after a midnight
@@ -69,7 +69,7 @@ import {
   airedBlock, airedLookup, previousSeasonBlock, seasonBeganAfter, type AiredBlock, type TmdbEpisode,
 } from '../_shared/newEpisodeAired.ts';
 import {
-  eveningRegions, eveningReleasedBy, eveningShow, regionsCarrying, releasedBy, sameDayBlock, sameDayService, seasonAiringOn,
+  BATCH_MIN_EPISODES, batchService, eveningRegions, eveningReleasedBy, eveningShow, regionsCarrying, releasedBy, sameDayBlock, sameDayService, seasonAiringOn,
 } from '../_shared/episodeSameDay.ts';
 import { skipReason, type Follower, type SkipReason } from '../_shared/newEpisodeRecipients.ts';
 import { followersByShow, markAlertsOff, markDnf, markMuted } from '../_shared/newEpisodeFollowers.ts';
@@ -140,13 +140,12 @@ const tmdbGet = (path: string, key: string): Promise<Record<string, unknown>> =>
 /** An episode dated today that is already out, and the countries it is out in. */
 type SameDay = Aired & { regions: Set<string> };
 
-/** `eveningDue`: an HBO show with an episode dated today, for tonight's evening run. */
+/** `eveningDue`: an HBO or Disney+ show with an episode dated today, for tonight's evening run. */
 type Checked = { aired: Aired | null; sameDay: SameDay | null; eveningDue: boolean };
 
-// The evening run's list. Not in the generated types until production has the
-// table (20261230110000), so it is read through an untyped client.
-type DueRow = { tmdb_id: number; air_date: string };
-const dueTable = (db: Db) => (db as unknown as SupabaseClient).from('episode_evening_due');
+// The evening run's list (20261230110000).
+type DueRow = Database['public']['Tables']['episode_evening_due']['Insert'];
+const dueTable = (db: Db) => db.from('episode_evening_due');
 
 /**
  * `aired`: the show's newest episode dated in [since, until], widened to the
@@ -183,7 +182,9 @@ async function checkShow(
   };
 
   let sameDay: SameDay | null = null;
-  const service = sameDayOn ? sameDayService(show) : null;
+  // A reality show counts only on a day it drops several episodes at once.
+  const always = sameDayOn ? sameDayService(show) : null;
+  const service = always ?? (sameDayOn ? batchService(show) : null);
   if (service && releasedBy(today, now)) {
     const season = seasonAiringOn(last, next, today);
     const regions = season === null ? new Set<string>() : regionsCarrying(show['watch/providers'], service);
@@ -193,7 +194,7 @@ async function checkShow(
       // often needs no season list at all. The failed read is not reused.
       try {
         const block = sameDayBlock(season, await seasonEpisodes(season), today);
-        if (block) sameDay = { ...named, ...block, regions };
+        if (block && (always || block.count >= BATCH_MIN_EPISODES)) sameDay = { ...named, ...block, regions };
       } catch (err) {
         seasons.delete(season);
         reportError('new-episode-notifications', err);
@@ -215,7 +216,7 @@ async function checkShow(
 async function checkEvening(tmdbId: number, airDate: string, key: string): Promise<SameDay | null> {
   const show = await tmdbGet(`/tv/${tmdbId}?append_to_response=watch/providers`, key);
   if (!eveningShow(show)) return null;
-  const regions = eveningRegions(show['watch/providers']);
+  const regions = eveningRegions(show);
   const season = seasonAiringOn(
     show.last_episode_to_air as TmdbEpisode | null | undefined,
     show.next_episode_to_air as TmdbEpisode | null | undefined, airDate);
@@ -285,7 +286,7 @@ async function eveningRun(db: Db, now: Date, dryRun: boolean, tmdbKey: string): 
     reportError('new-episode-notifications', 'evening list read failed:', dueError);
     return json({ ...base, ok: false, error: 'Could not read the evening list' }, 500);
   }
-  const ids = [...new Set(((due ?? []) as Pick<DueRow, 'tmdb_id'>[]).map(row => row.tmdb_id))];
+  const ids = [...new Set((due ?? []).map(row => row.tmdb_id))];
 
   let failures = 0;
   const shows = (await mapWithConcurrency(ids, TMDB_CONCURRENCY, async (id) => {
@@ -515,7 +516,7 @@ Deno.serve(async (req) => {
       // Names only in a dry run, to check the pass against what is really out.
       ...(dryRun ? { titles: sameDayShows.map(titleLine) } : {}),
     },
-    // Followed HBO shows with an episode dated today, left for tonight's run.
+    // Followed HBO and Disney+ shows with an episode dated today, left for tonight's run.
     evening_due: { shows: eveningDue.length, noted: eveningNoted },
     tmdb_failures: failures,
     skipped,

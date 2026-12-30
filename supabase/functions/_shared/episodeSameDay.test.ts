@@ -1,7 +1,7 @@
 // Same-day episode alerts: when an episode dated today is certainly out.
 import { assertEquals } from 'jsr:@std/assert@1';
 import {
-  eveningRegions, eveningReleasedBy, eveningShow, regionsCarrying, releasedBy, releaseInstant, sameDayBlock, sameDayService, seasonAiringOn,
+  BATCH_MIN_EPISODES, batchService, eveningRegions, eveningReleasedBy, eveningShow, regionsCarrying, releasedBy, releaseInstant, sameDayBlock, sameDayService, seasonAiringOn,
 } from './episodeSameDay.ts';
 import type { TmdbEpisode } from './newEpisodeAired.ts';
 
@@ -101,7 +101,16 @@ Deno.test('a same-day drop of several episodes is one block', () => {
   assertEquals(sameDayBlock(2, undefined, today), null);
 });
 
-Deno.test('the evening run takes a show only when every network is HBO\'s own', () => {
+Deno.test('the evening run takes a show only when every network is one evening service\'s own', () => {
+  assertEquals(eveningShow(show(['Disney+'])), true);
+  assertEquals(eveningShow(show(['Disney+'], 'Miniseries')), true);
+  // Hulu's FX shows come out at 9 p.m. Pacific, after the evening run.
+  assertEquals(eveningShow(show(['Hulu', 'Disney+'])), false);
+  assertEquals(eveningShow(show(['Hulu'])), false);
+  // Two services at once is neither's schedule.
+  assertEquals(eveningShow(show(['HBO', 'Disney+'])), false);
+  assertEquals(eveningShow(show(['Disney+ Hotstar'])), false);
+  assertEquals(eveningShow(show(['Disney+'], 'Reality', ['Reality'])), false);
   assertEquals(eveningShow(show(['HBO'])), true);
   // TMDB lists the renamed service more than once for one show.
   assertEquals(eveningShow(show(['Max', 'HBO Max'])), true);
@@ -135,7 +144,9 @@ Deno.test('an HBO episode is out from 11:15 p.m. US Eastern on its date', () => 
   assertEquals(eveningReleasedBy('soon', new Date('2026-07-13T03:15:00Z')), false);
 });
 
-Deno.test('the evening run reaches only the US and Australia, and only where HBO Max itself has the show', () => {
+Deno.test('the evening run reaches only the US and Australia, and only where the service itself has the show', () => {
+  const hbo = (providers: unknown) => ({ ...show(['HBO']), 'watch/providers': providers });
+  const disney = (providers: unknown) => ({ ...show(['Disney+']), 'watch/providers': providers });
   const providers = {
     results: {
       US: { flatrate: [{ provider_name: 'HBO Max Amazon Channel' }, { provider_name: 'HBO Max' }] },
@@ -144,10 +155,34 @@ Deno.test('the evening run reaches only the US and Australia, and only where HBO
       NL: { flatrate: [{ provider_name: 'HBO Max' }] },
     },
   };
-  assertEquals([...eveningRegions(providers)].sort(), ['AU', 'US']);
+  assertEquals([...eveningRegions(hbo(providers))].sort(), ['AU', 'US']);
   // Licensed to another service in Australia: those followers wait for the next day.
-  assertEquals([...eveningRegions({ results: { US: { flatrate: [{ provider_name: 'HBO Max' }] }, AU: { flatrate: [{ provider_name: 'Stan' }] } } })], ['US']);
+  assertEquals([...eveningRegions(hbo({ results: { US: { flatrate: [{ provider_name: 'HBO Max' }] }, AU: { flatrate: [{ provider_name: 'Stan' }] } } }))], ['US']);
   // A resold channel alone is not the service releasing at its own time.
-  assertEquals([...eveningRegions({ results: { US: { flatrate: [{ provider_name: 'HBO Max Amazon Channel' }] } } })], []);
+  assertEquals([...eveningRegions(hbo({ results: { US: { flatrate: [{ provider_name: 'HBO Max Amazon Channel' }] } } }))], []);
+  assertEquals([...eveningRegions(hbo(null))], []);
+  // Each show is matched to its own service, never the other one.
+  const both = { results: { US: { flatrate: [{ provider_name: 'Disney Plus' }, { provider_name: 'Hulu' }] }, AU: { flatrate: [{ provider_name: 'Disney Plus' }, { provider_name: 'HBO Max' }] } } };
+  assertEquals([...eveningRegions(disney(both))].sort(), ['AU', 'US']);
+  assertEquals([...eveningRegions(hbo(both))], ['AU']);
+  // Not an evening show at all.
+  assertEquals([...eveningRegions({ ...show(['Netflix']), 'watch/providers': both })], []);
   assertEquals([...eveningRegions(null)], []);
+});
+
+Deno.test('a reality show has a release rule only as a batch, on the same three services', () => {
+  assertEquals(batchService(show(['Netflix'], 'Reality', ['Reality'])), 'netflix');
+  assertEquals(batchService(show(['Prime Video'], 'Reality', ['Reality', 'Comedy'])), 'prime');
+  // Always-on kinds are sameDayService's, not this one's.
+  assertEquals(batchService(show(['Netflix'])), null);
+  assertEquals(sameDayService(show(['Netflix'], 'Reality', ['Reality'])), null);
+  // A daily show TMDB types Reality but files under Talk; other services; broadcasts.
+  assertEquals(batchService(show(['Netflix'], 'Reality', ['Talk'])), null);
+  assertEquals(batchService(show(['Hulu'], 'Reality', ['Reality'])), null);
+  assertEquals(batchService(show(['ABC', 'Disney+'], 'Reality', ['Reality'])), null);
+  assertEquals(batchService(show(['Netflix'], 'Talk Show', ['Talk'])), null);
+  // The caller compares a date's block with this: one live episode a day never reaches it.
+  assertEquals(BATCH_MIN_EPISODES, 2);
+  assertEquals(sameDayBlock(2, [ep(3, '2026-12-30')], '2026-12-30')?.count, 1);
+  assertEquals(sameDayBlock(2, [ep(6, '2026-12-30'), ep(7, '2026-12-30')], '2026-12-30')?.count, 2);
 });
