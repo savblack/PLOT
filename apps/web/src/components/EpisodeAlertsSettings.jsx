@@ -1,4 +1,4 @@
-// Settings > Viewing: the two Episode alerts switches for every show. Each show
+// Settings, first screen: the two Episode alerts switches for every show. Each show
 // also has its own switch on its title panel (EpisodeAlertsCard). Free for
 // everyone. Logic: @plot/core/useEpisodeAlertSettings.js.
 //
@@ -13,7 +13,6 @@ import { track, EVENTS } from '../lib/analytics.js';
 import { SettingsSwitch } from './SettingsPage.jsx';
 
 const S = EPISODE_ALERTS.settings;
-const muted = { fontSize: '0.75rem', color: 'var(--text-muted)' };
 
 export default function EpisodeAlertsSettings({ userId }) {
   const alerts = useEpisodeAlertSettings(userId);
@@ -32,24 +31,21 @@ export default function EpisodeAlertsSettings({ userId }) {
   };
   // A push follows the in-app notification, so with that off there is nothing to push.
   const phoneBlocked = !alerts.inApp;
+  // An .st-row: SettingsStageB draws these in the Alerts card on the first Settings screen.
   const row = (label, hint, checked, disabled, onChange) => (
-    <div className="settings-row" style={{ cursor: 'default' }}>
-      <div className="settings-row-left">
-        <div>
-          <div className="settings-row-label">{label}</div>
-          {hint ? <div style={muted}>{hint}</div> : null}
-        </div>
-      </div>
-      <div className="settings-inline-actions" style={{ flexShrink: 0 }}>
-        <SettingsSwitch label={label} checked={checked} disabled={disabled} onChange={onChange} saves />
-      </div>
+    <div className="st-row st-row--switch">
+      <span className="st-row-main">
+        <span className="st-row-label">{label}</span>
+        {hint ? <span className="st-row-note">{hint}</span> : null}
+      </span>
+      <SettingsSwitch label={label} checked={checked} disabled={disabled} onChange={onChange} saves />
     </div>
   );
   return (
     <>
       {row(S.inAppLabel, null, alerts.inApp, alerts.busy || alerts.unread, () => change('in_app', !alerts.inApp))}
       {phoneRow && row(S.phoneLabel, phoneBlocked ? S.phoneNeedsInApp : null, alerts.phone && !phoneBlocked, alerts.busy || alerts.unread || phoneBlocked, () => change('phone', !alerts.phone))}
-      {alerts.error && <div className="settings-row" style={{ cursor: 'default' }}><div className="settings-row-left"><div style={muted} role="alert">{EPISODE_ALERTS.error}</div></div></div>}
+      {alerts.error && <div className="st-row st-row--text"><span className="st-row-note" role="alert">{EPISODE_ALERTS.error}</span></div>}
     </>
   );
 }

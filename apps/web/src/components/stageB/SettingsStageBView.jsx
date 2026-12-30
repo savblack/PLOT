@@ -81,6 +81,7 @@ function Group({ group, onRow, onToggle }) {
  *   onRow: (rowId: string) => void,
  *   onToggle: (rowId: string) => void,
  *   onSummary: () => void,
+ *   alerts?: import('react').ReactNode,
  *   imports?: import('react').ReactNode,
  *   live?: import('react').ReactNode,
  *   error?: string | null,
@@ -88,10 +89,11 @@ function Group({ group, onRow, onToggle }) {
  * }} props
  *   all: the section as Settings has it today, in full.
  *   groups: the cards on the first screen; dataGroups: the ones under the import list.
+ *   alerts: the Alerts card's rows and the muted films card (SettingsStageB.jsx), drawn first, as on iPhone.
  *   imports: Import your history (ImportsStageB). live: the live Settings section.
  *   wide: a wide window, so the list sits in a centered column. Read from the window when not given.
  */
-export default function SettingsStageBView({ section, all = false, groups, dataGroups = [], account, onBack, onRow, onToggle, onSummary, imports = null, live = null, error = null, wide }) {
+export default function SettingsStageBView({ section, all = false, groups, dataGroups = [], account, onBack, onRow, onToggle, onSummary, alerts = null, imports = null, live = null, error = null, wide }) {
   const windowWide = useWide();
   const column = wide ?? windowWide;
   const mode = settingsStageBMode({ section, all });
@@ -118,6 +120,7 @@ export default function SettingsStageBView({ section, all = false, groups, dataG
                 </span>
                 <Icon name="chevronRight" size={18} className="st-chevron" />
               </button>
+              {alerts}
               {cards(groups)}
             </>
           )}

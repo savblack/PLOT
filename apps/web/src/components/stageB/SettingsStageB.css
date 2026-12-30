@@ -48,6 +48,9 @@
    pink track with a charcoal knob when on. Its 44px tap area would make this
    row taller than the others, so it gives the difference back. */
 .st-row--switch .settings-switch { margin: -9px 0; }
+/* The Alerts card is empty for a moment while its two reads land. */
+.st-card--alerts:empty { display: none; }
+.st-group:has(> .st-card--alerts:empty) { display: none; }
 .st-page .settings-switch > span { box-sizing: border-box; height: 26px; }
 .st-page .settings-switch > span::after { width: 20px; height: 20px; }
 .st-page .settings-switch[aria-checked="true"] > span { background: var(--accent-fill); }

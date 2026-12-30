@@ -52,9 +52,6 @@ import GoPremiumLink from './GoPremiumLink.jsx';
 import SettingsThemeRows from './SettingsThemeRows.jsx';
 import UpgradeSheet from './UpgradeSheet.jsx';
 import PremiumAlertsSettings from './PremiumAlertsSettings.jsx';
-import StreamingAlertsSettings, { MutedFilmsSettings } from './StreamingAlertsSettings.jsx';
-import EpisodeAlertsSettings from './EpisodeAlertsSettings.jsx';
-import { SETTINGS_STAGE_B } from '@plot/core/copy/settingsStageB.js';
 import { APP_SHELL } from '@plot/core/copy/appShell.js';
 import ResponsiveDialog from './ResponsiveDialog.jsx';
 import DialogActions from './DialogActions.jsx';
@@ -1886,15 +1883,7 @@ export default function SettingsView() {
         </div>
 
       </div>
-      {/* One Alerts group for the watchlist and episode switches (Savannah, 29 Dec 2026). */}
-      {user?.id ? (
-        <div className="settings-group">
-          <div className="settings-group-title">{SETTINGS_STAGE_B.groups.alerts}</div>
-          <StreamingAlertsSettings userId={user.id} />
-          <EpisodeAlertsSettings userId={user.id} />
-        </div>
-      ) : null}
-      <MutedFilmsSettings userId={user?.id} />
+      {/* The alert switches and muted films are on the first Settings screen (SettingsStageB.jsx), as on iPhone. */}
       {/* People you follow opens Your people (FOLLOWS_ENABLED); the shows list is season-ready alerts. Neither is on yet. */}
       {PERSON_ALERTS_ENABLED && (FOLLOWS_ENABLED || SEASON_READY_ALERTS_ENABLED) && <PremiumAlertsSettings userId={user?.id} isPremium={extrasOn} />}
         </>}

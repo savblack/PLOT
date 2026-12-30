@@ -35,6 +35,9 @@ import PaywallStageB from './PaywallStageB.jsx';
 import PaywallStageBView from './PaywallStageBView.jsx';
 import SettingsStageBView from './SettingsStageBView.jsx';
 import UpgradeSheet from '../UpgradeSheet.jsx';
+import StreamingAlertsSettings, { MutedFilmsSettings } from '../StreamingAlertsSettings.jsx';
+import EpisodeAlertsSettings from '../EpisodeAlertsSettings.jsx';
+import { SETTINGS_STAGE_B } from '@plot/core/copy/settingsStageB.js';
 import { usePeopleFollows } from '@plot/core/usePeopleFollows.js';
 import { PERSON_ALERTS_ENABLED } from '@plot/core/features.js';
 
@@ -149,6 +152,19 @@ export default function SettingsStageB() {
         onRow={onRow}
         onToggle={() => {}}
         onSummary={() => go('account', { all: true })}
+        // The alert switches sit on the first screen, as on iPhone (Savannah, 30 Dec 2026).
+        alerts={mode === 'home' && userId ? (
+          <>
+            <section className="st-group" aria-labelledby="st-group-alerts">
+              <h2 id="st-group-alerts" className="st-group-title">{SETTINGS_STAGE_B.groups.alerts}</h2>
+              <div className="st-card st-card--alerts">
+                <StreamingAlertsSettings userId={userId} />
+                <EpisodeAlertsSettings userId={userId} />
+              </div>
+            </section>
+            <MutedFilmsSettings userId={userId} />
+          </>
+        ) : null}
         imports={mode === 'imports' ? <ImportsStageB userId={userId} /> : null}
         live={mode === 'live' ? <Suspense fallback={<LoadingSpinner />}><SettingsView /></Suspense> : null}
         error={mode === 'live' ? null : premium.error}
