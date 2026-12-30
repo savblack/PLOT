@@ -60,7 +60,12 @@ pending=()
 for f in "$MIGRATIONS_DIR"/*.sql; do
   [ -e "$f" ] || continue
   version="$(basename "$f" | cut -d_ -f1)"
-  if ! printf '%s\n' "$applied" | grep -qx "$version"; then
+  # A here-string, not `printf … | grep -q`: grep -q exits at the first match,
+  # printf then dies writing to the closed pipe, and under pipefail the whole
+  # pipeline counts as "no match". That happened at random (more often for
+  # early versions, which match near the top of a long list), so migrations
+  # production applied months ago were replayed and reported as failures.
+  if ! grep -Fqx -- "$version" <<<"$applied"; then
     pending+=("$f")
   fi
 done
