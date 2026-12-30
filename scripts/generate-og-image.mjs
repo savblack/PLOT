@@ -5,6 +5,8 @@
 // One design, two outputs, so the cards cannot drift apart again (they had:
 // different tagline, different layout, "movie" vs "film").
 //
+// Colors reversed on 30 Dec 2026 (Savannah): cream wordmark and line on the
+// charcoal ink, not charcoal on cream.
 // Design (Dec 2026; line changed 30 Dec 2026 for the personal media library
 // positioning, SUH-687): the plot wordmark and "Your personal media library."
 // in large, tight Gabarito on the cream ground, above a floor
@@ -148,8 +150,8 @@ const html = `<!DOCTYPE html>
 <html><head><meta charset="UTF-8"><style>
   @font-face { font-family: 'Gabarito'; src: url(${gabarito}) format('truetype'); font-weight: 700; }
   * { margin: 0; padding: 0; box-sizing: border-box; }
-  body { width: 1200px; height: 630px; overflow: hidden; position: relative; background: ${c.bg}; -webkit-font-smoothing: antialiased; }
-  .msg { position: absolute; left: 50%; top: 52px; transform: translateX(-50%); text-align: center; color: ${c.textPrimary}; z-index: 1; }
+  body { width: 1200px; height: 630px; overflow: hidden; position: relative; background: ${c.textPrimary}; -webkit-font-smoothing: antialiased; }
+  .msg { position: absolute; left: 50%; top: 52px; transform: translateX(-50%); text-align: center; color: ${c.bg}; z-index: 1; }
   .wm { width: 124px; margin: 0 auto 22px; }
   .wm svg { display: block; width: 100%; height: auto; }
   h1 { font-family: 'Gabarito', sans-serif; font-weight: 700; font-size: 56px; line-height: 0.88; letter-spacing: -0.04em; white-space: nowrap; }
