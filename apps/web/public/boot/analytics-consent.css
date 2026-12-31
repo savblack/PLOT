@@ -47,6 +47,10 @@
   border-radius: 20px;
   /* Lifts the card off the page it sits over; the only shadow here. */
   box-shadow: 0 12px 32px var(--ac-shadow);
+  /* Large text on a short screen: the card scrolls inside itself instead of
+     growing past the top of the screen with its buttons out of reach. */
+  max-height: calc(100vh - 48px - env(safe-area-inset-bottom, 0px));
+  overflow-y: auto;
 }
 .analytics-consent-text {
   display: flex;
