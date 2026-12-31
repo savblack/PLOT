@@ -1,5 +1,5 @@
 import { assertEquals, assertRejects } from 'jsr:@std/assert@1';
-import { booksByAuthor, lookupIsbns, searchBooks, studyAid, trendingBooks, writtenBy } from './catalogBooks.ts';
+import { booksByAuthor, cacheItems, lookupIsbns, searchBooks, studyAid, trendingBooks, writtenBy } from './catalogBooks.ts';
 import subjects from './fixtures/openLibrarySubjects.json' with { type: 'json' };
 import searches from './fixtures/openLibrarySearch.json' with { type: 'json' };
 
@@ -68,6 +68,56 @@ Deno.test('a request Open Library refuses is not tried again', async () => {
     globalThis.fetch = real;
   }
   assertEquals(calls, 1);
+});
+
+Deno.test('a search Open Library declines to run (422, "the" or "pr") is no books, asked once, not a failure', async () => {
+  let calls = 0;
+  const real = globalThis.fetch;
+  globalThis.fetch = (() => { calls += 1; return Promise.resolve(new Response('{"detail":"too short"}', { status: 422 })); }) as typeof fetch;
+  try {
+    assertEquals(await searchBooks('the'), []);
+  } finally {
+    globalThis.fetch = real;
+  }
+  assertEquals(calls, 1);
+});
+
+Deno.test('saving results writes its batches at the same time, not one after another', async () => {
+  let open = 0;
+  let most = 0;
+  const tables: string[] = [];
+  const admin = {
+    from: (table: string) => ({
+      upsert: (rows: Array<Record<string, unknown>>) => {
+        tables.push(table);
+        open += 1;
+        most = Math.max(most, open);
+        const done = new Promise<{ data: unknown[]; error: null }>((resolve) => setTimeout(() => {
+          open -= 1;
+          resolve({ data: rows.map((r) => ({ id: `id-${r.source_id}`, source: r.source, source_id: r.source_id })), error: null });
+        }, 20));
+        // media_items reads its ids back with .select(); the per-kind tables are awaited as they are.
+        return Object.assign(done, { select: () => done });
+      },
+    }),
+  };
+  const item = (kind: string, source: string, sourceId: string, more: Record<string, unknown> = {}) => ({
+    kind, group: 'books', source, sourceId, title: sourceId, releaseDate: null, year: null, coverUrl: 'https://plot.example/c.jpg',
+    description: null, genres: [], creators: [], externalIds: {}, extension: {}, ...more,
+  });
+  const started = Date.now();
+  const saved = await cacheItems(admin, [
+    item('book', 'openlibrary', 'OL1W'),
+    item('anime', 'anilist', '5', { description: 'About it.' }),
+    item('audiobook', 'hardcover', '7', { coverUrl: null }),
+    item('game', 'igdb', '9', { description: 'A game.' }),
+  ], 'test');
+  assertEquals(saved.map((i: { id: string }) => i.id), ['id-OL1W', 'id-5', 'id-7', 'id-9']);
+  // Three media_items batches, then four per-kind tables: two waits, not seven.
+  assertEquals(tables.filter((t) => t === 'media_items').length, 3);
+  assertEquals(tables.slice(3).sort(), ['media_anime', 'media_audiobook', 'media_book', 'media_game']);
+  assertEquals(most >= 3, true);
+  assertEquals(Date.now() - started < 100, true);
 });
 
 Deno.test('an ISBN lookup is not retried here: the import already retries the batch', async () => {
