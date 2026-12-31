@@ -38,8 +38,10 @@ and on the open items below.
 - Guest picks: a partly failed save shows only the success toast; nothing is said
   when every pick was already saved; the log-in page after a cancelled Apple or
   Google sign-in does not mention the picks.
-- Decisions for Savannah: tray wording ("kept in this browser"), the five-title
-  button, and whether billing events sent from the server should respect Decline.
+- Decided by Savannah, 31 Dec 2026: the tray does NOT tell visitors their picks
+  are kept in this browser only. No change; Figma note 300:779 removed.
+- Decisions still open for Savannah: the five-title button wording, and whether
+  billing events sent from the server should respect Decline.
 
 ## Merging
 Merging redeploys the `title-page` edge function. Remove this file in the last push.
