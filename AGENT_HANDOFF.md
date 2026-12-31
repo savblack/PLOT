@@ -4,9 +4,9 @@
 iPhone. A movie or show links to its book, audiobook and games; a game links to the book, movie
 or show it is based on or that was made from it. Anime and manga are not done. This includes one
 small database change (Savannah said yes on 31 Dec 2026) that reaches the live database on merge.
-Nothing is merged, and nobody has seen it running in the app yet.
+Nothing is merged. It has been seen working in the web app against Staging; not yet on iPhone.
 
-- **Status:** paused (slices 1 and 2 built, draft pull request #2227 open, waiting on Savannah)
+- **Status:** paused (slices 1 and 2 built and seen working on web, draft pull request #2227 open, waiting on Savannah)
 - **Owner:** Claude Code thread in bb (`thr_wtmh24nuq9`)
 - **Branch:** `bb/expand-also-as-panel-to-all-media-types-thr_wtmh24nuq9` (made by the bb harness, so not the `agent/<date-task>` name)
 - **Worktree:** `~/.bb/plugins/environment-git-worktree/host-data/worktrees/thr_wtmh24nuq9-1/PLOT` (made by bb; outside the main checkout, not nested in it)
@@ -65,17 +65,19 @@ Seen working against the real sources on 31 Dec 2026 (a local script running `al
 - `pnpm run edge:check`: type check and the 507 `_shared` tests pass; its lint step could not write `/tmp/edge-lint.out` in the sandbox, so `deno lint` was run directly and is clean.
 - `pnpm run migrations:check`, `pnpm run migrations:contract`: pass. The migration was applied twice to a throwaway local Postgres 17 holding the original table and two old rows: old rows keep version 1, new subjects insert, a bad one is refused.
 - **Not done:** `pnpm run db:migration-test` (it restores a copy of production; CI runs it on the ready pull request with scrubbed data). `database.types.ts` not regenerated: it is read from production, which does not have the column until this merges.
-- **Not done:** nobody has seen it running in the app. The migration and function are on Staging, but Staging's data service is down (see Staging below).
+- Seen working in the web app against Staging (see Staging below). **Not done:** the iPhone simulator.
 
 ## Staging (31 Dec 2026, about 12:00 to 12:30 UTC)
 
 - Savannah said yes to putting the change on Staging. Done: `pnpm run staging:migrate` applied and recorded `20261231100000_also_as_games` (it was the only pending migration), and `catalog-search` was deployed to Staging with `SUPABASE_ACCESS_TOKEN` set from `SUPABASE_STAGING_ACCESS_TOKEN` in `.env` (the CLI's own login has no access to Staging's secrets). Staging has the TMDB, Twitch, Hardcover and `CATALOG_SEARCH_ENABLED` secrets.
-- **Blocked:** Staging's data service (PostgREST) has answered nothing since about 11:20 UTC, roughly 40 minutes before anything above. Every `/rest/v1/` request with a valid key hangs and the gateway returns 504; sign-in and the database itself are fine (no locks, 44 profiles readable over psql). Its last log lines are `Warp server error: Thread killed by timeout manager`, 11:10 to 11:21 UTC. `notify pgrst, 'reload schema'` and ending its `LISTEN` connection did not revive it; it has not reconnected to the database. It needs a restart of the Staging project. Until then local dev, branch previews and the Staging tests cannot load data, and the edge function cannot read the catalog.
-- Not seen in the app because of that. The Playwright check is ready: `pnpm run staging:session`, `pnpm run dev` (outside a sandbox), then a script that opens `/?panel=tv-<id>` and `/?panel=movie-<id>` signed in and waits for the "Also as" heading. The copy used here is in the gitignored `.playwright/also-as-check.mjs` of this worktree.
+- Staging's data service (PostgREST) had answered nothing since about 11:20 UTC, roughly 40 minutes before anything above: every `/rest/v1/` request hung, the gateway returned 504, and its last log lines were `Warp server error: Thread killed by timeout manager`. Cause unknown. With Savannah's yes the Staging project was restarted through the Management API (`POST /v1/projects/<staging ref>/restart`) at about 12:45 UTC, and all services reported healthy about three minutes later.
+- **Seen working on web** (local `pnpm run dev` against Staging, signed in as the Staging test account, Playwright): a show's page listed its game ("Game · 2013"); pressing it opened the game's page, whose "Also as" listed the show ("TV show · 2023"); pressing that opened the show's title page over the game page; a movie's page listed its book and three games, at desktop width and at 390px. `catalog-search` answered 200 each time with `failed: []`.
+- To repeat it: `pnpm run staging:session`, `pnpm run dev` outside a sandbox (the server listens on `localhost`, IPv6 only), then open `/home?panel=tv-<id>` or `/home?panel=movie-<id>`. A bare `/?panel=` redirects to `/home` and drops the title.
+- **Not seen on iPhone.** No simulator run.
 
 ## Next action
 
-1. Restart the Staging project (needs Savannah's yes), confirm `/rest/v1/` answers, then run the app check above on web and in the simulator: a show with a game, the game's page back to the show, a movie with a book.
+1. See it in the iPhone simulator (`docs/ops/mobile-builds.md`): a show with a game, the game's page back to the show, a movie with a book.
 2. After merge: check `supabase_migrations.schema_migrations` on production, watch the `supabase-deploy.yml` run, and run `pnpm run gen:db-types`.
 3. Slice 3, anime and manga. Open question: AniList's own relations link a manga to an AniList anime, but Plot hides an AniList anime that TMDB already has, so that link could open a second page for a show people track as a TMDB title. Wikidata has about 5,460 entries carrying both an AniList anime id and a TMDB id, which could send the link to the TMDB title instead.
 4. A movie's other screen versions (a remake, a miniseries) through the shared book.
@@ -84,7 +86,8 @@ Seen working against the real sources on 31 Dec 2026 (a local script running `al
 
 - Given: Savannah's yes to the database change for games, anime and manga (31 Dec 2026, in the bb thread).
 - Given: her yes to putting the migration and function on Staging (31 Dec 2026).
-- Needed: her yes to restart the Staging project. Her say-so to merge.
+- Given: her yes to restart the Staging project (31 Dec 2026).
+- Needed: her say-so to merge.
 
 ## Risks
 
