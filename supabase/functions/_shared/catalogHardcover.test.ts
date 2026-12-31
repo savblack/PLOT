@@ -176,8 +176,14 @@ function fakeAdmin(storedCovers: Record<string, string | null> = {}, uploadError
   // What copyLater writes back: the catalog row's new cover address, by source id.
   const saved: Record<string, string> = {};
   const rows = { missingFor: 0 };
+  // What hostCovers creates for an audiobook the catalog has never held.
+  const created: Array<{ table: string; rows: Array<Record<string, unknown>>; options: Record<string, unknown> }> = [];
   const admin = {
     from: (table: string) => ({
+      upsert: (newRows: Array<Record<string, unknown>>, options: Record<string, unknown>) => {
+        created.push({ table, rows: newRows, options });
+        return Promise.resolve<{ error: { message: string } | null }>({ error: null });
+      },
       update: (values: { cover_url: string }) => ({
         eq: () => ({
           eq: (_column: string, id: string) => ({
@@ -214,7 +220,7 @@ function fakeAdmin(storedCovers: Record<string, string | null> = {}, uploadError
       }),
     },
   };
-  return { admin, uploads, saved, rows };
+  return { admin, uploads, saved, rows, created };
 }
 const image = (type = 'image/jpeg', size = 2048) => () =>
   new Response(new Uint8Array(size), { status: 200, headers: { 'content-type': type } });
@@ -369,7 +375,7 @@ const tokenOf = (address: string | null) => new URL(String(address)).searchParam
 
 Deno.test("a cover Plot does not hold yet goes out as Plot's own sealed address, so the first search shows it", async () => {
   await withSealing(async () => {
-    const { admin } = fakeAdmin();
+    const { admin, created } = fakeAdmin();
     const source = 'https://assets.hardcover.app/editions/41/cover.jpg';
     const { result } = await withFetch([image()], async () => {
       const answer = await hostCovers(admin, [hardcoverItem('41', source)], 'test');
@@ -382,9 +388,38 @@ Deno.test("a cover Plot does not hold yet goes out as Plot's own sealed address,
     assertEquals(JSON.stringify(result).includes('hardcover.app'), false);
     assertEquals(address.includes('assets'), false);
     assertEquals(await openPendingCover(tokenOf(address)), { sourceId: '41', source });
-    // It is not what the catalog stores: only a bucket address is.
+    // The audiobook's row is created with that address, so its own page has
+    // a cover at once. Created only: a row that exists is not touched.
+    assertEquals(created.length, 1);
+    assertEquals([created[0].table, created[0].options], ['media_items', { onConflict: 'source,source_id', ignoreDuplicates: true }]);
+    assertEquals(created[0].rows.map((r) => [r.source, r.source_id, r.kind, r.title, r.cover_url]), [['hardcover', '41', 'audiobook', 'Item 41', address]]);
+    assertEquals(JSON.stringify(created).includes('hardcover.app'), false);
+    assertEquals('sourceCoverUrl' in created[0].rows[0], false);
+    // It is not what a later search may write over a stored cover: only a bucket address is (cacheItems).
     assertEquals(plotCoverAddress(address), false);
     assertEquals(plotCoverAddress('https://plot.example/storage/v1/object/public/catalog-covers/hardcover/41.jpg'), true);
+  });
+});
+
+Deno.test('creating the row never holds up or breaks a search: a refusal or a crash there still answers with covers', async () => {
+  await withSealing(async () => {
+    for (const fail of ['refused', 'throws']) {
+      const { admin } = fakeAdmin();
+      const from = admin.from;
+      admin.from = (table: string) => ({
+        ...from(table),
+        upsert: () => {
+          if (fail === 'throws') throw new Error('network');
+          return Promise.resolve<{ error: { message: string } | null }>({ error: { message: 'permission denied' } });
+        },
+      });
+      const { result } = await withFetch([image()], async () => {
+        const answer = await hostCovers(admin, [hardcoverItem('45')], 'test');
+        await coversSettled();
+        return answer;
+      });
+      assertEquals(result[0].coverUrl.startsWith('https://plot.example/functions/v1/catalog-cover?c='), true, fail);
+    }
   });
 });
 

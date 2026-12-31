@@ -175,6 +175,10 @@ async function run() {
   check(typeof item.coverUrl === 'string' && (item.coverUrl.startsWith(COVER_PREFIX) || item.coverUrl.startsWith(PENDING_PREFIX)),
     'the first answer already carries a cover address that is Plot\'s');
   if (typeof item.coverUrl === 'string' && item.coverUrl.startsWith(PENDING_PREFIX)) {
+    // The audiobook's own page reads the catalog row, so the row has to carry a cover already.
+    const row = stored(item.id);
+    check(typeof row?.cover === 'string' && (row.cover.startsWith(PENDING_PREFIX) || row.cover.startsWith(COVER_PREFIX)),
+      'its catalog row already has a cover address too, for the audiobook\'s own page');
     const started = Date.now();
     const res = await fetch(item.coverUrl);
     const bytes = (await res.arrayBuffer()).byteLength;
