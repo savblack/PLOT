@@ -262,6 +262,42 @@ Deno.test('a cover that cannot be copied leaves the item with none, and never th
   assertEquals(result.map((i) => i.coverUrl), [null, null]);
 });
 
+Deno.test('covers are copied two at a time, and a search does not wait past its budget for them', async () => {
+  // Storage that never answers, as production's did on 31 Dec 2026.
+  let running = 0;
+  let most = 0;
+  const release: Array<() => void> = [];
+  const { admin } = fakeAdmin();
+  admin.storage.from = (bucket: string) => ({
+    upload: () => {
+      running++;
+      most = Math.max(most, running);
+      return new Promise<{ error: null }>((resolve) => release.push(() => { running--; resolve({ error: null }); }));
+    },
+    getPublicUrl: (path: string) => ({ data: { publicUrl: `https://plot.example/storage/v1/object/public/${bucket}/${path}` } }),
+  });
+  const items = ['21', '22', '23', '24', '25', '26'].map((id) => hardcoverItem(id));
+  const started = Date.now();
+  const { result, calls } = await withFetch([image()], () => hostCovers(admin, items, 'test', 50));
+  assertEquals(Date.now() - started < 1000, true);
+  assertEquals(most, 2);
+  assertEquals(calls.length, 2);
+  assertEquals(result.map((i) => i.coverUrl), [null, null, null, null, null, null]);
+  assertEquals(result.some((i) => 'sourceCoverUrl' in i), false);
+
+  // While those two copies still hold the slots, another search starts none.
+  const second = await withFetch([image()], () => hostCovers(admin, [hardcoverItem('27')], 'test', 50));
+  assertEquals(second.calls.length, 0);
+  assertEquals(second.result[0].coverUrl, null);
+
+  // Once they finish, the slots are free again and a cover is copied.
+  for (const done of release.splice(0)) done();
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  const { admin: fresh } = fakeAdmin();
+  const third = await withFetch([image()], () => hostCovers(fresh, [hardcoverItem('28')], 'test'));
+  assertEquals(third.result[0].coverUrl?.endsWith('/catalog-covers/hardcover/28.jpg'), true);
+});
+
 // Last in the file: it leaves this worker paused, as a real 429 would.
 Deno.test("once Hardcover says the limit is reached, nothing more is sent until it resets", async () => {
   const remembered = await withFetch([searchAnswer([doc(30)])], () => searchAudiobooks('remembered fixture'));

@@ -200,6 +200,15 @@ export const COVER_BUCKET = 'catalog-covers';
 /** The bucket's own limit is the same (20261230120000). */
 const COVER_MAX_BYTES = 4 * 1024 * 1024;
 const COVER_TIMEOUT_MS = 4000;
+// A search must not wait on covers, and must not flood storage. On 31 Dec 2026
+// the first production search copied ten covers per keystroke, all at once:
+// storage ran out of database connections ("The connection to the database
+// timed out"), the searches took 105 to 150 seconds, and two of them failed.
+// So: at most COVER_PARALLEL copies run in this worker at a time, across every
+// request, and one search waits COVER_BUDGET_MS for them at most.
+const COVER_PARALLEL = 2;
+const COVER_BUDGET_MS = 2500;
+let copying = 0;
 const COVER_TYPES: Record<string, string> = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' };
 
 /**
@@ -299,12 +308,13 @@ async function copyCover(admin: any, sourceId: string, source: unknown, caller: 
  * Gives every Hardcover item a cover Plot serves itself, and removes
  * `sourceCoverUrl` so Hardcover's address is never stored or sent to an app.
  * An item the catalog already has a cover for keeps it (one read, no
- * download); the rest are copied at the same time. One that cannot be copied
- * goes out with no cover. Items from other sources pass through untouched.
- * Never throws.
+ * download); the rest are copied a few at a time, for `budgetMs` at most. One
+ * that cannot be copied, or was not reached in time, goes out with no cover
+ * and a later search tries it again. Items from other sources pass through
+ * untouched. Never throws.
  */
 // deno-lint-ignore no-explicit-any
-export async function hostCovers(admin: any, items: Item[], caller: string): Promise<Item[]> {
+export async function hostCovers(admin: any, items: Item[], caller: string, budgetMs = COVER_BUDGET_MS): Promise<Item[]> {
   const ours = items.filter((i) => i?.source === 'hardcover');
   if (!ours.length) return items;
   const stored = new Map<string, string>();
@@ -317,9 +327,32 @@ export async function hostCovers(admin: any, items: Item[], caller: string): Pro
     }
   } catch { /* nothing known: copy them all */ }
   const copied = new Map<string, string | null>();
-  await Promise.all(ours.filter((i) => !stored.has(i.sourceId) && i.sourceCoverUrl).map(async (i) => {
-    copied.set(i.sourceId, await copyCover(admin, i.sourceId, i.sourceCoverUrl, caller));
-  }));
+  const wanted = ours.filter((i) => !stored.has(i.sourceId) && i.sourceCoverUrl);
+  const deadline = Date.now() + budgetMs;
+  let next = 0;
+  let timedOut = false;
+  // Each lane takes the next cover while there is time and a free slot. A slot
+  // held by another request's copy is not waited for: that cover is skipped.
+  const lane = async () => {
+    while (next < wanted.length && !timedOut && Date.now() < deadline && copying < COVER_PARALLEL) {
+      const item = wanted[next++];
+      copying++;
+      try {
+        const url = await copyCover(admin, item.sourceId, item.sourceCoverUrl, caller);
+        // A copy that lands after the answer went out is not used this time.
+        if (!timedOut) copied.set(item.sourceId, url);
+      } finally {
+        copying--;
+      }
+    }
+  };
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  await Promise.race([
+    Promise.all(Array.from({ length: COVER_PARALLEL }, lane)),
+    new Promise<void>((resolve) => { timer = setTimeout(resolve, Math.max(0, budgetMs)); }),
+  ]);
+  clearTimeout(timer);
+  timedOut = true;
   return items.map((item) => {
     if (item?.source !== 'hardcover') return item;
     const { sourceCoverUrl: _source, ...rest } = item;
