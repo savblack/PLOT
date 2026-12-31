@@ -197,7 +197,7 @@ export default function FeedCard({
   /** Sits just above the glass tab bar (Home's describe field). The card's words move up to clear it. */
   bar?: ReactNode;
   /**
-   * A widescreen frame near the top of the card (For You's trailer trial).
+   * A widescreen frame near the top of the card (For You's trailer).
    * Only the card on screen has one, never the copy that slides away, and
    * nothing else is drawn over it.
    */

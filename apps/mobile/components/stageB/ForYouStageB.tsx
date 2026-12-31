@@ -266,7 +266,7 @@ export default function ForYouStageB({ initialFilter = null }: { initialFilter?:
   // Saves hide on a pick the free plan does not keep; the lock shows only where checkout can open.
   const canSave = !feed.locked && !(screenReadOnly && !catalogKind);
 
-  // The trailer trial (lib/launchFeatures.ts): a movie or show with a trailer,
+  // The trailer (kept, see lib/launchFeatures.ts): a movie or show with a trailer,
   // while its details are showing, on a phone tall enough that the frame
   // clears the buttons and the words under it.
   // The player stays on the page for every pick, so it is loaded once; a pick with no trailer gives it nothing to play.
