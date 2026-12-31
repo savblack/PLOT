@@ -2,7 +2,7 @@
 
 **In everyday words:** the three notes on the Figma homepage hero were worked through. On the live homepage, each poster in the hero now shows its title underneath, and the old fallback hero's pink button says "Create a free account" ("Sign up free" on phones) instead of "Start tracking". The Figma file's wording was updated to "Your personal media library". Nothing is merged or live yet. Savannah needs to say whether to open the pull request.
 
-- Status: paused (work finished, no pull request opened)
+- Status: paused (draft pull request #2216 open, not marked ready, not merged)
 - Goal: implement the annotations on Figma node 226:568 (Plot design system, page Website) and update Figma wording to the 30 Dec 2026 rebrand
 - Owner: Claude Code (bb thread thr_q4i6fyj7ax)
 - Branch: bb/implement-design-annotations-thr_q4i6fyj7ax
@@ -43,3 +43,10 @@ Annotations left in Figma, each needs Savannah:
 - 172:596 Privacy: a legal read of the analytics wording.
 - 174:408 What's On: the mock's sample dates look stale; the live feed is automatic.
 - 226:693 "Also as" tiles: needs real cover art.
+
+## 2026-12-31
+
+- Draft pull request: https://github.com/savblack/PLOT/pull/2216 (Savannah said yes to opening it; no approval to merge).
+- With her yes, removed the TV page (170:274), Privacy (172:596) and What's On (174:408) notes in Figma. The live feed is newest first (`marketing-feed` orders by `scheduled_for` descending). The "Also as" tiles note (226:693) stays until there is cover art.
+- New: a second review pass has added 48 new notes to the Figma Website page since 30 Dec (none written by this agent). Not started. Savannah has been asked whether to work through them.
+- Next action: wait for her answer on the new notes; before merge run `gh pr ready 2216` once and remove this file in the last push.
