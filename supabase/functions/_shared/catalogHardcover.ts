@@ -343,11 +343,12 @@ export function plotCoverAddress(value: unknown): value is string {
  * and sends it on. The app never sees or contacts Hardcover: the address
  * carries Hardcover's, sealed with a key only these functions hold, so the
  * function fetches only what a search handed out and cannot be pointed at
- * anything else. It stops working after COVER_TOKEN_DAYS; by then the copy is
+ * anything else. It stops working about a week on (COVER_TOKEN_DAYS); by then the copy is
  * in the bucket and searches hand out that address instead. Nothing stores
  * the sealed address: the catalog keeps bucket addresses only (cacheItems).
  */
 const COVER_TOKEN_DAYS = 7;
+const COVER_TOKEN_MAX = 2048;
 const DAY_MS = 24 * 60 * 60 * 1000;
 const bytesOf = (text: string) => new TextEncoder().encode(text);
 const toBase64Url = (bytes: Uint8Array) => btoa(String.fromCharCode(...bytes)).replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/, '');
@@ -394,19 +395,13 @@ function keysForCovers() {
   return sealKeys.keys;
 }
 
-/**
- * Plot's address for a cover it does not hold yet, or null when there is
- * nothing to seal with or the source is not Hardcover's. The same cover on the
- * same day gets the same address, so an app's image cache is used.
- */
-export async function pendingCoverAddress(sourceId: string, source: unknown, now = Date.now()): Promise<string | null> {
-  const { base } = sealingSettings();
+/** Seals a payload into the `c` of a cover address, or null with no key. Exported for tests only. */
+export async function sealCoverPayload(payload: unknown): Promise<string | null> {
   const keys = keysForCovers();
-  const url = hardcoverImageUrl(source);
-  if (!base || !keys || !url || !HARDCOVER_ID.test(sourceId)) return null;
+  if (!keys) return null;
   try {
     const { aes, mac } = await keys;
-    const plain = bytesOf(JSON.stringify({ i: sourceId, u: url.href, d: Math.floor(now / DAY_MS) }));
+    const plain = bytesOf(JSON.stringify(payload));
     // The nonce comes from the contents, so equal contents seal the same way
     // and no nonce is ever used for two different ones.
     const nonce = new Uint8Array(await crypto.subtle.sign('HMAC', mac, plain)).slice(0, 12);
@@ -414,20 +409,35 @@ export async function pendingCoverAddress(sourceId: string, source: unknown, now
     const token = new Uint8Array(nonce.length + sealed.length);
     token.set(nonce);
     token.set(sealed, nonce.length);
-    return `${base.replace(/\/+$/, '')}/functions/v1/catalog-cover?c=${toBase64Url(token)}`;
+    return toBase64Url(token);
   } catch {
     return null;
   }
 }
 
 /**
+ * Plot's address for a cover it does not hold yet, or null when there is
+ * nothing to seal with or the source is not Hardcover's. The same cover on the
+ * same day gets the same address, so an app's image cache is used.
+ */
+export async function pendingCoverAddress(sourceId: string, source: unknown, now = Date.now()): Promise<string | null> {
+  const { base } = sealingSettings();
+  const url = hardcoverImageUrl(source);
+  if (!base || !url || !HARDCOVER_ID.test(sourceId)) return null;
+  const token = await sealCoverPayload({ i: sourceId, u: url.href, d: Math.floor(now / DAY_MS) });
+  // One too long to be opened again is not handed out.
+  if (!token || token.length > COVER_TOKEN_MAX) return null;
+  return `${base.replace(/\/+$/, '')}/functions/v1/catalog-cover?c=${token}`;
+}
+
+/**
  * What a sealed cover address stands for, or null when it was not made here,
- * was altered, is older than COVER_TOKEN_DAYS, or does not name one of
- * Hardcover's image hosts.
+ * was altered, is more than COVER_TOKEN_DAYS days old, or does not name one
+ * of Hardcover's image hosts.
  */
 export async function openPendingCover(token: string, now = Date.now()): Promise<{ sourceId: string; source: string } | null> {
   const keys = keysForCovers();
-  const raw = token.length <= 2048 ? fromBase64Url(token) : null;
+  const raw = token.length <= COVER_TOKEN_MAX ? fromBase64Url(token) : null;
   if (!keys || !raw || raw.length < 12 + 16) return null;
   try {
     const { aes } = await keys;
@@ -435,7 +445,8 @@ export async function openPendingCover(token: string, now = Date.now()): Promise
     const { i, u, d } = JSON.parse(new TextDecoder().decode(plain));
     const age = Math.floor(now / DAY_MS) - Number(d);
     if (typeof i !== 'string' || !HARDCOVER_ID.test(i) || !hardcoverImageUrl(u)) return null;
-    if (!Number.isInteger(age) || age < 0 || age > COVER_TOKEN_DAYS) return null;
+    // A day of slack backwards: two workers' clocks can sit either side of midnight.
+    if (!Number.isInteger(age) || age < -1 || age > COVER_TOKEN_DAYS) return null;
     return { sourceId: i, source: u };
   } catch {
     return null;

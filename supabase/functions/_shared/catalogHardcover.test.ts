@@ -398,6 +398,8 @@ Deno.test('a sealed cover address is the same all day, and is refused when alter
     assertEquals(await openPendingCover(token, noon + 7 * DAY), { sourceId: '42', source });
     assertEquals(await openPendingCover(token, noon + 8 * DAY), null);
     assertEquals(await openPendingCover(token, noon - 2 * DAY), null);
+    // A day of slack the other way, for a worker whose clock is still on yesterday.
+    assertEquals(await openPendingCover(token, noon - DAY), { sourceId: '42', source });
     // One changed character anywhere, a cut, junk, nothing.
     for (const at of [0, 20, token.length - 1]) {
       const swapped = token.slice(0, at) + (token[at] === 'A' ? 'B' : 'A') + token.slice(at + 1);
@@ -417,6 +419,8 @@ Deno.test("only one of Hardcover's image addresses is ever sealed, and without a
       assertEquals(await pendingCoverAddress('43', source), null, String(source));
     }
     assertEquals(await pendingCoverAddress('not-an-id', 'https://assets.hardcover.app/a.jpg'), null);
+    // An address too long to be opened again is not handed out.
+    assertEquals(await pendingCoverAddress('43', `https://assets.hardcover.app/${'a'.repeat(1600)}.jpg`), null);
   });
   // With no key, or nowhere to point the address, nothing is sealed or opened.
   for (const settings of [{ base: 'https://plot.example', secret: '' }, { base: '', secret: 'test-secret-one' }]) {

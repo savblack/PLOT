@@ -172,6 +172,8 @@ async function run() {
   // bucket is made after the answer. Check that address loads, then ask again
   // until the bucket's address comes back.
   const PENDING_PREFIX = `${URL_BASE}/functions/v1/catalog-cover?c=`;
+  check(typeof item.coverUrl === 'string' && (item.coverUrl.startsWith(COVER_PREFIX) || item.coverUrl.startsWith(PENDING_PREFIX)),
+    'the first answer already carries a cover address that is Plot\'s');
   if (typeof item.coverUrl === 'string' && item.coverUrl.startsWith(PENDING_PREFIX)) {
     const started = Date.now();
     const res = await fetch(item.coverUrl);
