@@ -163,7 +163,7 @@
   tray.innerHTML =
     '<ul class="try-covers" aria-label="Your list"></ul>' +
     '<p class="try-tray-text" aria-live="polite"><strong class="try-tray-title"></strong>' +
-    '<span class="try-tray-sub" hidden>Sign up free to keep adding.</span></p>' +
+    '<span class="try-tray-sub" hidden>Save your list to add more.</span></p>' +
     '<a class="btn btn-primary try-save" data-cta="try_list" href="' + APP_SAVE + '"></a>';
   var covers = tray.querySelector('.try-covers');
   var trayTitle = tray.querySelector('.try-tray-title');
@@ -203,9 +203,11 @@
         '<span class="try-cover-x" aria-hidden="true">×</span></button></li>';
     }).join('');
     var full = n >= MAX;
-    trayTitle.textContent = full ? 'That’s 5. Want more?' : 'Your list · ' + n + (n === 1 ? ' title' : ' titles');
+    // At five the button keeps its name: the visitor's goal is keeping the
+    // list, and saving it is also what lets them add more (Savannah, 31 Dec 2026).
+    trayTitle.textContent = full ? 'That’s five.' : 'Your list · ' + n + (n === 1 ? ' title' : ' titles');
     traySub.hidden = !full;
-    saveLink.textContent = full ? 'Sign up free' : 'Save my list';
+    saveLink.textContent = 'Save my list';
     saveLink.href = saveHref();
   }
 

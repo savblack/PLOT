@@ -25,6 +25,10 @@ and on the open items below.
 - Figma (Plot design system, Website / Foundations): new States section and three
   functional type rows; notes 163:108 and 163:116 removed.
 
+- `apps/website/js/try-list.js`, `copy/index.js`: at five titles the tray reads
+  "That’s five. Save your list to add more." and the button stays "Save my list"
+  (Savannah said yes, 31 Dec 2026). Figma note 300:830 removed.
+
 ## Checks
 - `pnpm run check`: pass. `pnpm run edge:check`: pass.
 - Browser, 320x568 and 390x844 with `?consent=card`: tray above the card, Save
@@ -40,7 +44,7 @@ and on the open items below.
   Google sign-in does not mention the picks.
 - Decided by Savannah, 31 Dec 2026: the tray does NOT tell visitors their picks
   are kept in this browser only. No change; Figma note 300:779 removed.
-- Decisions still open for Savannah: the five-title button wording, and whether
+- Decisions still open for Savannah: whether
   billing events sent from the server should respect Decline.
 
 ## Merging
