@@ -51,6 +51,13 @@ async function openLibraryDocsOnce(q: string, limit: number, timeoutMs: number, 
     throw new OpenLibraryBusy(`openlibrary ${reason instanceof Error ? reason.name : 'unreachable'}`);
   }
   if (res.status >= 500 || res.status === 429) throw new OpenLibraryBusy(`openlibrary ${res.status}`);
+  // 422 is Open Library declining a search it will not run: "the" or "pr",
+  // seen live on 31 Dec 2026 while a title was still being typed. That is no
+  // books, not a failure to tell the person about.
+  if (res.status === 422) {
+    await res.body?.cancel();
+    return [];
+  }
   if (!res.ok) throw new Error(`openlibrary ${res.status}`);
   const body = await res.json();
   return Array.isArray(body?.docs) ? body.docs : [];
@@ -266,13 +273,19 @@ export async function cacheItems(admin: any, items: Item[], caller: string): Pro
   // same goes for a Hardcover cover: Plot holds its own copy, and a search
   // where the copy could not be made or found must not blank the stored one.
   // Each batch has one set of columns, so none is filled with a null.
+  //
+  // The batches hold different rows, so they are written at the same time,
+  // and so are the per-kind tables after them. Production's database is in
+  // Mumbai and this function runs near the person searching: on 31 Dec 2026
+  // each write took about half a second from Sydney, and up to nine of them
+  // one after another made saving 2.7 of a search's 6 to 7 seconds.
   const noDescription = (r: typeof rows[number]) => r.description == null;
   const noCover = (r: typeof rows[number]) => r.source === 'hardcover' && r.cover_url == null;
   // deno-lint-ignore no-explicit-any
   const data: any[] = [];
-  for (const [withoutDescription, withoutCover] of [[false, false], [true, false], [false, true], [true, true]]) {
+  await Promise.all([[false, false], [true, false], [false, true], [true, true]].map(async ([withoutDescription, withoutCover]) => {
     const group = rows.filter((r) => noDescription(r) === withoutDescription && noCover(r) === withoutCover);
-    if (!group.length) continue;
+    if (!group.length) return;
     const payload = group.map((row) => {
       // deno-lint-ignore no-explicit-any
       const out: any = { ...row };
@@ -286,10 +299,10 @@ export async function cacheItems(admin: any, items: Item[], caller: string): Pro
     if (error || !written) {
       // Keep the ids the other group got; these items go back without one.
       reportError(caller, `[${caller}] cache write failed`, error?.message ?? 'no rows');
-      continue;
+      return;
     }
     data.push(...written);
-  }
+  }));
   const idFor = new Map(data.map((r: { id: string; source: string; source_id: string }) => [`${r.source}:${r.source_id}`, r.id]));
   const withIds = items.map((i) => ({ ...i, id: idFor.get(`${i.source}:${i.sourceId}`) ?? null }));
 
@@ -321,13 +334,13 @@ export async function cacheItems(admin: any, items: Item[], caller: string): Pro
     volumes: i.extension.volumes ?? null,
     publishing_status: i.extension.publishingStatus ?? null,
   }));
-  for (const [table, extra] of [
+  const extensions = ([
     ['media_book', books], ['media_game', games], ['media_anime', anime], ['media_manga', manga],
-  ] as const) {
-    if (!extra.length) continue;
+  ] as const).map(async ([table, extra]) => {
+    if (!extra.length) return;
     const { error: extError } = await admin.from(table).upsert(extra, { onConflict: 'media_item_id' });
     if (extError) reportError(caller, `[${caller}] ${table} write failed`, extError.message);
-  }
+  });
   // An audiobook's narrators and length belong to its audio edition, which
   // only opening the item fetches (catalog-search, `detail`); Hardcover's
   // search carries neither (seen live, 30 Dec 2026). So a search only ever
@@ -338,11 +351,13 @@ export async function cacheItems(admin: any, items: Item[], caller: string): Pro
     narrators: Array.isArray(i.extension?.narrators) ? i.extension.narrators : [],
     length_min: Number(i.extension?.lengthMinutes) > 0 ? i.extension.lengthMinutes : null,
   }));
-  if (audiobooks.length) {
+  const audio = async () => {
+    if (!audiobooks.length) return;
     const { error: audioError } = await admin.from('media_audiobook')
       .upsert(audiobooks, { onConflict: 'media_item_id', ignoreDuplicates: true });
     if (audioError) reportError(caller, `[${caller}] media_audiobook write failed`, audioError.message);
-  }
+  };
+  await Promise.all([...extensions, audio()]);
   return withIds;
 }
 
