@@ -42,7 +42,7 @@ export function usePremium(profile) {
   // Inside their 14 days of everything and never subscribed: checkout takes the
   // card and the first charge waits for the day they end (ISO), or null. The
   // same refusal drops this promise too.
-  const chargeDate = useFirstChargeDate(userId, billing);
+  const { date: chargeDate, pending: chargeDatePending } = useFirstChargeDate(userId, billing);
   const freeDaysUntil = refused ? null : chargeDate;
 
   useEffect(() => {
@@ -125,8 +125,10 @@ export function usePremium(profile) {
   return {
     ...billingAccess(billing),
     billing,
-    // False only while the first billing read for this viewer is still out.
-    billingReady,
+    // False while the first billing read for this viewer is still out, and
+    // while the read that says when the first charge lands is: a screen holds
+    // its price sentence until both have answered, so it is never swapped.
+    billingReady: billingReady && !chargeDatePending,
     // The button may say Start free trial: a signed-in viewer with no
     // subscription on Plot's record, and the server has not said otherwise.
     trialEligible: promisesTrial,

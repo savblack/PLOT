@@ -135,6 +135,8 @@ export default function PlansPage() {
   const signedIn = authState === 'signed-in';
   const chargeNote = cardTrial ? PLANS_PAGE.premium.trialNote
     : premium.freeDaysUntil ? PLANS_PAGE.premium.freeDaysNote(planDate(premium.freeDaysUntil))
+    // Held back (the space stays) until the reads have answered, so it is not shown and then swapped.
+    : signedIn && premium.billingReady === false ? ''
     : signedIn ? PLANS_PAGE.premium.chargedNowNote
     : PLANS_PAGE.premium.startNote;
   const assurances = cardTrial ? PLANS_PAGE.assurances

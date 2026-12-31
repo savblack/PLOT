@@ -13,7 +13,11 @@ import { loadFreePlan } from './freeType.js';
  *
  * @param {string | null | undefined} userId
  * @param {Parameters<typeof firstChargeWaitsUntil>[0]} billing get_my_billing_status, as useBillingStatus returns it.
- * @returns {string | null}
+ * `pending` is true while that read is out, so a screen can hold its price
+ * sentence back instead of showing "charged now" and swapping it. A failed
+ * read ends it: nothing is promised and nothing waits for ever.
+ *
+ * @returns {{ date: string | null, pending: boolean }}
  */
 export function useFirstChargeDate(userId, billing) {
   // Asked with no plan first: an empty plan with a date far ahead passes every
@@ -26,10 +30,14 @@ export function useFirstChargeDate(userId, billing) {
     let live = true;
     // The key useFreePlan uses for an account that is not Premium, so the two share one read.
     loadFreePlan(`${userId}:false`).then((plan) => {
-      if (live && !plan.error) setHeld({ userId, plan });
+      if (live) setHeld({ userId, plan: plan.error ? null : plan });
     });
     return () => { live = false; };
   }, [mayWait, userId]);
 
-  return mayWait && held?.userId === userId ? firstChargeWaitsUntil(billing, held.plan) : null;
+  const answered = held?.userId === userId;
+  return {
+    date: mayWait && answered ? firstChargeWaitsUntil(billing, held.plan) : null,
+    pending: mayWait && !answered,
+  };
 }

@@ -56,7 +56,7 @@ export function usePremiumCheckout(active = true) {
   // Inside their 14 days of everything and never subscribed: checkout takes the
   // card and the first charge waits for the day they end (ISO), or null. As on
   // web (usePremium.js); the same refusal drops this promise too.
-  const chargeDate = useFirstChargeDate(userId, billing);
+  const { date: chargeDate, pending: chargeDatePending } = useFirstChargeDate(userId, billing);
   const freeDaysUntil: string | null = refused ? null : chargeDate;
   const [checkoutAvailable, setCheckoutAvailable] = useState<boolean | null>(null);
   const [busy, setBusy] = useState(false);
@@ -173,5 +173,8 @@ export function usePremiumCheckout(active = true) {
       : trialEligible ? PLANS_PAGE.startTrialAction
         : PLANS_PAGE.upgradeAction;
 
-  return { allowed, storefrontKnown, checkoutAvailable, closed, busy, error, label, start, openPortal, joinWaitlist, trialEligible, freeDaysUntil, billingReady };
+  return { allowed, storefrontKnown, checkoutAvailable, closed, busy, error, label, start, openPortal, joinWaitlist, trialEligible, freeDaysUntil,
+    // Also false while the read that says when the first charge lands is out,
+    // so a sheet holds its price line until it knows which one to show.
+    billingReady: billingReady && !chargeDatePending };
 }
