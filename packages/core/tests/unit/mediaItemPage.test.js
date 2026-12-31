@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { descriptionText, formatLength, itemFacts, itemNoteState, parseProgress, ratingFromTen, ratingToTen } from '../../mediaItemPage.js';
+import { alsoAsLabel, descriptionText, formatLength, itemFacts, itemNoteState, parseProgress, ratingFromTen, ratingToTen } from '../../mediaItemPage.js';
 import { mediaItemPath } from '../../navigation.js';
 
 // Inline rows stand in for catalog items; nothing here names a real title.
@@ -171,4 +171,14 @@ test('no page count, or not a book: the box keeps the row unit', async () => {
   assert.equal(parseProgressInput('12.34', game), 12.3);
   assert.equal(progressText(game, 12.3), '12.3');
   assert.deepEqual(progressInput({ kind: 'book', media_book: { page_count: 300 } }, null), { kind: 'unit', unit: null });
+});
+
+test('alsoAsLabel names the format, then the year when there is one', () => {
+  assert.equal(alsoAsLabel({ kind: 'book', year: 1965 }), 'Book · 1965');
+  assert.equal(alsoAsLabel({ kind: 'audiobook', year: null }), 'Audiobook');
+  assert.equal(alsoAsLabel({ kind: 'movie', year: 2021 }), 'Movie · 2021');
+  assert.equal(alsoAsLabel({ kind: 'tv', year: 2000 }), 'TV show · 2000');
+  // A format Plot has no word for shows its year alone, never a raw code.
+  assert.equal(alsoAsLabel({ kind: 'opera', year: 1900 }), '1900');
+  assert.equal(alsoAsLabel(null), '');
 });

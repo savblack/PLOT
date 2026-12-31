@@ -13,7 +13,7 @@ forceCatalogSwitch(true);
 const { configure } = await import('../../config.js');
 const {
   saveMediaItem, searchCatalog, loadMediaLibrary, lookupCatalogIsbns, updateMediaItem, removeMediaItem, loadCatalogItem,
-  loadAlsoAs, loadMediaLibraryStats, loadLibraryRow, LIBRARY_SELECT, loadMediaLibraryShared, forgetMediaLibrary, loadCatalogPicks,
+  loadAlsoAs, reportAlsoAsOpen, loadMediaLibraryStats, loadLibraryRow, LIBRARY_SELECT, loadMediaLibraryShared, forgetMediaLibrary, loadCatalogPicks,
   saveMediaItemNote,
 } = await import('../../mediaLibrary.js');
 const { progressPercent } = await import('../../mediaShelves.js');
@@ -239,7 +239,7 @@ test('loadAlsoAs asks for a book or a screen title, and for nothing it cannot na
   const bodies = stubCatalog(client, { data: { links: [{ kind: 'book' }], failed: [] }, error: null });
   assert.deepEqual(await loadAlsoAs({ kind: 'book', id: 'item-1' }), { links: [{ kind: 'book' }], pending: false });
   assert.deepEqual(await loadAlsoAs({ kind: 'movie', tmdbId: 11 }), { links: [{ kind: 'book' }], pending: false });
-  assert.deepEqual(bodies.map(([, body]) => body), [{ alsoAs: { kind: 'book', id: 'item-1', formats: true } }, { alsoAs: { kind: 'movie', tmdbId: 11 } }]);
+  assert.deepEqual(bodies.map(([, body]) => body), [{ alsoAs: { kind: 'book', id: 'item-1', formats: true } }, { alsoAs: { kind: 'movie', tmdbId: 11, formats: true } }]);
   // An audiobook is asked for by its catalog id, the same way.
   await loadAlsoAs({ kind: 'audiobook', id: 'item-3' });
   assert.deepEqual(bodies.pop()[1], { alsoAs: { kind: 'book', id: 'item-3', formats: true } });
@@ -251,6 +251,20 @@ test('loadAlsoAs asks for a book or a screen title, and for nothing it cannot na
   assert.equal(bodies.length, 2);
   stubCatalog(client, { data: null, error: { message: 'down' } });
   assert.deepEqual(await loadAlsoAs({ kind: 'book', id: 'item-1' }), { links: [], pending: true });
+});
+
+test('reportAlsoAsOpen counts one press with both formats, and nothing it cannot name', () => {
+  setup();
+  const opened = [];
+  configure({ onAlsoAsOpen: (payload) => opened.push(payload) });
+  reportAlsoAsOpen('movie', { kind: 'book', id: 'item-1', title: 'A title' });
+  reportAlsoAsOpen(null, { kind: 'book' });
+  reportAlsoAsOpen('book', null);
+  assert.deepEqual(opened, [{ from_kind: 'movie', to_kind: 'book' }]);
+  // Analytics that throws never stops the link from opening.
+  configure({ onAlsoAsOpen: () => { throw new Error('offline'); } });
+  assert.doesNotThrow(() => reportAlsoAsOpen('tv', { kind: 'audiobook' }));
+  configure({ onAlsoAsOpen: undefined });
 });
 
 const ROW = { id: 'r1', media_item_id: 'item-1', status: 'in_progress', progress_unit: 'percent', progress_value: 10, rating: null, note: null };

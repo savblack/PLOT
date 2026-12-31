@@ -120,6 +120,7 @@ configure({
   onActionFailed: (payload) => track(EVENTS.ACTION_FAILED, payload),
   onMediaItemSave: (payload) => track(EVENTS.MEDIA_ITEM_SAVED, payload),
   onMediaItemUpdate: (payload) => track(EVENTS.MEDIA_ITEM_UPDATED, payload),
+  onAlsoAsOpen: (payload) => track(EVENTS.ALSO_AS_OPENED, payload),
   onFreeTypeChosen: (payload) => track(EVENTS.FREE_TYPE_CHOSEN, payload),
   onAppHintUsed: (payload) => track(EVENTS.APP_HINT_USED, payload),
   onLoadFailed: (payload) => track(EVENTS.LOAD_FAILED, payload),

@@ -130,9 +130,11 @@ export async function loadCatalogItem(id) {
 /**
  * "Also as" for one title: the movies and shows made from a book, the books
  * behind a movie or show, and a book's audiobook (or an audiobook's book) when
- * the catalog holds both. Worked out by the catalog-search function
- * (Wikidata's "based on" links, each confirmed with TMDB or Open Library; the
- * other format by title and author) and stored there, so asking again is cheap.
+ * the catalog holds both. An audiobook also gets its book's movies and shows,
+ * and a movie or show the audiobooks of its books. Worked out by the
+ * catalog-search function (Wikidata's "based on" links, each confirmed with
+ * TMDB or Open Library; the other format by title and author) and stored
+ * there, so asking again is cheap.
  *
  * Never throws and never reports a failure: the links are an extra, and a
  * page without them is still whole. `pending` means the answer could not be
@@ -155,7 +157,7 @@ export async function loadAlsoAs(subject) {
   const alsoAs = subject.kind === 'book' || subject.kind === 'audiobook'
     ? (subject.id ? { kind: 'book', id: subject.id, formats: true } : null)
     : ((subject.kind === 'movie' || subject.kind === 'tv') && Number.isInteger(subject.tmdbId) && subject.tmdbId > 0
-      ? { kind: subject.kind, tmdbId: subject.tmdbId } : null);
+      ? { kind: subject.kind, tmdbId: subject.tmdbId, formats: true } : null);
   if (!alsoAs) return none;
   try {
     const { data, error } = await supabase.functions.invoke('catalog-search', { body: { alsoAs } });
@@ -165,6 +167,18 @@ export async function loadAlsoAs(subject) {
   } catch {
     return { links: [], pending: true };
   }
+}
+
+/**
+ * Count one press of an "Also as" link (`also_as_opened`), from the page of
+ * one format to another. Both apps call this as the link opens, so the two
+ * count the same action once. Analytics is best-effort: it never throws.
+ * @param {string|null|undefined} fromKind The page's own format: 'movie', 'tv', 'book' or 'audiobook'.
+ * @param {{ kind?: string }|null|undefined} link The link that was pressed.
+ */
+export function reportAlsoAsOpen(fromKind, link) {
+  if (!fromKind || !link?.kind) return;
+  try { getConfig().onAlsoAsOpen?.({ from_kind: fromKind, to_kind: link.kind }); } catch { /* never block a link over analytics */ }
 }
 
 /**

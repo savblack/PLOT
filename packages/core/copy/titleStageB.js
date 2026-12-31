@@ -7,6 +7,7 @@ import { FOR_YOU } from './forYou.js';
 import { FREE_PLAN } from './freePlan.js';
 import { HOME_STAGE_B } from './homeStageB.js';
 import { MEDIA } from './media.js';
+import { MEDIA_ITEM } from './mediaItemPage.js';
 import { MEDIA_PANEL } from './mediaPanel.js';
 import { ONBOARDING_FLOW } from './onboardingFlow.js';
 import { PEOPLE } from './people.js';
@@ -143,6 +144,7 @@ export const TITLE_STAGE_B = {
 
   // More like this.
   moreLikeThis: MEDIA_PANEL.moreLikeThis,
+  alsoAs: MEDIA_ITEM.alsoAsHeading,
   seeAll: MEDIA.seeAll,
   showLess: SEARCH_STAGE_B.showLess,
   cardMeta: SEARCH_STAGE_B.cardMeta,

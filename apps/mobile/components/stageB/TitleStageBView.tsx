@@ -505,6 +505,25 @@ export function Episodes({ episodes, styles, colors }: Common & { episodes: Epis
   );
 }
 
+export type AlsoAsRow = { key: string; title: string; label: string };
+
+/** The same story in another format (a book, an audiobook). Drawn only when there is one. */
+export function AlsoAs<Row extends AlsoAsRow>({ links, onOpen, styles }: Pick<Common, 'styles'> & { links: Row[]; onOpen: (link: Row) => void }) {
+  return (
+    <View style={styles.section}>
+      <Text style={styles.h2} accessibilityRole="header">{T.alsoAs}</Text>
+      <View>
+        {links.map(link => (
+          <TouchableOpacity key={link.key} style={styles.alsoRow} activeOpacity={0.7} onPress={() => onOpen(link)} accessibilityRole="button" accessibilityLabel={`${link.title}, ${link.label}`}>
+            <Text style={styles.alsoTitle}>{link.title}</Text>
+            <Text style={styles.small}>{link.label}</Text>
+          </TouchableOpacity>
+        ))}
+      </View>
+    </View>
+  );
+}
+
 export type SimilarItem = { id: number; media_type: 'movie' | 'tv'; title: string; year: string; kind: TitleKind; poster: string | null };
 export type SimilarProps = {
   items: SimilarItem[]; isSaved: (item: SimilarItem) => boolean; canSave: boolean;
@@ -692,6 +711,8 @@ export const makeTitleStyles = (colors: Palette) => StyleSheet.create({
   cardMeta: { marginTop: 2, fontFamily: fontFamily.sansMedium, fontSize: fontSize.sm, lineHeight: 18, color: colors.textMuted },
 
   // ── Sheets (Add to list) ──
+  alsoRow: { gap: 2, paddingVertical: spacing.md, borderBottomWidth: 1, borderBottomColor: colors.border },
+  alsoTitle: { fontFamily: fontFamily.sansBold, fontSize: fontSize.md, lineHeight: 22, color: colors.textPrimary },
   listRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.md, minHeight: 48, paddingVertical: spacing.sm, borderBottomWidth: 1, borderBottomColor: colors.border },
   listName: { flex: 1, fontFamily: fontFamily.sans, fontSize: fontSize.md, lineHeight: 22, color: colors.textPrimary },
 });

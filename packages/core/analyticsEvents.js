@@ -58,6 +58,10 @@ export const EVENTS = Object.freeze({
   // 'progress' | 'rating' | 'note' | 'removed', source }, plus `kind` and
   // `status` for a status change. One event for every edit on the item's page.
   MEDIA_ITEM_UPDATED: 'media_item_updated',
+  // A person pressed an "Also as" link on a title's page (mediaLibrary.js
+  // reportAlsoAsOpen): the same story in another format. { from_kind, to_kind },
+  // each 'movie' | 'tv' | 'book' | 'audiobook'. Nothing about which title.
+  ALSO_AS_OPENED: 'also_as_opened',
   // A person picked the one type they keep tracking for free (freeType.js),
   // after the choice was saved. { type: 'screen' | 'books' | 'games' | 'anime',
   // changed: boolean }. `changed` is true when it replaced an earlier choice.

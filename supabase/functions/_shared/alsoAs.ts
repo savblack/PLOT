@@ -27,6 +27,11 @@
  * source, so it is worked out on every open and never stored: an audiobook
  * somebody searches for tomorrow is linked tomorrow.
  *
+ * `formats` also carries the links across that pair. An audiobook comes from
+ * Hardcover, which Wikidata cannot be asked about, so it gets the movies and
+ * shows of the book it was matched to. A movie or show gets, after each of
+ * its books, that book's audiobook.
+ *
  * Answers are kept in media_also_as (20261206130000) for ALSO_AS_TTL_DAYS,
  * "no links" included, so a title is looked up once however often it is
  * opened. Only a lookup that reaches Wikidata is counted against the caller's
@@ -43,7 +48,7 @@ const TIMEOUT_MS = 8000;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export type AlsoAsSubject =
-  | { kind: 'movie' | 'tv'; tmdbId: number }
+  | { kind: 'movie' | 'tv'; tmdbId: number; formats?: boolean }
   // `book` means "a catalog item, by its id": a book or an audiobook.
   | { kind: 'book'; id: string; formats?: boolean };
 
@@ -58,7 +63,8 @@ export function readAlsoAsSubject(raw: unknown): AlsoAsSubject | null {
   }
   if (value.kind === 'movie' || value.kind === 'tv') {
     const tmdbId = value.tmdbId;
-    return Number.isInteger(tmdbId) && tmdbId > 0 && tmdbId < 1_000_000_000 ? { kind: value.kind, tmdbId } : null;
+    if (!Number.isInteger(tmdbId) || tmdbId <= 0 || tmdbId >= 1_000_000_000) return null;
+    return value.formats === true ? { kind: value.kind, tmdbId, formats: true } : { kind: value.kind, tmdbId };
   }
   return null;
 }
@@ -156,15 +162,16 @@ async function bookLinks(admin: any, kind: 'movie' | 'tv', tmdbId: number, tmdbK
 
 export type AlsoAsAnswer = { links: unknown[]; failed: string[]; rateLimited?: boolean; notFound?: boolean };
 
+type FormatItem = { id: string; kind: string; title: string; creators?: unknown };
+
 /**
  * The other format of a book or audiobook the catalog holds: at most one,
  * the first match that has a cover, else the first. Never throws, and a
  * failed read is no link: the link is an extra.
  */
 // deno-lint-ignore no-explicit-any
-async function formatLinks(admin: any, id: string): Promise<unknown[]> {
+async function otherFormat(admin: any, item: FormatItem | null): Promise<any[]> {
   try {
-    const { data: item } = await admin.from('media_items').select('id, kind, title, creators').eq('id', id).maybeSingle();
     if (!item || (item.kind !== 'book' && item.kind !== 'audiobook') || typeof item.title !== 'string') return [];
     const other = item.kind === 'book' ? { kind: 'audiobook', source: 'hardcover' } : { kind: 'book', source: 'openlibrary' };
     // The title exactly, whatever its case (`ilike` with its wildcards escaped);
@@ -185,17 +192,46 @@ async function formatLinks(admin: any, id: string): Promise<unknown[]> {
   }
 }
 
+/** The catalog item with this id, as otherFormat reads it. Null when missing or unreadable. */
+// deno-lint-ignore no-explicit-any
+async function formatItem(admin: any, id: string): Promise<FormatItem | null> {
+  try {
+    const { data } = await admin.from('media_items').select('id, kind, title, creators').eq('id', id).maybeSingle();
+    return data ?? null;
+  } catch {
+    return null;
+  }
+}
+
 /**
  * The links for one subject. `admit` counts one request for the caller and
  * says whether it may go ahead; it is asked only when Wikidata is. Never
  * throws: a source that fails is named in `failed`, nothing is stored, and the
- * next open tries again. The other format (formatLinks) comes first and is
+ * next open tries again. The other format (otherFormat) comes first and is
  * there whether or not the rest could be worked out.
  */
 // deno-lint-ignore no-explicit-any
 export async function alsoAs(admin: any, subject: AlsoAsSubject, admit: () => Promise<boolean>): Promise<AlsoAsAnswer> {
-  if (subject.kind !== 'book' || !subject.formats) return screenAndBookLinks(admin, subject, admit);
-  const [answer, formats] = await Promise.all([screenAndBookLinks(admin, subject, admit), formatLinks(admin, subject.id)]);
+  if (!subject.formats) return screenAndBookLinks(admin, subject, admit);
+
+  if (subject.kind !== 'book') {
+    // A movie or show: its books, each followed by its audiobook.
+    const answer = await screenAndBookLinks(admin, subject, admit);
+    // deno-lint-ignore no-explicit-any
+    const books = answer.links as any[];
+    const audio = await Promise.all(books.map((book) => otherFormat(admin, book)));
+    return { ...answer, links: books.flatMap((book, index) => [book, ...audio[index]]) };
+  }
+
+  const item = await formatItem(admin, subject.id);
+  if (item?.kind === 'audiobook') {
+    // Wikidata is asked about the book this audiobook was matched to.
+    const [book] = await otherFormat(admin, item);
+    if (!book) return { links: [], failed: [] };
+    const answer = await screenAndBookLinks(admin, { kind: 'book', id: book.id }, admit);
+    return { ...answer, notFound: false, links: [book, ...answer.links] };
+  }
+  const [answer, formats] = await Promise.all([screenAndBookLinks(admin, subject, admit), otherFormat(admin, item)]);
   return answer.notFound ? answer : { ...answer, links: [...formats, ...answer.links] };
 }
 

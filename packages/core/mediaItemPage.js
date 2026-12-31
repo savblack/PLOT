@@ -250,3 +250,15 @@ export function itemNoteState(row, { readOnly = false } = {}) {
   const note = saved && typeof row?.note === 'string' && row.note.trim() ? row.note : '';
   return { show: !readOnly || Boolean(note), canEdit: !readOnly, note, addsToLibrary: !saved && !readOnly };
 }
+
+/**
+ * The line under an "Also as" link: its format, then its year when known
+ * ("Book · 1965", "TV show · 2011"). The same on every page that shows links.
+ * @param {{ kind?: string, year?: number|null }} link
+ * @returns {string}
+ */
+export function alsoAsLabel(link) {
+  const kind = link?.kind;
+  const format = kind === 'movie' || kind === 'tv' ? MEDIA_ITEM.alsoAsKind[kind] : CATALOG_SEARCH.kind[kind] || '';
+  return [format, link?.year].filter(Boolean).join(' · ');
+}

@@ -1,10 +1,11 @@
 import { useId, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useMediaItem } from '@plot/core/useMediaItem.js';
+import { reportAlsoAsOpen } from '@plot/core/mediaLibrary.js';
 import { useFreePlan } from '@plot/core/useFreePlan.js';
 import { canTrack, typeGroupFor } from '@plot/core/freeType.js';
 import { isPremiumProfile } from '@plot/core/premium.js';
-import { itemFacts, itemNoteState, parseProgressInput, progressInput, progressText, ratingFromTen, ratingToTen } from '@plot/core/mediaItemPage.js';
+import { alsoAsLabel, itemFacts, itemNoteState, parseProgressInput, progressInput, progressText, ratingFromTen, ratingToTen } from '@plot/core/mediaItemPage.js';
 import { PRIVATE_NOTES } from '@plot/core/copy/privateNotes.js';
 import { MEDIA_STATUSES, statusLabel } from '@plot/core/mediaCatalog.js';
 import { LIBRARY_TAB_PARAM, mediaItemPath } from '@plot/core/navigation.js';
@@ -239,13 +240,12 @@ export function MediaItemDetail({
             {links.map(link => {
               // A book or audiobook opens its own page here; a movie or show opens the title.
               const inCatalog = link.kind === 'book' || link.kind === 'audiobook';
-              const label = [inCatalog ? itemFacts(link).kindLabel : MEDIA_ITEM.alsoAsKind[link.kind], link.year].filter(Boolean).join(' · ');
-              const body = <><span className="media-item-link-title">{link.title}</span><span className="media-item-meta">{label}</span></>;
+              const body = <><span className="media-item-link-title">{link.title}</span><span className="media-item-meta">{alsoAsLabel(link)}</span></>;
               return (
                 <li key={`${link.kind}:${link.id ?? link.tmdbId}`}>
                   {inCatalog
-                    ? <Link className="media-item-link" to={mediaItemPath(link.id)}>{body}</Link>
-                    : <button type="button" className="media-item-link" onClick={() => onOpenTitle?.(link.tmdbId, link.kind)}>{body}</button>}
+                    ? <Link className="media-item-link" to={mediaItemPath(link.id)} onClick={() => reportAlsoAsOpen(item.kind, link)}>{body}</Link>
+                    : <button type="button" className="media-item-link" onClick={() => { reportAlsoAsOpen(item.kind, link); onOpenTitle?.(link.tmdbId, link.kind); }}>{body}</button>}
                 </li>
               );
             })}
