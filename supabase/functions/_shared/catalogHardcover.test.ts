@@ -1,6 +1,6 @@
 import { assertEquals, assertRejects } from 'jsr:@std/assert@1';
 import {
-  fetchAudiobookDetail, hardcoverConfigured, hardcoverImageUrl, hardcoverPaused, hostCovers, rateLimitWaitMs, searchAudiobooks,
+  fetchAudiobookDetail, hardcoverConfigured, hardcoverImageUrl, hardcoverPaused, coversSettled, hostCovers, rateLimitWaitMs, searchAudiobooks,
 } from './catalogHardcover.ts';
 
 // The suite runs with no permissions; nothing here reaches Hardcover. fetch is
@@ -173,8 +173,26 @@ Deno.test("only Hardcover's own https image hosts are fetched", () => {
 /** A stand-in for the service-role client: what the catalog already stores, and what gets uploaded. */
 function fakeAdmin(storedCovers: Record<string, string | null> = {}, uploadError: string | null = null) {
   const uploads: Array<{ bucket: string; path: string; bytes: number; options: Record<string, unknown> }> = [];
+  // What copyLater writes back: the catalog row's new cover address, by source id.
+  const saved: Record<string, string> = {};
+  const rows = { missingFor: 0 };
   const admin = {
     from: (table: string) => ({
+      update: (values: { cover_url: string }) => ({
+        eq: () => ({
+          eq: (_column: string, id: string) => ({
+            select: () => {
+              // `missingFor` writes find no row yet, as when the search is still saving it.
+              if (rows.missingFor > 0) {
+                rows.missingFor -= 1;
+                return Promise.resolve({ data: [], error: null });
+              }
+              if (table === 'media_items') saved[id] = values.cover_url;
+              return Promise.resolve({ data: [{ id: `row-${id}` }], error: null });
+            },
+          }),
+        }),
+      }),
       select: () => ({
         eq: () => ({
           in: (_column: string, ids: string[]) => Promise.resolve({
@@ -196,46 +214,62 @@ function fakeAdmin(storedCovers: Record<string, string | null> = {}, uploadError
       }),
     },
   };
-  return { admin, uploads };
+  return { admin, uploads, saved, rows };
 }
 const image = (type = 'image/jpeg', size = 2048) => () =>
   new Response(new Uint8Array(size), { status: 200, headers: { 'content-type': type } });
 const hardcoverItem = (id: string, cover: string | null = `https://assets.hardcover.app/editions/${id}/cover.jpg`) =>
   ({ kind: 'audiobook', source: 'hardcover', sourceId: id, title: `Item ${id}`, coverUrl: null, sourceCoverUrl: cover });
 
-Deno.test("a new cover is copied into Plot's bucket, and Hardcover's address never leaves", async () => {
-  const { admin, uploads } = fakeAdmin();
+Deno.test("a new cover does not hold the answer: it is copied afterwards and its address saved, and Hardcover's address never leaves", async () => {
+  const { admin, uploads, saved } = fakeAdmin();
   const other = { kind: 'book', source: 'openlibrary', sourceId: 'OL1W', coverUrl: 'https://covers.openlibrary.org/b/id/1-L.jpg' };
-  const { result, calls } = await withFetch([image('image/jpeg; charset=binary')], () => hostCovers(admin, [hardcoverItem('11'), other], 'test'));
+  const { result, calls } = await withFetch([image('image/jpeg; charset=binary')], async () => {
+    const answer = await hostCovers(admin, [hardcoverItem('11'), other], 'test');
+    // The answer is out before anything was downloaded or uploaded.
+    assertEquals(uploads.length, 0);
+    await coversSettled();
+    return answer;
+  });
+  assertEquals(result[0].coverUrl, null);
+  assertEquals('sourceCoverUrl' in result[0], false);
+  assertEquals(JSON.stringify(result).includes('assets.hardcover.app'), false);
+  // Another source's item is passed through as it was.
+  assertEquals(result[1], other);
   assertEquals(calls.map((c) => c.url), ['https://assets.hardcover.app/editions/11/cover.jpg']);
   assertEquals(uploads, [{
     bucket: 'catalog-covers', path: 'hardcover/11.jpg', bytes: 2048,
     options: { contentType: 'image/jpeg', upsert: true, cacheControl: '31536000' },
   }]);
-  assertEquals(result[0].coverUrl, 'https://plot.example/storage/v1/object/public/catalog-covers/hardcover/11.jpg');
-  assertEquals('sourceCoverUrl' in result[0], false);
-  assertEquals(JSON.stringify(result).includes('assets.hardcover.app'), false);
-  // Another source's item is passed through as it was.
-  assertEquals(result[1], other);
+  assertEquals(saved, { '11': 'https://plot.example/storage/v1/object/public/catalog-covers/hardcover/11.jpg' });
 });
 
 Deno.test('a cover the catalog already holds is reused with no download', async () => {
   const mine = 'https://plot.example/storage/v1/object/public/catalog-covers/hardcover/12.jpg';
   const { admin, uploads } = fakeAdmin({ '12': mine });
-  const { result, calls } = await withFetch([image()], () => hostCovers(admin, [hardcoverItem('12')], 'test'));
+  const { result, calls } = await withFetch([image()], async () => {
+    const answer = await hostCovers(admin, [hardcoverItem('12')], 'test');
+    await coversSettled();
+    return answer;
+  });
   assertEquals(calls.length, 0);
   assertEquals(uploads.length, 0);
   assertEquals(result[0].coverUrl, mine);
 });
 
-Deno.test("a stored address that is Hardcover's own does not count as held: it is copied", async () => {
-  const { admin, uploads } = fakeAdmin({ '13': 'https://assets.hardcover.app/editions/13/cover.jpg' });
-  const { result } = await withFetch([image('image/png')], () => hostCovers(admin, [hardcoverItem('13')], 'test'));
+Deno.test("a stored address that is Hardcover's own does not count as held: it is not sent, and the cover is copied", async () => {
+  const { admin, uploads, saved } = fakeAdmin({ '13': 'https://assets.hardcover.app/editions/13/cover.jpg' });
+  const { result } = await withFetch([image('image/png')], async () => {
+    const answer = await hostCovers(admin, [hardcoverItem('13')], 'test');
+    await coversSettled();
+    return answer;
+  });
+  assertEquals(result[0].coverUrl, null);
   assertEquals(uploads.map((u) => u.path), ['hardcover/13.png']);
-  assertEquals(result[0].coverUrl?.endsWith('/catalog-covers/hardcover/13.png'), true);
+  assertEquals(saved['13']?.endsWith('/catalog-covers/hardcover/13.png'), true);
 });
 
-Deno.test('a cover that cannot be copied leaves the item with none, and never throws', async () => {
+Deno.test('a cover that cannot be copied saves no address, and never throws', async () => {
   const cases: Array<[string, () => Response, string | null]> = [
     ['not an image', image('text/html'), null],
     ['an SVG', image('image/svg+xml'), null],
@@ -245,57 +279,80 @@ Deno.test('a cover that cannot be copied leaves the item with none, and never th
     ['upload refused', image(), 'bucket missing'],
   ];
   for (const [name, answer, uploadError] of cases) {
-    const { admin, uploads } = fakeAdmin({}, uploadError);
-    const { result } = await withFetch([answer], () => hostCovers(admin, [hardcoverItem('14')], 'test'));
+    const { admin, uploads, saved } = fakeAdmin({}, uploadError);
+    const { result } = await withFetch([answer], async () => {
+      const out = await hostCovers(admin, [hardcoverItem('14')], 'test');
+      await coversSettled();
+      return out;
+    });
     assertEquals(result[0].coverUrl, null, name);
     assertEquals('sourceCoverUrl' in result[0], false, name);
+    assertEquals(saved, {}, name);
     if (!uploadError) assertEquals(uploads.length, 0, name);
   }
   // An address that is not Hardcover's is not fetched at all (it is reported,
   // by host only, which is the one request made).
-  const { admin } = fakeAdmin();
-  const { result, calls } = await withFetch([image()], () =>
-    hostCovers(admin, [hardcoverItem('15', 'https://example.com/cover.jpg?token=x'), hardcoverItem('16', null)], 'test'));
+  const { admin, saved } = fakeAdmin();
+  const { result, calls } = await withFetch([image()], async () => {
+    const out = await hostCovers(admin, [hardcoverItem('15', 'https://example.com/cover.jpg?token=x'), hardcoverItem('16', null)], 'test');
+    await coversSettled();
+    return out;
+  });
   assertEquals(calls.length, 1);
   assertEquals(new URL(calls[0].url).hostname === 'example.com', false);
   assertEquals(JSON.stringify(calls[0].body).includes('token=x'), false);
   assertEquals(result.map((i) => i.coverUrl), [null, null]);
+  assertEquals(saved, {});
 });
 
-Deno.test('covers are copied two at a time, and a search does not wait past its budget for them', async () => {
-  // Storage that never answers, as production's did on 31 Dec 2026.
+Deno.test('covers are copied two at a time across searches, and one being copied is not queued twice', async () => {
   let running = 0;
   let most = 0;
   const release: Array<() => void> = [];
-  const { admin } = fakeAdmin();
+  const { admin, saved } = fakeAdmin();
+  const paths: string[] = [];
   admin.storage.from = (bucket: string) => ({
-    upload: () => {
+    upload: (path: string) => {
+      paths.push(path);
       running++;
       most = Math.max(most, running);
       return new Promise<{ error: null }>((resolve) => release.push(() => { running--; resolve({ error: null }); }));
     },
     getPublicUrl: (path: string) => ({ data: { publicUrl: `https://plot.example/storage/v1/object/public/${bucket}/${path}` } }),
   });
-  const items = ['21', '22', '23', '24', '25', '26'].map((id) => hardcoverItem(id));
-  const started = Date.now();
-  const { result, calls } = await withFetch([image()], () => hostCovers(admin, items, 'test', 50));
-  assertEquals(Date.now() - started < 1000, true);
+  const real = globalThis.fetch;
+  globalThis.fetch = (() => Promise.resolve(image()())) as typeof fetch;
+  try {
+    const started = Date.now();
+    // Three searches as a title is typed, sharing most of their results.
+    const first = await hostCovers(admin, ['21', '22', '23', '24'].map((id) => hardcoverItem(id)), 'test');
+    await hostCovers(admin, ['22', '23', '24', '25'].map((id) => hardcoverItem(id)), 'test');
+    await hostCovers(admin, ['21', '25', '26'].map((id) => hardcoverItem(id)), 'test');
+    // None of them waited for storage, which has not answered yet.
+    assertEquals(Date.now() - started < 500, true);
+    assertEquals(first.map((i) => i.coverUrl), [null, null, null, null]);
+    // Let storage answer one upload at a time until the queue is empty.
+    for (let turn = 0; turn < 200 && Object.keys(saved).length < 6; turn++) {
+      release.shift()?.();
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    }
+    await coversSettled();
+  } finally {
+    globalThis.fetch = real;
+  }
   assertEquals(most, 2);
-  assertEquals(calls.length, 2);
-  assertEquals(result.map((i) => i.coverUrl), [null, null, null, null, null, null]);
-  assertEquals(result.some((i) => 'sourceCoverUrl' in i), false);
+  assertEquals(paths.slice().sort(), ['21', '22', '23', '24', '25', '26'].map((id) => `hardcover/${id}.jpg`));
+  assertEquals(Object.keys(saved).sort(), ['21', '22', '23', '24', '25', '26']);
+});
 
-  // While those two copies still hold the slots, another search starts none.
-  const second = await withFetch([image()], () => hostCovers(admin, [hardcoverItem('27')], 'test', 50));
-  assertEquals(second.calls.length, 0);
-  assertEquals(second.result[0].coverUrl, null);
-
-  // Once they finish, the slots are free again and a cover is copied.
-  for (const done of release.splice(0)) done();
-  await new Promise((resolve) => setTimeout(resolve, 0));
-  const { admin: fresh } = fakeAdmin();
-  const third = await withFetch([image()], () => hostCovers(fresh, [hardcoverItem('28')], 'test'));
-  assertEquals(third.result[0].coverUrl?.endsWith('/catalog-covers/hardcover/28.jpg'), true);
+Deno.test('a cover copied before its catalog row exists has its address saved on a second look', async () => {
+  const { admin, saved, rows } = fakeAdmin();
+  rows.missingFor = 1;
+  await withFetch([image()], async () => {
+    await hostCovers(admin, [hardcoverItem('31')], 'test', 5);
+    await coversSettled();
+  });
+  assertEquals(saved['31']?.endsWith('/catalog-covers/hardcover/31.jpg'), true);
 });
 
 // Last in the file: it leaves this worker paused, as a real 429 would.

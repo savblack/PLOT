@@ -429,7 +429,7 @@ Deno.serve(async (req) => {
 
   const searches: Record<Kind, () => Promise<Item[]>> = {
     book: () => (isbnMode ? lookupIsbns(isbns) : searchBooks(q)),
-    // Covers are copied to Plot's bucket before anything is stored or sent.
+    // Only covers Plot holds go out; the missing ones are copied after the answer.
     audiobook: async () => {
       const found = await searchAudiobooks(q);
       return timed('covers', () => hostCovers(admin, found, 'catalog-search'));

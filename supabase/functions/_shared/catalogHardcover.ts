@@ -200,15 +200,23 @@ export const COVER_BUCKET = 'catalog-covers';
 /** The bucket's own limit is the same (20261230120000). */
 const COVER_MAX_BYTES = 4 * 1024 * 1024;
 const COVER_TIMEOUT_MS = 4000;
-// A search must not wait on covers, and must not flood storage. On 31 Dec 2026
+// A search does not wait on covers, and must not flood storage. On 31 Dec 2026
 // the first production search copied ten covers per keystroke, all at once:
 // storage ran out of database connections ("The connection to the database
 // timed out"), the searches took 105 to 150 seconds, and two of them failed.
-// So: at most COVER_PARALLEL copies run in this worker at a time, across every
-// request, and one search waits COVER_BUDGET_MS for them at most.
+// Capped at two at a time and 2.5 seconds, the wait was still 3 of a search's
+// 7.8 seconds, because production's storage is in Mumbai and the search runs
+// near the person. So the answer goes out with the covers Plot already holds,
+// and the missing ones are copied afterwards (copyLater): at most
+// COVER_PARALLEL at a time in this worker, across every request.
 const COVER_PARALLEL = 2;
-const COVER_BUDGET_MS = 2500;
+// The catalog row is written by the search that is still answering. If the
+// copy finishes first there is no row to put the address on yet: look again.
+const ROW_RETRY_MS = 3000;
 let copying = 0;
+const queue: Array<() => Promise<void>> = [];
+const queued = new Set<string>();
+let settled: Promise<void> = Promise.resolve();
 const COVER_TYPES: Record<string, string> = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' };
 
 /**
@@ -304,17 +312,76 @@ async function copyCover(admin: any, sourceId: string, source: unknown, caller: 
   }
 }
 
+/** Runs queued copies, COVER_PARALLEL at a time, until none are left. */
+function drain(): Promise<void> {
+  const lanes: Promise<void>[] = [];
+  while (copying < COVER_PARALLEL && queue.length) {
+    copying++;
+    lanes.push((async () => {
+      try {
+        for (let job = queue.shift(); job; job = queue.shift()) await job();
+      } finally {
+        copying--;
+      }
+    })());
+  }
+  return Promise.all(lanes).then(() => {});
+}
+
 /**
- * Gives every Hardcover item a cover Plot serves itself, and removes
- * `sourceCoverUrl` so Hardcover's address is never stored or sent to an app.
- * An item the catalog already has a cover for keeps it (one read, no
- * download); the rest are copied a few at a time, for `budgetMs` at most. One
- * that cannot be copied, or was not reached in time, goes out with no cover
- * and a later search tries it again. Items from other sources pass through
- * untouched. Never throws.
+ * Copies these covers after the search has answered, and puts Plot's address
+ * for each on its catalog row, so the next search has it. A cover already
+ * waiting or being copied is not queued twice (each keystroke is a search).
  */
 // deno-lint-ignore no-explicit-any
-export async function hostCovers(admin: any, items: Item[], caller: string, budgetMs = COVER_BUDGET_MS): Promise<Item[]> {
+function copyLater(admin: any, wanted: Item[], caller: string, retryMs: number) {
+  for (const item of wanted) {
+    const id = String(item.sourceId);
+    if (queued.has(id)) continue;
+    queued.add(id);
+    queue.push(async () => {
+      try {
+        const url = await copyCover(admin, id, item.sourceCoverUrl, caller);
+        if (!url) return;
+        for (const wait of [0, retryMs]) {
+          if (wait) await new Promise((resolve) => setTimeout(resolve, wait));
+          const { data, error } = await admin.from('media_items').update({ cover_url: url })
+            .eq('source', 'hardcover').eq('source_id', id).select('id');
+          if (error) {
+            reportError(caller, `[${caller}] cover address not saved`, error.message);
+            return;
+          }
+          if (Array.isArray(data) && data.length) return;
+        }
+      } catch {
+        // The next search for it tries again.
+      } finally {
+        queued.delete(id);
+      }
+    });
+  }
+  const work = drain();
+  settled = Promise.all([settled, work]).then(() => {});
+  // Keep the worker alive until the copies are done; the answer does not wait.
+  const runtime = (globalThis as { EdgeRuntime?: { waitUntil?: (p: Promise<unknown>) => void } }).EdgeRuntime;
+  runtime?.waitUntil?.(work);
+}
+
+/** Resolves once every cover queued so far has been copied or given up on. For tests. */
+export function coversSettled(): Promise<void> {
+  return settled;
+}
+
+/**
+ * Gives every Hardcover item the cover Plot serves itself, when it holds one,
+ * and removes `sourceCoverUrl` so Hardcover's address is never stored or sent
+ * to an app. An item the catalog already has a cover for keeps it (one read,
+ * no download). One it has none for goes out with no cover this time, and
+ * the copy is made after the answer (copyLater), so the next search shows it.
+ * Items from other sources pass through untouched. Never throws.
+ */
+// deno-lint-ignore no-explicit-any
+export async function hostCovers(admin: any, items: Item[], caller: string, retryMs = ROW_RETRY_MS): Promise<Item[]> {
   const ours = items.filter((i) => i?.source === 'hardcover');
   if (!ours.length) return items;
   const stored = new Map<string, string>();
@@ -326,36 +393,10 @@ export async function hostCovers(admin: any, items: Item[], caller: string, budg
       if (typeof row?.cover_url === 'string' && row.cover_url && !hardcoverImageUrl(row.cover_url)) stored.set(row.source_id, row.cover_url);
     }
   } catch { /* nothing known: copy them all */ }
-  const copied = new Map<string, string | null>();
-  const wanted = ours.filter((i) => !stored.has(i.sourceId) && i.sourceCoverUrl);
-  const deadline = Date.now() + budgetMs;
-  let next = 0;
-  let timedOut = false;
-  // Each lane takes the next cover while there is time and a free slot. A slot
-  // held by another request's copy is not waited for: that cover is skipped.
-  const lane = async () => {
-    while (next < wanted.length && !timedOut && Date.now() < deadline && copying < COVER_PARALLEL) {
-      const item = wanted[next++];
-      copying++;
-      try {
-        const url = await copyCover(admin, item.sourceId, item.sourceCoverUrl, caller);
-        // A copy that lands after the answer went out is not used this time.
-        if (!timedOut) copied.set(item.sourceId, url);
-      } finally {
-        copying--;
-      }
-    }
-  };
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  await Promise.race([
-    Promise.all(Array.from({ length: COVER_PARALLEL }, lane)),
-    new Promise<void>((resolve) => { timer = setTimeout(resolve, Math.max(0, budgetMs)); }),
-  ]);
-  clearTimeout(timer);
-  timedOut = true;
+  copyLater(admin, ours.filter((i) => !stored.has(i.sourceId) && i.sourceCoverUrl), caller, retryMs);
   return items.map((item) => {
     if (item?.source !== 'hardcover') return item;
     const { sourceCoverUrl: _source, ...rest } = item;
-    return { ...rest, coverUrl: stored.get(item.sourceId) ?? copied.get(item.sourceId) ?? null };
+    return { ...rest, coverUrl: stored.get(item.sourceId) ?? null };
   });
 }
