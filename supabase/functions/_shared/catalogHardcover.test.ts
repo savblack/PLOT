@@ -1,6 +1,6 @@
 import { assertEquals, assertRejects } from 'jsr:@std/assert@1';
 import {
-  fetchAudiobookDetail, hardcoverConfigured, hardcoverImageUrl, hardcoverPaused, coversSettled, hostCovers, rateLimitWaitMs, searchAudiobooks,
+  fetchAudiobookDetail, hardcoverConfigured, hardcoverImageUrl, hardcoverPaused, coversSettled, downloadCover, hostCovers, openPendingCover, pendingCoverAddress, plotCoverAddress, sealCoversWith, rateLimitWaitMs, searchAudiobooks,
 } from './catalogHardcover.ts';
 
 // The suite runs with no permissions; nothing here reaches Hardcover. fetch is
@@ -353,6 +353,107 @@ Deno.test('a cover copied before its catalog row exists has its address saved on
     await coversSettled();
   });
   assertEquals(saved['31']?.endsWith('/catalog-covers/hardcover/31.jpg'), true);
+});
+
+/** Runs with something to seal cover addresses with, then goes back to the environment. */
+async function withSealing<T>(run: () => Promise<T>, secret = 'test-secret-one'): Promise<T> {
+  sealCoversWith({ base: 'https://plot.example', secret });
+  try {
+    return await run();
+  } finally {
+    sealCoversWith(null);
+  }
+}
+const DAY = 24 * 60 * 60 * 1000;
+const tokenOf = (address: string | null) => new URL(String(address)).searchParams.get('c') ?? '';
+
+Deno.test("a cover Plot does not hold yet goes out as Plot's own sealed address, so the first search shows it", async () => {
+  await withSealing(async () => {
+    const { admin } = fakeAdmin();
+    const source = 'https://assets.hardcover.app/editions/41/cover.jpg';
+    const { result } = await withFetch([image()], async () => {
+      const answer = await hostCovers(admin, [hardcoverItem('41', source)], 'test');
+      await coversSettled();
+      return answer;
+    });
+    const address = result[0].coverUrl;
+    assertEquals(address.startsWith('https://plot.example/functions/v1/catalog-cover?c='), true);
+    // Hardcover's address is in there, but not readably.
+    assertEquals(JSON.stringify(result).includes('hardcover.app'), false);
+    assertEquals(address.includes('assets'), false);
+    assertEquals(await openPendingCover(tokenOf(address)), { sourceId: '41', source });
+    // It is not what the catalog stores: only a bucket address is.
+    assertEquals(plotCoverAddress(address), false);
+    assertEquals(plotCoverAddress('https://plot.example/storage/v1/object/public/catalog-covers/hardcover/41.jpg'), true);
+  });
+});
+
+Deno.test('a sealed cover address is the same all day, and is refused when altered, made with another key, or over a week old', async () => {
+  const source = 'https://assets.hardcover.app/editions/42/cover.jpg';
+  const noon = Date.UTC(2026, 11, 31, 12);
+  const { first, token } = await withSealing(async () => {
+    const first = await pendingCoverAddress('42', source, noon);
+    assertEquals(await pendingCoverAddress('42', source, noon + 3 * 60 * 60 * 1000), first);
+    const token = tokenOf(first);
+    assertEquals(await openPendingCover(token, noon + 7 * DAY), { sourceId: '42', source });
+    assertEquals(await openPendingCover(token, noon + 8 * DAY), null);
+    assertEquals(await openPendingCover(token, noon - 2 * DAY), null);
+    // A day of slack the other way, for a worker whose clock is still on yesterday.
+    assertEquals(await openPendingCover(token, noon - DAY), { sourceId: '42', source });
+    // One changed character anywhere, a cut, junk, nothing.
+    for (const at of [0, 20, token.length - 1]) {
+      const swapped = token.slice(0, at) + (token[at] === 'A' ? 'B' : 'A') + token.slice(at + 1);
+      assertEquals(await openPendingCover(swapped, noon), null, `changed at ${at}`);
+    }
+    for (const bad of [token.slice(0, -6), '', 'not a token', 'A'.repeat(3000)]) assertEquals(await openPendingCover(bad, noon), null);
+    return { first, token };
+  });
+  assertEquals(typeof first, 'string');
+  // A different key cannot open it.
+  await withSealing(async () => assertEquals(await openPendingCover(token, noon), null), 'test-secret-two');
+});
+
+Deno.test("only one of Hardcover's image addresses is ever sealed, and without a key or an id nothing is", async () => {
+  await withSealing(async () => {
+    for (const source of ['https://example.com/a.jpg', 'http://assets.hardcover.app/a.jpg', 'https://hardcover.app.evil.test/a.jpg', null, 7]) {
+      assertEquals(await pendingCoverAddress('43', source), null, String(source));
+    }
+    assertEquals(await pendingCoverAddress('not-an-id', 'https://assets.hardcover.app/a.jpg'), null);
+    // An address too long to be opened again is not handed out.
+    assertEquals(await pendingCoverAddress('43', `https://assets.hardcover.app/${'a'.repeat(1600)}.jpg`), null);
+  });
+  // With no key, or nowhere to point the address, nothing is sealed or opened.
+  for (const settings of [{ base: 'https://plot.example', secret: '' }, { base: '', secret: 'test-secret-one' }]) {
+    sealCoversWith(settings);
+    try {
+      assertEquals(await pendingCoverAddress('43', 'https://assets.hardcover.app/a.jpg'), null);
+    } finally {
+      sealCoversWith(null);
+    }
+  }
+  sealCoversWith({ base: 'https://plot.example', secret: '' });
+  try {
+    assertEquals(await openPendingCover('AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA'), null);
+  } finally {
+    sealCoversWith(null);
+  }
+});
+
+Deno.test('downloading a cover takes only a JPEG, PNG or WebP from Hardcover, without following a redirect', async () => {
+  const good = await withFetch([image('image/webp', 512)], () => downloadCover('https://assets.hardcover.app/editions/44/cover.webp', 'test'));
+  assertEquals([good.result?.type, good.result?.ext, good.result?.bytes.byteLength], ['image/webp', 'webp', 512]);
+  for (const answer of [image('text/html'), image('image/svg+xml'), image('image/jpeg', 4 * 1024 * 1024 + 1), () => new Response('', { status: 404 })]) {
+    assertEquals((await withFetch([answer], () => downloadCover('https://assets.hardcover.app/x.jpg', 'test'))).result, null);
+  }
+  let redirect: RequestRedirect | undefined;
+  const real = globalThis.fetch;
+  globalThis.fetch = ((_url: unknown, init?: RequestInit) => { redirect = init?.redirect; return Promise.resolve(image()()); }) as typeof fetch;
+  try {
+    await downloadCover('https://assets.hardcover.app/x.jpg', 'test');
+  } finally {
+    globalThis.fetch = real;
+  }
+  assertEquals(redirect, 'error');
 });
 
 // Last in the file: it leaves this worker paused, as a real 429 would.

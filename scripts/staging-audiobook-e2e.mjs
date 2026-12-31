@@ -7,8 +7,9 @@
 // first exact match checks:
 //   search   audiobooks come back with a catalog id, and nothing in the answer
 //            names Hardcover's image host
-//   cover    the cover is Plot's own copy in the catalog-covers bucket (copied after the first
-//            answer, so a new title is asked for again), and it loads
+//   cover    a title Plot holds no cover for yet shows one on the first search (Plot's
+//            catalog-cover function), and afterwards the cover is Plot's own copy in the
+//            catalog-covers bucket, and it loads
 //   detail   narrators and length are fetched from Hardcover once, then served as stored
 //   again    searching again reuses the cover and does not blank what detail stored
 //   all      a search with no kinds includes audiobooks
@@ -166,15 +167,30 @@ async function run() {
   let item = results.find((r) => plain(r.title) === plain(term));
   check(Boolean(item), 'one of them is titled exactly what was searched for');
   if (!item) return failures;
-  // A cover Plot does not hold yet is copied after the answer goes out, so the
-  // first search for a title has none. Give the copy a moment and ask again.
-  for (let tries = 0; tries < 4 && !item.coverUrl; tries++) {
+  // A cover Plot does not hold yet goes out as an address on Plot's
+  // catalog-cover function, so the first search shows it; the copy into the
+  // bucket is made after the answer. Check that address loads, then ask again
+  // until the bucket's address comes back.
+  const PENDING_PREFIX = `${URL_BASE}/functions/v1/catalog-cover?c=`;
+  check(typeof item.coverUrl === 'string' && (item.coverUrl.startsWith(COVER_PREFIX) || item.coverUrl.startsWith(PENDING_PREFIX)),
+    'the first answer already carries a cover address that is Plot\'s');
+  if (typeof item.coverUrl === 'string' && item.coverUrl.startsWith(PENDING_PREFIX)) {
+    const started = Date.now();
+    const res = await fetch(item.coverUrl);
+    const bytes = (await res.arrayBuffer()).byteLength;
+    check(res.ok && /^image\/(jpeg|png|webp)$/.test(res.headers.get('content-type') || '') && bytes > 1000,
+      `a cover not copied yet still loads on the first search, from Plot (${res.status}, ${res.headers.get('content-type')}, ${Math.round(bytes / 1024)} KB, ${Date.now() - started}ms)`);
+    check(!item.coverUrl.includes('hardcover'), 'and its address does not name Hardcover');
+    const altered = await fetch(`${item.coverUrl.slice(0, -4)}AAAA`);
+    await altered.arrayBuffer();
+    check(altered.status === 404, `an altered address is refused (${altered.status})`);
+  }
+  for (let tries = 0; tries < 5 && !String(item.coverUrl || '').startsWith(COVER_PREFIX); tries++) {
     await new Promise((r) => setTimeout(r, 4000));
     const again = await ask({ q: term, kinds: ['audiobook'] });
     item = (again.data?.results || []).find((r) => r.id === item.id) || item;
-    console.log(`    no cover yet, asked again (${again.ms}ms): ${item.coverUrl ? 'copied' : 'still none'}`);
+    console.log(`    asked again (${again.ms}ms): ${String(item.coverUrl || '').startsWith(COVER_PREFIX) ? 'the copy is in the bucket' : 'not copied yet'}`);
   }
-
   // 2. The cover is Plot's own copy, and it loads.
   check(typeof item.coverUrl === 'string' && item.coverUrl.startsWith(COVER_PREFIX), `the cover is in Plot's bucket (${item.coverUrl})`);
   if (item.coverUrl) {

@@ -280,7 +280,10 @@ export async function cacheItems(admin: any, items: Item[], caller: string): Pro
   // each write took about half a second from Sydney, and up to nine of them
   // one after another made saving 2.7 of a search's 6 to 7 seconds.
   const noDescription = (r: typeof rows[number]) => r.description == null;
-  const noCover = (r: typeof rows[number]) => r.source === 'hardcover' && r.cover_url == null;
+  // For Hardcover only a cover in Plot's bucket is stored: anything else (none,
+  // or the sealed address of one not copied yet, catalogHardcover.ts) is left out.
+  const noCover = (r: typeof rows[number]) => r.source === 'hardcover'
+    && !(typeof r.cover_url === 'string' && r.cover_url.includes('/storage/v1/object/public/catalog-covers/'));
   // deno-lint-ignore no-explicit-any
   const data: any[] = [];
   await Promise.all([[false, false], [true, false], [false, true], [true, true]].map(async ([withoutDescription, withoutCover]) => {

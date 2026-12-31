@@ -227,3 +227,9 @@ verify_jwt = true
 # admits the public anon key. Declared so a deploy never falls back to default.
 [functions.catalog-search]
 verify_jwt = true
+
+# catalog-cover: the cover of an audiobook not yet copied into the catalog-covers
+# bucket, loaded by an <img> or an Image view, which sends no sign-in. It serves
+# only an address catalog-search sealed (see the function's header).
+[functions.catalog-cover]
+verify_jwt = false
