@@ -171,7 +171,7 @@ Deno.serve(async (req) => {
         return json({ error: 'Billing price configuration needs attention' }, 503);
       }
 
-      const result = await subscriptionCheckout(admin, stripe, user.id, price, SETTINGS_URL, createPortalUrl, expectTrial, platform, user.email ?? null);
+      const result = await subscriptionCheckout(admin, stripe, user.id, price, SETTINGS_URL, createPortalUrl, expectTrial, platform, user.email ?? null, user.created_at ?? null);
       // Capture only after Stripe has returned a real Checkout URL. The gate
       // above stays closed until launch, so preview clicks cannot masquerade as
       // checkout starts.
@@ -194,12 +194,12 @@ Deno.serve(async (req) => {
         await captureCheckoutFailure(user.id, 'checkout_pending', plan, platform);
         return json({ error: err.message }, 409);
       }
-      // The button promised a trial this customer cannot have: they have had
-      // one, or the 14 days of everything are on (checkout.ts). No session
+      // The screen promised free days this customer cannot have: they have
+      // subscribed before, or their 14 days of everything are over (checkout.ts). No session
       // was created. The client relabels the button and the person can ask again.
       if (err instanceof TrialUnavailableError) {
         await captureCheckoutFailure(user.id, 'trial_unavailable', plan, platform);
-        return json({ error: 'The free trial isn’t available. You can still upgrade to Premium.', code: 'trial_unavailable' }, 409);
+        return json({ error: 'Your free days aren’t available. You can still upgrade to Premium.', code: 'trial_unavailable' }, 409);
       }
       await captureCheckoutFailure(user.id, 'stripe_error', plan, platform);
       reportLog('stripe-billing', 'error', `Checkout session failed: ${errorText(err)}`, { distinctId: user.id });

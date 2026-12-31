@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { billingAccess, loadPremiumEntitlement, readPremiumEntitlement, trialEligible, withEntitlement } from '../../billing.js';
+import { billingAccess, firstChargeWaitsUntil, loadPremiumEntitlement, readPremiumEntitlement, trialEligible, withEntitlement } from '../../billing.js';
 
 test('billing controls require authoritative entitlement and relationship independently', () => {
   for (const status of [null, undefined, {}, { isPremium: false, canManage: false }, { isPremium: 'true', canManage: 'true' }]) {
@@ -66,4 +66,26 @@ test('a failed entitlement read is not taken for a cancellation', async () => {
   // Offline: a subscriber's row is left as it was.
   const paying = { id: 'u1', is_premium: true };
   assert.equal(withEntitlement(paying, null), paying);
+});
+
+test('the first charge waits for the end of the 14 days only for an account that has never subscribed and is still inside them', () => {
+  const now = Date.parse('2027-01-10T12:00:00Z');
+  const never = { isPremium: false, canManage: false, status: null, cardTrial: false };
+  const inside = { premium: false, trialEndsAt: '2027-01-15T00:00:00Z', trialEnded: false };
+  assert.equal(firstChargeWaitsUntil(never, inside, now), '2027-01-15T00:00:00Z');
+  // The 14 days have not begun yet (accounts from before 1 Jan 2027): still waits for their end.
+  assert.equal(firstChargeWaitsUntil(never, { ...inside, trialStarted: false }, Date.parse('2026-12-31T00:00:00Z')), '2027-01-15T00:00:00Z');
+  // Over, by the database's word or by the clock.
+  assert.equal(firstChargeWaitsUntil(never, { ...inside, trialEnded: true }, now), null);
+  assert.equal(firstChargeWaitsUntil(never, inside, Date.parse('2027-01-15T00:00:01Z')), null);
+  // A returning subscriber, a subscriber, anyone with a subscription on record: charged at once.
+  for (const status of [
+    { ...never, status: 'canceled' }, { ...never, canManage: true }, { ...never, isPremium: true },
+  ]) assert.equal(firstChargeWaitsUntil(status, inside, now), null);
+  // The 7-day card trial is what checkout gives while the rule is off; a read from before the field existed is that.
+  assert.equal(firstChargeWaitsUntil({ ...never, cardTrial: true }, inside, now), null);
+  assert.equal(firstChargeWaitsUntil({ isPremium: false, canManage: false, status: null }, inside, now), null);
+  // No read, a failed read, no plan, a plan with no date: nothing is promised on a guess.
+  for (const status of [null, undefined, {}, 'x']) assert.equal(firstChargeWaitsUntil(status, inside, now), null);
+  for (const plan of [null, undefined, {}, { trialEndsAt: null }, { trialEndsAt: 'soon' }, { ...inside, premium: true }]) assert.equal(firstChargeWaitsUntil(never, plan, now), null);
 });

@@ -13,6 +13,7 @@ import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { PLANS_PAGE } from '@plot/core/copy/plansPage.js';
 import { SETTINGS_VIEW } from '@plot/core/copy/settingsView.js';
 import { upgradeReasonAllowed } from '@plot/core/features.js';
+import { paywallTerms } from '@plot/core/paywallStageB.js';
 import { STAGE_B_ENABLED } from '../lib/stageB';
 import { familySwatch, type ThemeFamily } from '@plot/core/themes.js';
 import { reportUpgradeSheetGateHit, reportUpgradeSheetGateViewed, upgradeSheetContent, type UpgradeReason } from '@plot/core/upgradeSheet.js';
@@ -109,7 +110,7 @@ function UpgradeSheetBody({
         {checkout.allowed && (
           <Button variant="primary" label={checkout.label} onPress={() => { void purchase(); }} busy={checkout.busy} />
         )}
-        {open && <Text style={styles.terms}>{(trial ? S.afterTrial : S.price)[plan]}</Text>}
+        {open && <Text style={styles.terms}>{paywallTerms({ open, trial, freeUntil: checkout.freeDaysUntil }, plan)}</Text>}
       </View>
       {checkout.allowed && checkout.closed && <Text style={styles.note} accessibilityRole="text">{PLANS_PAGE.checkoutClosedDetail}</Text>}
       {!!checkout.error && <Text style={styles.note} accessibilityRole="alert">{checkout.error}</Text>}

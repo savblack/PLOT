@@ -7,6 +7,7 @@ import { COMMON } from '../copy/common.js';
 import { SettingsTextAction } from './SettingsPage.jsx';
 import { premiumPlansPath } from '../utils/premiumExplore.js';
 import { waitlistMailto } from '../utils/premiumCheckout.js';
+import { planDate } from '@plot/core/freeType.js';
 import { membershipState, membershipDate, MEMBERSHIP_FEATURE_PATHS, canResubscribe } from '@plot/core/membership.js';
 
 const M = T.billing.membership;
@@ -54,7 +55,7 @@ function MembershipCard({ state, billing, canManage, busy, error, onManage, noti
   );
 }
 
-export default function SettingsBilling({ isPremium, canManage = false, billing, busy, error, onManage, notice, checkoutAvailable = null }) {
+export default function SettingsBilling({ isPremium, canManage = false, billing, busy, error, onManage, notice, checkoutAvailable = null, freeDaysUntil = null }) {
   const navigate = useNavigate();
   const explore = () => navigate(premiumPlansPath('/settings?section=billing'));
   const state = membershipState(billing, { isPremium, canManage });
@@ -83,6 +84,8 @@ export default function SettingsBilling({ isPremium, canManage = false, billing,
           <>
             <p className="settings-selection">{PLANS_PAGE.premium.priceTerms}</p>
             {cardTrial && <p className="settings-selection">{PLANS_PAGE.premium.trialNote}</p>}
+            {/* Still inside their 14 days and never subscribed: the first charge waits for the day they end. */}
+            {!cardTrial && freeDaysUntil && <p className="settings-selection">{PLANS_PAGE.premium.freeDaysNote(planDate(freeDaysUntil))}</p>}
           </>
         )}
         <ul className="settings-premium-features">

@@ -125,6 +125,19 @@ Some of it switches by itself, for a signed-in person, because the apps read
   `billing.exploreHint` (`packages/core/copy/settingsView.js`) in web Settings; and the
   three trial lines of `assurances` on the web plans page.
 
+Since 31 Dec 2026 the 14 days also decide when a first subscription is charged
+(Savannah). Checkout takes the card and sends Stripe the days still left of the
+account's own 14 days as the trial, rounded up to a whole day, so the first charge
+lands when they end (`premiumTrialDays` in `supabase/functions/_shared/billingPolicy.ts`).
+With none left the charge is immediate, and someone who has subscribed before gets no
+free days at all. On screen, an account both reads say is owed the wait
+(`firstChargeWaitsUntil` in `packages/core/billing.js`) sees `premium.freeDaysNote`,
+`ASSURANCES_FREE_DAYS` and the upgrade sheet's `afterFreeDays` line with the date; a
+signed-in account that is charged at once sees `premium.chargedNowNote`. The apps send
+`expectTrial` with that promise, and the server refuses the checkout instead of
+charging when it disagrees. The Terms still describe the 14 days as needing no payment
+method, which stays true for an account that does not subscribe.
+
 A signed-out visitor to the web plans page still sees the trial sentences, because
 there is no account to read. That is why the copy still has to be rewritten:
 

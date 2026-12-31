@@ -9,7 +9,12 @@ function fixture(managed = true) {
   let failMetadata = false;
   let failExpire = false;
   let creates = 0;
+  const trials: (number | undefined)[] = [];
   let ruleOn = false;
+  // When the 14 days of everything began, and when this account was made. Both in days before now.
+  let ruleStartedDaysAgo = 30;
+  let accountAgeDays = 30;
+  const daysAgo = (days: number) => new Date(Date.now() - days * 86_400_000).toISOString();
   let failRule = false;
   let customerEmail: string | null = null;
   let emailUpdates = 0;
@@ -40,7 +45,7 @@ function fixture(managed = true) {
           if (values.session_id && failPersist) { failPersist = false; return { error: new Error('response lost') }; }
           Object.assign(attempt!, values);
         }
-        if (table === 'free_type_rule') return failRule ? { data: null, error: new Error('rule unavailable') } : { data: ruleOn ? [{ id: true }] : [] };
+        if (table === 'free_type_rule') return failRule ? { data: null, error: new Error('rule unavailable') } : { data: ruleOn ? [{ id: true, starts_at: daysAgo(ruleStartedDaysAgo) }] : [] };
         return { data: table === 'billing_customers' ? customer ? { stripe_customer_id: customer } : null : [{ operation_id: attempt?.operation_id }] };
       };
       const query = {
@@ -62,7 +67,7 @@ function fixture(managed = true) {
     subscriptions: { list: async function* () { yield* subs; }, retrieve: async () => ({ status: 'canceled' }) },
     checkout: { sessions: {
       create: async (params: { customer?: string; managed_payments?: { enabled: boolean }; metadata?: Record<string, string>; subscription_data?: { trial_period_days?: number; metadata?: Record<string, string> } }, options: { idempotencyKey: string }) => {
-        keys.push(options.idempotencyKey);
+        keys.push(options.idempotencyKey); trials.push(params.subscription_data?.trial_period_days);
         if (dropCreates > 0) { dropCreates--; throw Object.assign(new Error('socket hang up'), { type: 'StripeConnectionError' }); }
         if (rejected.has(options.idempotencyKey)) {
           if (rejected.get(options.idempotencyKey) !== params.metadata?.plot_platform) throw Object.assign(new Error('Keys for idempotent requests can only be used with the same parameters they were first used with.'), { type: 'StripeIdempotencyError', statusCode: 400 });
@@ -91,8 +96,8 @@ function fixture(managed = true) {
         assert([...sessions.values()].find(s => s.id === id)!.metadata?.plot_expiry_reason === 'superseded', 'replacement reason must be persisted before expiry'); [...sessions.values()].find(s => s.id === id)!.status = 'expired'; },
     } },
   };
-  const call = (price = 'monthly', expectTrial = false, platform: 'web' | 'ios' | 'android' | null = null, email: string | null = null) => subscriptionCheckout(admin as unknown as Parameters<typeof subscriptionCheckout>[0], stripe as unknown as Parameters<typeof subscriptionCheckout>[1], 'qa', price, 'https://example.invalid/settings', async () => 'portal', expectTrial, platform, email);
-  return { call, customerEmail: () => customerEmail, emailUpdates: () => emailUpdates, setCustomerEmail: (value: string | null) => { customerEmail = value; }, loseEmail: () => { failEmail = true; }, startRule: () => { ruleOn = true; }, loseRule: () => { failRule = true; }, subs, sessions, creates: () => creates, loseResponse: () => { failPersist = true; }, loseMetadata: () => { failMetadata = true; }, loseExpiry: () => { failExpire = true; }, keys, rejectNext: (count = 1, stored = true) => { rejectCreates = count; storeRejections = stored; }, dropNext: (count = 1) => { dropCreates = count; }, poison: (tag: string) => { rejected.set('plot-checkout-operation', tag); }, operation: () => attempt?.operation_id, age: () => { attempt!.started_at = new Date(Date.now() - 25 * 3600000).toISOString(); } };
+  const call = (price = 'monthly', expectTrial = false, platform: 'web' | 'ios' | 'android' | null = null, email: string | null = null) => subscriptionCheckout(admin as unknown as Parameters<typeof subscriptionCheckout>[0], stripe as unknown as Parameters<typeof subscriptionCheckout>[1], 'qa', price, 'https://example.invalid/settings', async () => 'portal', expectTrial, platform, email, daysAgo(accountAgeDays));
+  return { call, customerEmail: () => customerEmail, emailUpdates: () => emailUpdates, setCustomerEmail: (value: string | null) => { customerEmail = value; }, loseEmail: () => { failEmail = true; }, startRule: (startedDaysAgo = 30, ageDays = 30) => { ruleOn = true; ruleStartedDaysAgo = startedDaysAgo; accountAgeDays = ageDays; }, trials, ageAttempt: (hours: number) => { attempt!.started_at = new Date(Date.now() - hours * 3600000).toISOString(); }, loseRule: () => { failRule = true; }, subs, sessions, creates: () => creates, loseResponse: () => { failPersist = true; }, loseMetadata: () => { failMetadata = true; }, loseExpiry: () => { failExpire = true; }, keys, rejectNext: (count = 1, stored = true) => { rejectCreates = count; storeRejections = stored; }, dropNext: (count = 1) => { dropCreates = count; }, poison: (tag: string) => { rejected.set('plot-checkout-operation', tag); }, operation: () => attempt?.operation_id, age: () => { attempt!.started_at = new Date(Date.now() - 25 * 3600000).toISOString(); } };
 }
 function assert(value: unknown, message: string) { if (!value) throw Error(message); }
 Deno.test('simultaneous first checkouts cannot create two sessions', async () => {
@@ -209,19 +214,75 @@ Deno.test('an uncertain attempt replayed from another platform reuses its first 
   assert([...f.sessions.values()][0].metadata?.plot_platform === 'web', 'original platform tag kept');
 });
 
-Deno.test('once the 14 days of everything are on, a first checkout has no card trial', async () => {
+Deno.test('once the account has had its 14 days of everything, a first checkout is charged at once', async () => {
   const f = fixture(); f.startRule();
   const result = await f.call();
   assert(result.destination === 'checkout', 'checkout still opens');
   assert(f.sessions.get('plot-checkout-operation')?.trial_period_days === undefined, 'no trial days are sent to Stripe');
 });
-Deno.test('a trial promised by an older app is refused once the 14 days of everything are on', async () => {
+Deno.test('a first checkout inside the 14 days is not charged until they end', async () => {
+  // Signed up 4 and a half days ago: 9 and a half left, sent as 10.
+  const f = fixture(); f.startRule(30, 4.5);
+  await f.call('monthly', true);
+  assert(f.sessions.get('plot-checkout-operation')?.trial_period_days === 10, 'the days left are the Stripe trial');
+});
+Deno.test('an account older than the rule counts its 14 days from when the rule began', async () => {
+  // The account is a year old; the 14 days began 3 and a half days ago for everyone.
+  const f = fixture(); f.startRule(3.5, 365);
+  await f.call();
+  assert(f.sessions.get('plot-checkout-operation')?.trial_period_days === 11, '14 days from the rule, not from sign-up');
+});
+Deno.test('the 14 days can begin in the future, and the first charge still waits for their end', async () => {
+  // The rule begins in half a day, so 14 and a half days remain.
+  const f = fixture(); f.startRule(-0.5, 365);
+  await f.call();
+  assert(f.sessions.get('plot-checkout-operation')?.trial_period_days === 15, 'counted to the end of the 14 days');
+});
+Deno.test('part of a last day is rounded up, so nobody is charged before their 14 days end', async () => {
+  const f = fixture(); f.startRule(30, 13.5);
+  await f.call('monthly', true);
+  assert(f.sessions.get('plot-checkout-operation')?.trial_period_days === 1, 'half a day left waits one day');
+});
+Deno.test('a returning subscriber inside the 14 days is charged at once, and a promise of free days is refused', async () => {
+  const f = fixture(); f.startRule(30, 4.5); f.subs.push({ status: 'canceled' });
+  const error = await f.call('monthly', true).catch(e => e);
+  assert(error instanceof TrialUnavailableError && f.creates() === 0, 'refused before anything is created');
+  await f.call('monthly', false);
+  assert(f.sessions.get('plot-checkout-operation')?.trial_period_days === undefined, 'no free days the second time');
+});
+Deno.test('free days promised on screen are refused once the 14 days are over', async () => {
   const f = fixture(); f.startRule();
   const error = await f.call('monthly', true).catch(e => e);
   assert(error instanceof TrialUnavailableError, 'refused with the trial-unavailable error the apps already handle');
   assert(f.creates() === 0, 'nothing was created or charged');
   const retried = await f.call('monthly', false);
   assert(retried.destination === 'checkout' && f.creates() === 1, 'the same person can then check out without the promise');
+});
+Deno.test('free days are counted from when the checkout attempt began, not from the clock', async () => {
+  // 9.5 days are left now. The attempt is made to have begun 20 hours ago,
+  // when 10.3 were left, so the send says 11: the number follows the attempt,
+  // which is what keeps a replay of one Stripe key identical.
+  const f = fixture(); f.startRule(30, 4.5); f.dropNext();
+  await f.call().catch(() => null);
+  f.ageAttempt(20);
+  await f.call();
+  assert(f.trials.at(-1) === 11, 'counted from the attempt, not the clock');
+});
+Deno.test('an open checkout that would charge at once is replaced for someone now promised free days', async () => {
+  // Opened after the 14 days ended, as far as the server knew: no free days on it.
+  const f = fixture(); f.startRule(30, 30);
+  await f.call();
+  const old = f.sessions.get('plot-checkout-operation')!;
+  assert(old.trial_period_days === undefined && !old.metadata?.plot_trial_days, 'the old session charges at once');
+  // The same person is inside their 14 days and the screen promised the wait.
+  f.startRule(30, 4.5);
+  await f.call('monthly', true);
+  assert(old.status === 'expired', 'the old link can no longer be paid');
+  const fresh = [...f.sessions.values()].find(session => session.status === 'open')!;
+  assert(fresh.trial_period_days === 10 && fresh.metadata?.plot_trial_days === '10', 'the new one waits out the days left');
+  // An open session that carries free days is simply reused.
+  await f.call('monthly', true);
+  assert(fresh.status === 'open' && f.creates() === 2, 'reused, not replaced again');
 });
 Deno.test('checkout stops when it cannot tell whether the 14 days of everything are on', async () => {
   const f = fixture(); f.loseRule();

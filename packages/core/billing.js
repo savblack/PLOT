@@ -42,6 +42,36 @@ export function trialEligible(status) {
 }
 
 /**
+ * When a first subscription started now would first be charged, or null when
+ * the charge is immediate (or not known).
+ *
+ * Once the 14 days of everything are on, checkout does not charge a first
+ * subscription until the account's own 14 days end: the days still left become
+ * the Stripe trial (premiumTrialDays in supabase/functions/_shared/billingPolicy.ts).
+ * This is the same question asked on screen, so the price can say "no charge
+ * until January 15". It needs both reads: billing shows nothing (never
+ * subscribed, the same test as trialEligible) with `cardTrial: false`, and the
+ * free plan's 14 days are not over.
+ *
+ * A returning subscriber gets no free days, so a status of any kind is null.
+ * Like trialEligible this is a label, not the decision: the checkout request
+ * says free days were promised (`expectTrial`) and the server refuses instead
+ * of charging when it disagrees.
+ *
+ * @param {{ isPremium?: boolean, canManage?: boolean, status?: string | null, cardTrial?: boolean } | null | undefined} status
+ * @param {{ premium?: boolean, trialEndsAt?: string | null, trialEnded?: boolean } | null | undefined} plan The free plan (freeType.js loadFreePlan).
+ * @param {number} [now] The clock, for the last check only: the database's own `trialEnded` comes first.
+ * @returns {string | null} When the 14 days end (ISO).
+ */
+export function firstChargeWaitsUntil(status, plan, now = Date.now()) {
+  if (!status || typeof status !== 'object') return null;
+  if (status.isPremium !== false || status.canManage !== false || status.status != null || status.cardTrial !== false) return null;
+  if (!plan || plan.premium === true || plan.trialEnded === true || typeof plan.trialEndsAt !== 'string') return null;
+  const ends = Date.parse(plan.trialEndsAt);
+  return Number.isFinite(ends) && ends > now ? plan.trialEndsAt : null;
+}
+
+/**
  * Never fall back to profiles.is_premium: that cosmetic mirror can outlive a
  * subscription when no new webhook arrives. Server access checks remain final.
  * @param {{ rpc: (name: string) => PromiseLike<{data: unknown, error: unknown}> }} [client]

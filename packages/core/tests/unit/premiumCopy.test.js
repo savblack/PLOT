@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { PLANS_PAGE, ASSURANCES_WITHOUT_CARD_TRIAL } from '../../copy/plansPage.js';
+import { PLANS_PAGE, ASSURANCES_WITHOUT_CARD_TRIAL, ASSURANCES_FREE_DAYS, ASSURANCES_CHARGED_NOW } from '../../copy/plansPage.js';
 import { SETTINGS_VIEW } from '../../copy/settingsView.js';
 import { TRACKING } from '../../copy/tracking.js';
 
@@ -166,11 +166,31 @@ test('the upgrade sheet states the same prices and trial as the plans page', () 
 
 test('the assurance lines without a card trial promise no trial', () => {
   assert.deepEqual(ASSURANCES_WITHOUT_CARD_TRIAL, [
-    '14 days of everything for every account',
-    'No credit card needed to start',
+    '14 days of everything for every new account',
+    'Go Premium during them and pay nothing until they end',
     'Cancel Premium anytime',
     'Nothing you save is ever removed',
   ]);
+});
+
+// A first subscription started inside the 14 days is charged when they end
+// (Savannah, 31 Dec 2026; premiumTrialDays in supabase/functions/_shared/billingPolicy.ts).
+test('the wording follows when the first charge lands', () => {
+  const P = PLANS_PAGE;
+  // Signed out: the 14 days, and that going Premium inside them costs nothing until they end.
+  assert.match(P.premium.startNote, /new account starts with 14 days of everything/);
+  assert.match(P.premium.startNote, /won’t be charged until they end/);
+  // Inside the 14 days, never subscribed: the date, when it is known.
+  assert.equal(P.premium.freeDaysNote('January 15'), 'Go Premium now and you won’t be charged until your 14 days end on January 15. Cancel before then and you pay $0.');
+  assert.equal(P.premium.freeDaysNote(''), 'Go Premium now and you won’t be charged until your 14 days end. Cancel before then and you pay $0.');
+  assert.deepEqual(ASSURANCES_FREE_DAYS, ['You won’t be charged until your 14 days end', 'Cancel before then and you pay $0', 'Nothing you save is ever removed']);
+  // No days to wait out (they are over, or a returning subscriber): no promise of free days at all.
+  for (const line of [P.premium.chargedNowNote, ...ASSURANCES_CHARGED_NOW]) assert.doesNotMatch(line, /14 days|free|won’t be charged|\$0/i, line);
+  assert.deepEqual(ASSURANCES_CHARGED_NOW, ['Cancel Premium anytime', 'Nothing you save is ever removed']);
+  // The sheet's line is the plain price line with the wait in front, never another price.
+  const S = P.upgradeSheet;
+  assert.equal(S.afterFreeDays('January 15').yearly, `No charge until your 14 days end on January 15. Then ${S.price.yearly}`);
+  assert.equal(S.afterFreeDays('').monthly, `No charge until your 14 days end. Then ${S.price.monthly}`);
 });
 
 // The 14 days of everything replace the 7-day card trial at checkout
@@ -178,10 +198,9 @@ test('the assurance lines without a card trial promise no trial', () => {
 // to hide a trial sentence behind, so nothing everyone is shown may name it.
 test('what everyone is shown promises the 14 days, never the 7-day card trial', () => {
   const P = PLANS_PAGE;
-  assert.match(P.premium.startNote, /14 days of everything, no credit card needed/);
   const shown = [
-    P.premium.startNote, P.fineprint, P.checkoutClosedDetail, P.checkoutClosedAnswer, P.freeIntro, P.free.tagline,
-    ...ASSURANCES_WITHOUT_CARD_TRIAL, ...P.faqs.map(item => item.a),
+    P.premium.startNote, P.premium.freeDaysNote('January 15'), P.premium.chargedNowNote, P.fineprint, P.checkoutClosedDetail, P.checkoutClosedAnswer, P.freeIntro, P.free.tagline,
+    ...ASSURANCES_WITHOUT_CARD_TRIAL, ...ASSURANCES_FREE_DAYS, ...ASSURANCES_CHARGED_NOW, ...Object.values(P.upgradeSheet.afterFreeDays('January 15')), ...P.faqs.map(item => item.a),
     ...P.freeCard.map(row => `${row.label} ${row.note ?? ''}`), ...P.premiumCard.map(row => `${row.label} ${row.note ?? ''}`),
   ];
   for (const line of shown) assert.doesNotMatch(line, /7[- ]day|7 days|free trial|first week|—/i, line);

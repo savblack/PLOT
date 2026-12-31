@@ -459,6 +459,8 @@ function PremiumPreview({ expanded, setExpanded }: { expanded: boolean; setExpan
             simulator, 22 Dec 2026). */}
         {checkout.allowed && <Text style={{ color: colors.textPrimary }}>{PLANS_PAGE.premium.priceTerms}</Text>}
         {checkout.allowed && cardTrial && <Text style={{ color: colors.textSecondary }}>{PLANS_PAGE.premium.trialNote}</Text>}
+        {/* Still inside their 14 days and never subscribed: the first charge waits for the day they end. */}
+        {checkout.allowed && !cardTrial && !!checkout.freeDaysUntil && <Text style={{ color: colors.textSecondary }}>{PLANS_PAGE.premium.freeDaysNote(planDate(checkout.freeDaysUntil))}</Text>}
         {PLANS_PAGE.premiumFeatures.filter(f => f.id !== 'watchTogether' && (SHOW_SHARED_LISTS || f.id !== 'collaborativeLists')).map(feature => <View key={feature.id} style={{ gap: spacing.xs }}>
           <Text style={{ color: colors.textPrimary }}>{feature.label}</Text>
           <Text style={{ color: colors.textSecondary }}>{feature.description}</Text>

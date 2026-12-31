@@ -1,4 +1,4 @@
-import { isCheckoutPilot, billingSettingsUrl, cancelsAtPeriodEnd, checkoutClosedToAll, checkoutConfigLog, checkoutConfigStatus, checkoutPilotCount, checkoutPlan, checkoutPlatform, checkoutExpectsTrial, checkoutSubscriptionData, hasStripeSubscription, matchesPremiumPrice, mayStartCheckout, publicCheckoutOpen, PREMIUM_TRIAL_DAYS } from './billingPolicy.ts';
+import { isCheckoutPilot, billingSettingsUrl, cancelsAtPeriodEnd, checkoutClosedToAll, checkoutConfigLog, checkoutConfigStatus, checkoutPilotCount, checkoutPlan, checkoutPlatform, checkoutExpectsTrial, checkoutSubscriptionData, hasStripeSubscription, matchesPremiumPrice, mayStartCheckout, publicCheckoutOpen, premiumTrialDays, FREE_DAYS, PREMIUM_TRIAL_DAYS } from './billingPolicy.ts';
 
 function equal(actual: unknown, expected: unknown) {
   if (actual !== expected) throw new Error(`Expected ${expected}, got ${actual}`);
@@ -70,12 +70,40 @@ Deno.test('private checkout requires an exact authenticated user ID in the serve
   equal(isCheckoutPilot('other-user', 'pilot-user'), false);
 });
 
-Deno.test('first-time checkout always requests the trial; returning subscribers do not', () => {
-  const first = checkoutSubscriptionData('user', false);
-  equal(first.trial_period_days, PREMIUM_TRIAL_DAYS);
-  equal(PREMIUM_TRIAL_DAYS, 7);
+Deno.test('checkout sends the free days it is given, and none when there are none', () => {
+  const first = checkoutSubscriptionData('user', PREMIUM_TRIAL_DAYS);
+  equal(first.trial_period_days, 7);
   equal(first.metadata.supabase_user_id, 'user');
-  equal('trial_period_days' in checkoutSubscriptionData('user', true), false);
+  equal(checkoutSubscriptionData('user', 3).trial_period_days, 3);
+  equal('trial_period_days' in checkoutSubscriptionData('user', 0), false);
+  for (const bad of [-1, 1.5, Number.NaN]) {
+    let threw = false;
+    try { checkoutSubscriptionData('user', bad); } catch { threw = true; }
+    equal(threw, true);
+  }
+});
+
+Deno.test('free days before the first charge: what is left of the 14 days, and none for a returning subscriber', () => {
+  const day = 86_400_000;
+  const at = '2027-01-10T12:00:00.000Z';
+  const ago = (days: number) => new Date(Date.parse(at) - days * day).toISOString();
+  const days = (over: Partial<Parameters<typeof premiumTrialDays>[0]>) => premiumTrialDays({ hadSubscription: false, ruleStartsAt: ago(100), accountCreatedAt: ago(4), at, ...over });
+  equal(FREE_DAYS, 14);
+  equal(days({}), 10);
+  equal(days({ accountCreatedAt: ago(0) }), 14);
+  equal(days({ accountCreatedAt: ago(13.99) }), 1);
+  equal(days({ accountCreatedAt: ago(14) }), 0);
+  equal(days({ accountCreatedAt: ago(400) }), 0);
+  // An older account counts from the rule's start, even one still ahead.
+  equal(days({ accountCreatedAt: ago(400), ruleStartsAt: ago(2) }), 12);
+  equal(days({ accountCreatedAt: ago(400), ruleStartsAt: ago(-1) }), 15);
+  equal(days({ hadSubscription: true }), 0);
+  // Rule off: the 7-day card trial, first subscription only.
+  equal(days({ ruleStartsAt: null }), 7);
+  equal(days({ ruleStartsAt: null, hadSubscription: true }), 0);
+  // Unknown dates never invent free days.
+  equal(days({ accountCreatedAt: null }), 0);
+  equal(days({ ruleStartsAt: 'nonsense' }), 0);
 });
 
 Deno.test('public checkout opens only on the exact value true', () => {
