@@ -72,6 +72,7 @@ export function PaywallStageBSheet({ visible, onClose, onAction, holdTrialPrompt
   const offer = paywallOffer({
     checkoutAvailable: checkout.allowed && !checkout.closed,
     trialEligible: checkout.trialEligible,
+    freeDaysUntil: checkout.freeDaysUntil,
     billingReady: checkout.billingReady,
   }, waited);
   const terms = paywallTerms(offer, plan);

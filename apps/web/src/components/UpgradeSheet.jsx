@@ -7,6 +7,7 @@
 // (apps/mobile/components/UpgradeSheet.tsx); content comes from @plot/core.
 import { lazy, Suspense, useEffect, useId, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
+import { paywallTerms } from '@plot/core/paywallStageB.js';
 import { upgradeSheetContent, upgradeSheetGateFeature, upgradeSheetViewedFeature } from '@plot/core/upgradeSheet.js';
 import { EVENTS, track } from '../lib/analytics.js';
 import { PLANS_PAGE } from '../copy/plansPage.js';
@@ -138,7 +139,7 @@ export function UpgradeSheetView({ reason, onClose, returnFocusRef, family, kept
           premium={onAction ? { ...premium, startCheckout: (chosen) => { onAction('checkout', chosen); return premium.startCheckout(chosen); } } : premium}
           plan={plan}
         />
-        {open && <p className="upgrade-sheet-terms">{(trial ? S.afterTrial : S.price)[plan]}</p>}
+        {open && <p className="upgrade-sheet-terms">{paywallTerms({ open, trial, freeUntil: premium.freeDaysUntil ?? null }, plan)}</p>}
         </div>
         {!open && <p className="upgrade-sheet-note" role="status">{PLANS_PAGE.checkoutClosedDetail}</p>}
         {premium.error && <p className="upgrade-sheet-note" role="alert">{premium.error}</p>}

@@ -5,6 +5,7 @@ import { loadCheckoutAvailability } from '@plot/core/checkoutAvailability.js';
 import { track } from '../lib/analytics.js';
 import { useBillingStatusResult } from '@plot/core/useBillingStatus.js';
 import { billingAccess, trialEligible } from '@plot/core/billing.js';
+import { useFirstChargeDate } from '@plot/core/useFirstChargeDate.js';
 import { PLANS_PAGE } from '../copy/plansPage.js';
 import { checkoutErrorMessage, checkoutPlan, redirectToCheckout, requestBillingUrl, signupPathForPlan } from '../utils/premiumCheckout.js';
 
@@ -36,7 +37,13 @@ export function usePremium(profile) {
   // The server refused a promised trial (Stripe knows of an earlier
   // subscription Plot's record does not). Stop promising it in this session.
   const [trialRefused, setTrialRefused] = useState(() => trialRefusedFor.has(userId));
-  const promisesTrial = !trialRefused && !trialRefusedFor.has(userId) && trialEligible(billing);
+  const refused = trialRefused || trialRefusedFor.has(userId);
+  const promisesTrial = !refused && trialEligible(billing);
+  // Inside their 14 days of everything and never subscribed: checkout takes the
+  // card and the first charge waits for the day they end (ISO), or null. The
+  // same refusal drops this promise too.
+  const { date: chargeDate, pending: chargeDatePending } = useFirstChargeDate(userId, billing);
+  const freeDaysUntil = refused ? null : chargeDate;
 
   useEffect(() => {
     let active = true;
@@ -73,7 +80,8 @@ export function usePremium(profile) {
           request: callBilling,
           navigate: url => window.location.assign(url),
           track: (event, props) => track(event, props, { transport: 'sendBeacon', send_instantly: true }),
-          expectTrial: promisesTrial,
+          // Either promise made on screen: the 7-day trial, or no charge until the 14 days end.
+          expectTrial: promisesTrial || Boolean(freeDaysUntil),
           platform: 'web',
         });
       } else {
@@ -100,7 +108,7 @@ export function usePremium(profile) {
       setBusy(false);
       return false;
     }
-  }, [busy, checkoutAvailable, promisesTrial, userId]);
+  }, [busy, checkoutAvailable, promisesTrial, freeDaysUntil, userId]);
 
   const openPortal = useCallback(async () => {
     if (busy) return;
@@ -117,11 +125,16 @@ export function usePremium(profile) {
   return {
     ...billingAccess(billing),
     billing,
-    // False only while the first billing read for this viewer is still out.
-    billingReady,
+    // False while the first billing read for this viewer is still out, and
+    // while the read that says when the first charge lands is: a screen holds
+    // its price sentence until both have answered, so it is never swapped.
+    billingReady: billingReady && !chargeDatePending,
     // The button may say Start free trial: a signed-in viewer with no
     // subscription on Plot's record, and the server has not said otherwise.
     trialEligible: promisesTrial,
+    // When the first charge would land if they subscribed now (ISO), for an
+    // account still inside its 14 days that has never subscribed. Null otherwise.
+    freeDaysUntil,
     startCheckout,
     openPortal,
     busy,

@@ -27,19 +27,47 @@ export function hasStripeSubscription(billing: { stripe_customer_id: string; str
 /** The free trial lives here, not on the Stripe Price: a Price made without trial days would otherwise charge at once. */
 export const PREMIUM_TRIAL_DAYS = 7;
 
+/** How long every account has everything before the free plan starts. Mirrors the SQL (`greatest(created_at, starts_at) + interval '14 days'`, my_free_plan). */
+export const FREE_DAYS = 14;
+const DAY_MS = 86_400_000;
+
 /**
- * Subscription settings for a new Checkout session. First-time subscribers get the trial;
- * anyone who has already had a subscription pays from the start, and so does everyone once
- * the 14 days of everything are on (`noTrial`, decided in checkout.ts). Throws if a session
- * owed the trial would be built without it, so checkout fails closed instead of charging early.
+ * How many days a new Checkout waits before the first charge. 0 means charge at once.
+ *
+ * - Had a subscription before: 0. The free days are for a first subscription only.
+ * - "14 days of everything" off (no rule row): the 7-day card trial, as before.
+ * - Rule on: whatever is left of this account's own 14 days, so the first charge lands
+ *   when they end. Rounded UP to a whole day, because Stripe takes whole days here and
+ *   a `trial_end` timestamp has to be 48 hours away or it is refused. Rounding up means
+ *   nobody is charged before their 14 days are over; the cost is at most a day of Premium.
+ *   None left, or an account whose start is unknown: 0.
+ *
+ * `at` is when the checkout attempt started, not the clock: the answer has to be the
+ * same on a replay of the same Stripe idempotency key.
  */
-export function checkoutSubscriptionData(userId: string, noTrial: boolean) {
-  const data = {
+export function premiumTrialDays(input: { hadSubscription: boolean; ruleStartsAt: string | null; accountCreatedAt: string | null; at: string }): number {
+  if (input.hadSubscription) return 0;
+  if (input.ruleStartsAt === null) return PREMIUM_TRIAL_DAYS;
+  const rule = Date.parse(input.ruleStartsAt);
+  const created = Date.parse(input.accountCreatedAt ?? '');
+  const at = Date.parse(input.at);
+  if (![rule, created, at].every(Number.isFinite)) return 0;
+  const left = Math.max(rule, created) + FREE_DAYS * DAY_MS - at;
+  return left > 0 ? Math.ceil(left / DAY_MS) : 0;
+}
+
+/**
+ * Subscription settings for a new Checkout session. `trialDays` comes from
+ * premiumTrialDays; 0 leaves the trial out and Stripe charges at once. Throws on anything
+ * that is not a whole number of days from 0 up, so checkout fails closed instead of
+ * sending Stripe a trial nobody decided on.
+ */
+export function checkoutSubscriptionData(userId: string, trialDays: number) {
+  if (!Number.isInteger(trialDays) || trialDays < 0) throw new Error('Checkout trial days must be a whole number');
+  return {
     metadata: { supabase_user_id: userId },
-    ...(noTrial ? {} : { trial_period_days: PREMIUM_TRIAL_DAYS }),
+    ...(trialDays > 0 ? { trial_period_days: trialDays } : {}),
   };
-  if (!noTrial && data.trial_period_days !== PREMIUM_TRIAL_DAYS) throw new Error('First checkout must include the trial');
-  return data;
 }
 
 export function matchesPremiumPrice(price: {

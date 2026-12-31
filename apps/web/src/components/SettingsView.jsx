@@ -2012,7 +2012,7 @@ export default function SettingsView() {
         </>}
         {activeSection === 'billing' && <FreePlanSetting profile={profile} />}
         {activeSection === 'billing' && <SettingsBilling
-          isPremium={premium.isPremium} canManage={premium.canManage} billing={premium.billing} busy={premium.busy} error={premium.error} onManage={premium.openPortal} checkoutAvailable={premium.checkoutAvailable}
+          isPremium={premium.isPremium} canManage={premium.canManage} billing={premium.billing} busy={premium.busy} error={premium.error} onManage={premium.openPortal} checkoutAvailable={premium.checkoutAvailable} freeDaysUntil={premium.freeDaysUntil}
           notice={billingReturn === 'premium' ? (premium.isPremium ? SETTINGS_VIEW.premium.activeThankYou : SETTINGS_VIEW.billing.confirming) : null}
         />}
         {activeSection === 'privacy' && <>

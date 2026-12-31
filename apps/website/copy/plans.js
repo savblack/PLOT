@@ -50,6 +50,8 @@ export const PLANS_PAGE = {
     billedMonthly: 'Billed monthly. Cancel anytime.',
     // Under the billed line. Stripe Managed Payments always shows checkout in local currency.
     localCurrency: 'Checkout shows this in your local currency.',
+    // A new account that goes Premium gives a card and is charged when its 14 days end (31 Dec 2026).
+    freeDays: 'New to Plot? You won’t be charged until your first 14 days end.',
     trial: 'Cancel anytime and keep Premium until the end of the period you’ve paid for.',
     tagline: 'Everything in Free, plus:',
     features: [
@@ -110,7 +112,7 @@ export const PLANS_PAGE = {
       {
         label: 'Billing',
         items: [
-          { q: 'How do the 14 days work?', a: 'Every account starts with 14 days of everything in Premium: movies and TV, books and audiobooks, games, and anime and manga together, plus every theme, pinned shelves, unlimited lists, following actors and directors, and the live calendar subscription. They start the day you sign up, or on January 1, 2027 if you joined before then. No credit card needed. When they end, go Premium to keep it all, or pick one to keep for free. Nothing you made during the 14 days is deleted.' },
+          { q: 'How do the 14 days work?', a: 'Every account starts with 14 days of everything in Premium: movies and TV, books and audiobooks, games, and anime and manga together, plus every theme, pinned shelves, unlimited lists, following actors and directors, and the live calendar subscription. They start the day you sign up, or on January 1, 2027 if you joined before then. No credit card needed. Go Premium during them and you are not charged until they end. When they end, go Premium to keep it all, or pick one to keep for free. Nothing you made during the 14 days is deleted.' },
           { q: 'Can I switch between monthly and annual?', a: 'Yes, any time, from Manage subscription in Settings.' },
           { q: 'Can I cancel anytime?', a: 'Yes. Cancel from Manage subscription in Settings and keep Premium until the end of the period you’ve paid for.' },
           { q: 'Can I get a refund?', a: 'Not happy? Ask within 30 days of a payment for a full refund: email support@theplot.tv. iPhone purchases follow Apple’s refund rules. Cancel anytime and keep Premium until the end of the period you’ve paid for. Your rights under consumer law are not affected, including the Australian Consumer Law and, in the EU and UK, the right to cancel a new subscription within 14 days where it applies.' },

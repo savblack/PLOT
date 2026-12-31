@@ -3,8 +3,12 @@
 //
 // Two ways in, and the wording follows which one is on (docs/ops/free-plan-switch-on.md):
 // - The 14 days of everything (core/freeType.js): every account starts with them, then it is
-//   Premium or one thing kept for free. Checkout gives no card trial. This is what a signed-out
-//   visitor is told, because there is no billing read to say otherwise.
+//   Premium or one thing kept for free. A first subscription started inside them is not charged
+//   until they end (Savannah, 31 Dec 2026): checkout takes the card and waits out the days still
+//   left. With none left, or for someone who has subscribed before, the charge is immediate.
+//   A signed-out visitor is told the 14 days, because there is no billing read to say otherwise;
+//   the dated promise (premium.freeDaysNote, assurancesFreeDays, upgradeSheet.afterFreeDays) is
+//   drawn only for an account both reads say is owed it (core/billing.js firstChargeWaitsUntil).
 // - The 7-day card trial at checkout, while that rule is off. Every string that names the 7 days
 //   (goPremium.trial, startTrialAction, premium.trialNote, assurances, settings exploreHint,
 //   upgradeSheet.trialTitle, afterTrial and the trialAfter* reasons) is drawn only for an account
@@ -95,9 +99,17 @@ export const PLANS_PAGE = {
     priceSummary: '$3/month or $24/year',
     priceTerms: '$24 a year or $3 a month, taxes included',
     trialNote: '7-day free trial for new subscribers. You won’t be charged until 7 days after you start. Cancel during the trial and you pay $0.',
-    // Beside the price where trialNote is not shown: a signed-out visitor, or an
-    // account with no card trial.
-    startNote: 'Every account starts with 14 days of everything, no credit card needed. Premium is charged when you subscribe. Cancel anytime.',
+    // Beside the price for a signed-out visitor. A new account that goes
+    // Premium gives a card at checkout and is charged when its 14 days end.
+    startNote: 'Every new account starts with 14 days of everything. Go Premium during them and you won’t be charged until they end. Cancel before then and you pay $0.',
+    // The same place for a signed-in account still inside its 14 days that has
+    // never subscribed (firstChargeWaitsUntil). `date` is planDate(): "January 15".
+    freeDaysNote: (date) => (date
+      ? `Go Premium now and you won’t be charged until your 14 days end on ${date}. Cancel before then and you pay $0.`
+      : 'Go Premium now and you won’t be charged until your 14 days end. Cancel before then and you pay $0.'),
+    // And for a signed-in account with no free days to wait out: the 14 days
+    // are over, or it has subscribed before.
+    chargedNowNote: 'Premium is charged when you subscribe. Cancel anytime.',
     monthlyBilled: 'US$3 billed monthly · taxes included',
     annualBilled: 'US$24 billed yearly · taxes included',
     // Under the billed line. Stripe Managed Payments always shows checkout in
@@ -149,11 +161,20 @@ export const PLANS_PAGE = {
     'Cancel during the trial and you pay $0',
     'Nothing you save is ever removed',
   ],
-  // The same list for a signed-out visitor, or an account with no card trial.
-  // Its last line is taken from the list above (ASSURANCES_WITHOUT_CARD_TRIAL).
+  // The same list for a signed-out visitor. Its last line is taken from the
+  // list above (ASSURANCES_WITHOUT_CARD_TRIAL).
   assurancesStart: [
-    '14 days of everything for every account',
-    'No credit card needed to start',
+    '14 days of everything for every new account',
+    'Go Premium during them and pay nothing until they end',
+    'Cancel Premium anytime',
+  ],
+  // For an account whose first charge waits for the end of its 14 days.
+  assurancesFreeDays: [
+    'You won’t be charged until your 14 days end',
+    'Cancel before then and you pay $0',
+  ],
+  // For a signed-in account that is charged at once.
+  assurancesChargedNow: [
     'Cancel Premium anytime',
   ],
   // In-app upgrade sheet, opened where a Free limit is hit. Each reason names the
@@ -176,6 +197,12 @@ export const PLANS_PAGE = {
     // The same "$24" as the plan rows above them, so one sheet writes the price one way.
     afterTrial: { yearly: 'Then $24 a year, taxes included. Cancel anytime.', monthly: 'Then $3 a month, taxes included. Cancel anytime.' },
     price: { yearly: '$24 a year, taxes included. Cancel anytime.', monthly: '$3 a month, taxes included. Cancel anytime.' },
+    // The same line for an account whose first charge waits for the end of its
+    // 14 days (firstChargeWaitsUntil). `date` is planDate(): "January 15".
+    afterFreeDays: (date) => ({
+      yearly: `No charge until your 14 days end${date ? ` on ${date}` : ''}. Then $24 a year, taxes included. Cancel anytime.`,
+      monthly: `No charge until your 14 days end${date ? ` on ${date}` : ''}. Then $3 a month, taxes included. Cancel anytime.`,
+    }),
     // Cut on 2 Dec 2026 and no longer sold here: people alerts, whole-season
     // alerts and automatic imports. A reason with no copy opens no sheet
     // (upgradeSheetContent returns null). Themes, pins and artwork came back
@@ -367,18 +394,20 @@ export const PLANS_PAGE = {
     { q: 'What currency will I pay in?', a: 'Prices are in US dollars and include tax. At checkout, Stripe shows the price in your local currency, so you see the exact amount before you pay.' },
     { q: 'Are these alerts available now?', a: 'Live calendar subscription is available with Plot Premium. A private link keeps upcoming releases updated in your calendar app. Following actors and directors is part of Premium too: when someone you follow has a new film or series announced or out, it shows in Notifications. New episode notifications are free and arrive in the app. Streaming alerts for films on your watchlist are free and arrive in the app.' },
   ]; },
-  fineprint: 'Prices in US dollars, taxes included. Every account starts with 14 days of everything, no credit card needed. At checkout, Stripe shows the price in your local currency. Payments are processed securely by Stripe. Need a hand? support@theplot.tv',
+  fineprint: 'Prices in US dollars, taxes included. Every new account starts with 14 days of everything. Go Premium during them and you are not charged until they end. At checkout, Stripe shows the price in your local currency. Payments are processed securely by Stripe. Need a hand? support@theplot.tv',
   terms: 'Terms',
   privacy: 'Privacy',
 };
 
-/**
- * The assurance lines when checkout gives no 7-day card trial (the 14 days of
- * everything are on, `cardTrial: false` in the billing read), and for a
- * signed-out visitor, who has no billing read. The lines of `assurances` that
- * do not name the trial are taken from it, so no line is typed twice.
- */
-export const ASSURANCES_WITHOUT_CARD_TRIAL = [
-  ...PLANS_PAGE.assurancesStart,
-  ...PLANS_PAGE.assurances.filter(line => !/trial|7 days/i.test(line)),
-];
+// The lines of `assurances` that do not name the 7-day trial close every
+// other list, so no line is typed twice.
+const ASSURANCES_KEPT = PLANS_PAGE.assurances.filter(line => !/trial|7 days/i.test(line));
+
+/** The assurance lines for a signed-out visitor, who has no billing read. */
+export const ASSURANCES_WITHOUT_CARD_TRIAL = [...PLANS_PAGE.assurancesStart, ...ASSURANCES_KEPT];
+
+/** For an account whose first charge waits for the end of its 14 days (core/billing.js firstChargeWaitsUntil). */
+export const ASSURANCES_FREE_DAYS = [...PLANS_PAGE.assurancesFreeDays, ...ASSURANCES_KEPT];
+
+/** For a signed-in account charged at once: its 14 days are over, or it has subscribed before. */
+export const ASSURANCES_CHARGED_NOW = [...PLANS_PAGE.assurancesChargedNow, ...ASSURANCES_KEPT];

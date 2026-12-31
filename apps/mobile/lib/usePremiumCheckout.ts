@@ -30,6 +30,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState, Linking, Platform } from 'react-native';
 import { loadCheckoutAvailability } from '@plot/core/checkoutAvailability.js';
 import { trialEligible as billingTrialEligible } from '@plot/core/billing.js';
+import { useFirstChargeDate } from '@plot/core/useFirstChargeDate.js';
 import { useBillingStatusResult } from '@plot/core/useBillingStatus.js';
 import { checkoutErrorMessage, redirectToCheckout, requestBillingUrl, waitlistMailto } from '@plot/core/premiumCheckout.js';
 import { canLinkOutToPurchase } from '@plot/core/purchaseLinkOut.js';
@@ -50,7 +51,13 @@ export function usePremiumCheckout(active = true) {
   const userId: string | null = appData?.userId ?? null;
   const { data: billing, ready: billingReady } = useBillingStatusResult(userId);
   const [trialRefused, setTrialRefused] = useState(() => !!userId && trialRefusedFor.has(userId));
-  const trialEligible = !trialRefused && !(userId && trialRefusedFor.has(userId)) && billingTrialEligible(billing);
+  const refused = trialRefused || !!(userId && trialRefusedFor.has(userId));
+  const trialEligible = !refused && billingTrialEligible(billing);
+  // Inside their 14 days of everything and never subscribed: checkout takes the
+  // card and the first charge waits for the day they end (ISO), or null. As on
+  // web (usePremium.js); the same refusal drops this promise too.
+  const { date: chargeDate, pending: chargeDatePending } = useFirstChargeDate(userId, billing);
+  const freeDaysUntil: string | null = refused ? null : chargeDate;
   const [checkoutAvailable, setCheckoutAvailable] = useState<boolean | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -109,7 +116,8 @@ export function usePremiumCheckout(active = true) {
         // The app is about to go to the background, so send now rather than
         // with the next batch (web's counterpart is its immediate beacon).
         track: (event, props) => { track(event, props); flushAnalytics(); },
-        expectTrial: trialEligible,
+        // Either promise made on screen: the 7-day trial, or no charge until the 14 days end.
+        expectTrial: trialEligible || Boolean(freeDaysUntil),
         platform: Platform.OS,
       });
       return 'opened';
@@ -134,7 +142,7 @@ export function usePremiumCheckout(active = true) {
       }));
       return 'failed';
     }
-  }, [busy, closed, allowed, trialEligible, userId]);
+  }, [busy, closed, allowed, trialEligible, freeDaysUntil, userId]);
 
   /** Stripe's customer portal (cancel, payment method, invoices) in the browser. */
   const openPortal = useCallback(async (): Promise<CheckoutResult> => {
@@ -165,5 +173,8 @@ export function usePremiumCheckout(active = true) {
       : trialEligible ? PLANS_PAGE.startTrialAction
         : PLANS_PAGE.upgradeAction;
 
-  return { allowed, storefrontKnown, checkoutAvailable, closed, busy, error, label, start, openPortal, joinWaitlist, trialEligible, billingReady };
+  return { allowed, storefrontKnown, checkoutAvailable, closed, busy, error, label, start, openPortal, joinWaitlist, trialEligible, freeDaysUntil,
+    // Also false while the read that says when the first charge lands is out,
+    // so a sheet holds its price line until it knows which one to show.
+    billingReady: billingReady && !chargeDatePending };
 }

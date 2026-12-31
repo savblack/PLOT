@@ -1,13 +1,13 @@
 import Stripe from 'npm:stripe@22.6.0';
 import type { SupabaseClient } from 'npm:@supabase/supabase-js@2';
-import { checkoutSubscriptionData } from './billingPolicy.ts';
+import { checkoutSubscriptionData, premiumTrialDays } from './billingPolicy.ts';
 
 type Admin = SupabaseClient;
 type Attempt = { operation_id: string; price_id: string; settings_url: string; session_id: string | null; started_at: string; lease_token: string; managed_payments: boolean };
 
 // Only explicitly safe checkout messages may be returned to the client.
 export class CheckoutPendingError extends Error {}
-/** The client promised a free trial this customer cannot have: they have had one, or the 14 days of everything are on. Nothing was created or charged. */
+/** The client promised a free trial this customer cannot have: they have subscribed before, or their 14 days of everything are over. Nothing was created or charged. */
 export class TrialUnavailableError extends Error {}
 
 /**
@@ -31,9 +31,10 @@ export function createRejection(err: unknown): 'invalid' | 'mismatch' | null {
  * is the Stripe idempotency key. An open session is reused. A subscription that
  * is not canceled or incomplete_expired goes to the portal instead of a second Checkout.
  * `email` is the signed-in address: a Stripe customer with no email of its own
- * gets it, so Checkout opens with it filled in.
+ * gets it, so Checkout opens with it filled in. `accountCreatedAt` is when the
+ * account was made: its 14 days of everything are counted from it.
  */
-export async function subscriptionCheckout(admin: Admin, stripe: Stripe, userId: string, price: string, settingsUrl: string, portal: (customer: string) => Promise<string>, expectTrial = false, platform: 'web' | 'ios' | 'android' | null = null, email: string | null = null) {
+export async function subscriptionCheckout(admin: Admin, stripe: Stripe, userId: string, price: string, settingsUrl: string, portal: (customer: string) => Promise<string>, expectTrial = false, platform: 'web' | 'ios' | 'android' | null = null, email: string | null = null, accountCreatedAt: string | null = null) {
   const { data, error } = await admin.rpc('claim_billing_checkout', { p_user_id: userId, p_price_id: price, p_settings_url: settingsUrl });
   if (error) throw error;
   if (!data) throw new CheckoutPendingError('Checkout is already being prepared. Please try again shortly.');
@@ -99,17 +100,24 @@ export async function subscriptionCheckout(admin: Admin, stripe: Stripe, userId:
       }
     }
     // Once "one type is free" is on (a row in free_type_rule, 20261213100000)
-    // every account has had 14 days of everything, and that is the trial: no
-    // card trial on top of it. A failed read stops the checkout: guessing
-    // either way would give a trial nobody is meant to have or charge someone
-    // who was promised one.
-    const { data: rule, error: ruleError } = await admin.from('free_type_rule').select('id').limit(1);
+    // every account gets 14 days of everything, and a first subscription is
+    // not charged until they end: the days still left become the Stripe trial
+    // (premiumTrialDays). With none left, or after an earlier subscription, the
+    // charge is immediate. A failed read stops the checkout: guessing either
+    // way would give free days nobody is owed or charge someone promised them.
+    const { data: rule, error: ruleError } = await admin.from('free_type_rule').select('id, starts_at').limit(1);
     if (ruleError) throw ruleError;
-    const noTrial = hadSubscription || (rule?.length ?? 0) > 0;
-    // Before any session is reused or created: a trial was promised on screen
-    // and this customer cannot have one. Fail closed, as the missing trial
-    // below does, instead of opening a checkout that charges at once.
-    if (expectTrial && noTrial) throw new TrialUnavailableError('The free trial is not available');
+    const ruleStartsAt = rule?.length ? String(rule[0].starts_at ?? '') : null;
+    // Counted from when this attempt started, so a replay of the same Stripe
+    // idempotency key sends the same number. rotate() restarts that clock.
+    const trialDays = () => premiumTrialDays({ hadSubscription, ruleStartsAt, accountCreatedAt, at: attempt.started_at });
+    // Before any session is reused or created: free days were promised on
+    // screen and this customer has none. Fail closed instead of opening a
+    // checkout that charges at once.
+    const refuseBrokenPromise = () => {
+      if (expectTrial && trialDays() === 0) throw new TrialUnavailableError('The free trial is not available');
+    };
+    refuseBrokenPromise();
     if (attempt.session_id) {
       const session = await stripe.checkout.sessions.retrieve(attempt.session_id);
       if (session.status === 'complete') {
@@ -117,7 +125,11 @@ export async function subscriptionCheckout(admin: Admin, stripe: Stripe, userId:
         const sub = id ? await stripe.subscriptions.retrieve(id) : null;
         if (!sub || !['canceled', 'incomplete_expired'].includes(sub.status)) throw new CheckoutPendingError('Your previous payment is being confirmed. Please try again shortly.');
       }
-      if (session.status === 'open' && attempt.price_id === price && attempt.managed_payments && session.managed_payments?.enabled) return { url: session.url!, destination: 'checkout' as const, session };
+      // An open session is reused, except one opened without free days for
+      // someone now promised them (a session from before the days-left rule,
+      // 31 Dec 2026, would charge at once). That one is replaced below.
+      const keepsPromise = !expectTrial || Boolean(session.metadata?.plot_trial_days);
+      if (session.status === 'open' && keepsPromise && attempt.price_id === price && attempt.managed_payments && session.managed_payments?.enabled) return { url: session.url!, destination: 'checkout' as const, session };
       if (session.status === 'open') await supersede(session.id);
       // Stripe confirmed the old session cannot complete. Only now start a new operation.
       await rotate();
@@ -137,22 +149,32 @@ export async function subscriptionCheckout(admin: Admin, stripe: Stripe, userId:
     // window: the key may no longer deduplicate. Start a new operation instead,
     // after expiring anything the old one may have opened.
     if (Date.now() - Date.parse(attempt.started_at) > 23 * 3600000) await retireUnknownOperation();
-    const subscriptionData = checkoutSubscriptionData(userId, noTrial);
     // plot_platform is analytics only. Stripe rejects a replayed idempotency key
     // whose parameters differ, so an uncertain attempt started before this field
     // existed, or from another device, is replayed with the tag it was first sent with.
-    const createSession = (tag: 'web' | 'ios' | 'android' | null) => stripe.checkout.sessions.create({
+    const createSession = (tag: 'web' | 'ios' | 'android' | null) => {
+      // Worked out for each send, not once: a rotation (above, or in the retry
+      // below) restarts the attempt's clock, and the last free day may have run
+      // out since the promise was first checked. Within one key it never changes.
+      refuseBrokenPromise();
+      const days = trialDays();
+      const subscriptionData = checkoutSubscriptionData(userId, days);
+      // plot_trial_days records the free days on the session, so a reused open
+      // session can be told from one that charges at once. Left out at 0.
+      const trialTag: Record<string, string> = days > 0 ? { plot_trial_days: String(days) } : {};
+      return stripe.checkout.sessions.create({
       mode: 'subscription', customer,
       // Omit new parameters when recovering a pre-migration idempotency key.
       ...(attempt.managed_payments ? { managed_payments: { enabled: true }, integration_identifier: 'plot_managed_qvtnzark' } : {}),
       line_items: [{ price: attempt.price_id, quantity: 1 }],
-      client_reference_id: userId, metadata: { supabase_user_id: userId, ...(tag ? { plot_platform: tag } : {}) },
+      client_reference_id: userId, metadata: { supabase_user_id: userId, ...trialTag, ...(tag ? { plot_platform: tag } : {}) },
       subscription_data: tag
         ? { ...subscriptionData, metadata: { ...subscriptionData.metadata, plot_platform: tag } }
         : subscriptionData,
       success_url: `${attempt.settings_url}?checkout=success`, cancel_url: `${attempt.settings_url}?checkout=cancelled`,
       allow_promotion_codes: true,
     }, { idempotencyKey: `plot-checkout-${attempt.operation_id}` });
+    };
     const tags = [platform, ...([null, 'web', 'ios', 'android'] as const).filter(tag => tag !== platform)];
     // Tries every platform tag on the current key (see createSession above).
     const createOnKey = async () => {

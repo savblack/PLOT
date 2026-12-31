@@ -1,1 +1,1 @@
-export { PLANS_PAGE, ASSURANCES_WITHOUT_CARD_TRIAL } from '@plot/core/copy/plansPage.js';
+export { PLANS_PAGE, ASSURANCES_WITHOUT_CARD_TRIAL, ASSURANCES_FREE_DAYS, ASSURANCES_CHARGED_NOW } from '@plot/core/copy/plansPage.js';

@@ -12,7 +12,7 @@ import { canResubscribe } from '@plot/core/membership.js';
 // App.jsx's lazy chunk. Import it here so a direct /plans load gets real buttons.
 import '../styles/app.css';
 import './PlansPage.css';
-import { PLANS_PAGE, ASSURANCES_WITHOUT_CARD_TRIAL } from '../copy/plansPage.js';
+import { PLANS_PAGE, ASSURANCES_WITHOUT_CARD_TRIAL, ASSURANCES_FREE_DAYS, ASSURANCES_CHARGED_NOW } from '../copy/plansPage.js';
 import { safeAppReturnPath } from '../utils/premiumExplore.js';
 import PremiumIcon from '../components/PremiumIcon.jsx';
 import PremiumPurchaseAction from '../components/PremiumPurchaseAction.jsx';
@@ -124,6 +124,25 @@ export default function PlansPage() {
   // The 7-day card trial is named only for an account whose billing read says
   // it can have it. A signed-out visitor has no read, and gets the 14 days.
   const cardTrial = authState === 'signed-in' && premium.billing != null && premium.billing.cardTrial !== false;
+  // What is said beside the price, and the list under the plans:
+  // - the 7-day card trial, while that is what checkout gives;
+  // - no charge until their 14 days end, for an account still inside them that
+  //   has never subscribed (premium.freeDaysUntil);
+  // - charged at once, for a signed-in account with neither;
+  // - the 14 days every new account starts with, for a signed-out visitor.
+  // Signed in with no billing read (still out, or failed) is promised nothing:
+  // the sentence about new accounts is for a signed-out visitor only.
+  const signedIn = authState === 'signed-in';
+  const chargeNote = cardTrial ? PLANS_PAGE.premium.trialNote
+    : premium.freeDaysUntil ? PLANS_PAGE.premium.freeDaysNote(planDate(premium.freeDaysUntil))
+    // Held back (the space stays) until the reads have answered, so it is not shown and then swapped.
+    : signedIn && premium.billingReady === false ? ''
+    : signedIn ? PLANS_PAGE.premium.chargedNowNote
+    : PLANS_PAGE.premium.startNote;
+  const assurances = cardTrial ? PLANS_PAGE.assurances
+    : premium.freeDaysUntil ? ASSURANCES_FREE_DAYS
+    : signedIn ? ASSURANCES_CHARGED_NOW
+    : ASSURANCES_WITHOUT_CARD_TRIAL;
   // The "Watching with others" group left the catalog with the 2 Dec 2026 cuts
   // (follows, public profiles, adding people to lists), so nothing is filtered
   // by SHOW_SHARED_LISTS here any more.
@@ -193,7 +212,7 @@ export default function PlansPage() {
                 <p className="plan-currency">{PLANS_PAGE.premium.localCurrency}</p>
               </div>
               <div className="plan-offer-side">
-                <p className="plan-trial">{cardTrial ? PLANS_PAGE.premium.trialNote : PLANS_PAGE.premium.startNote}</p>
+                <p className="plan-trial">{chargeNote}</p>
                 {canManage && !lapsed ? (
                   <button className="btn btn-secondary" onClick={premium.openPortal} disabled={premium.busy}>
                     {premium.busy ? PLANS_PAGE.premium.opening : PLANS_PAGE.premium.manageSubscription}
@@ -222,7 +241,7 @@ export default function PlansPage() {
         </div>
 
         <ul className="plans-assure">
-          {(cardTrial ? PLANS_PAGE.assurances : ASSURANCES_WITHOUT_CARD_TRIAL).map(line => <li key={line}><Tick />{line}</li>)}
+          {assurances.map(line => <li key={line}><Tick />{line}</li>)}
         </ul>
 
         <section className="plans-compare" aria-labelledby="compare-title">
