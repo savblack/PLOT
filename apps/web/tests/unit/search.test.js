@@ -257,6 +257,24 @@ test('resultRank lets a well-known near match beat an unknown exact one, and nev
   assert.ok(resultRank(100, 0.5) > resultRank(0, 1));
 });
 
+test('a result whose whole name was typed never ranks below one whose name does not match, however famous', () => {
+  assert.ok(resultRank(100, 0) > resultRank(0, 1));
+  assert.ok(resultRank(90, 0) > resultRank(0, 1));
+  // A well-known partial match can still lead it.
+  assert.ok(resultRank(70, 1) > resultRank(100, 0));
+  const items = [
+    screen(1, 'Kim Possible', { vote_count: 2000, popularity: 60 }),
+    screen(2, 'Weightlifting Fairy Kim Bok-joo', { vote_count: 900, popularity: 40 }),
+  ];
+  const catalog = [
+    { id: 'b1', kind: 'book', title: 'Citizen Kim', reach: 0 },
+    { id: 'b2', kind: 'book', title: 'Mass-participatory economy', reach: 3 },
+  ];
+  assert.deepEqual(order(weaveCatalogResults(items, catalog, 'citizen kim')), [
+    'catalog:Citizen Kim', 'title:Kim Possible', 'title:Weightlifting Fairy Kim Bok-joo', 'catalog:Mass-participatory economy',
+  ]);
+});
+
 test('a well-known game leads a little-known movie and book of the same name', () => {
   const items = [screen(1, 'Night Garden', { vote_count: 60 }), screen(2, 'Night Garden: The Making Of', { vote_count: 4 })];
   const catalog = [
