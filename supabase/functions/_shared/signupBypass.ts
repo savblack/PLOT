@@ -26,7 +26,7 @@ export function allowedOrigin(origin: string | null): string {
 
 // The production project ref (the same one scripts/check-migration-drift.mjs
 // names). Edge functions get SUPABASE_URL injected by the platform.
-export const PRODUCTION_PROJECT_REF = 'mkegtssedjyqldysvzga';
+export const PRODUCTION_PROJECT_REF = 'drtgqcyooqulexzeappt';
 
 /**
  * The origin an emailed link may open on. CORS still answers localhost and

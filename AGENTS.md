@@ -128,7 +128,7 @@ gitignored so a stray one cannot be committed, but delete it rather than leave i
   on 2026-12-22; see `docs/ops/actions-minutes.md`.) Until the first real deploy through it has been seen to work, check
   `supabase_migrations.schema_migrations` on production after a merge that adds a migration. If it
   fails, deploy by hand with Savannah's OK (`supabase functions deploy <name> --project-ref
-  mkegtssedjyqldysvzga --use-api`, from an up-to-date `main`); applying a migration by hand is a
+  drtgqcyooqulexzeappt --use-api`, from an up-to-date `main`); applying a migration by hand is a
   production write and needs her yes. For Staging use
   `pnpm run supabase:staging -- functions deploy <name>`. Workers under
   `apps/web/workers/` deploy on merge via `.github/workflows/workers-deploy.yml`

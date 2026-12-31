@@ -50,7 +50,7 @@ function deploymentEnvironment(): string {
   } catch {
     url = '';
   }
-  if (url.includes('mkegtssedjyqldysvzga')) return 'production';
+  if (url.includes('drtgqcyooqulexzeappt')) return 'production';
   if (url.includes('uzrhfivnhdcfieuaxzip')) return 'staging';
   return 'unknown';
 }

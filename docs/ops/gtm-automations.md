@@ -223,7 +223,7 @@ step), the old audit rows with actor `notion`, and the Notion pages themselves.
 Still to do by hand after the merge, with Savannah's OK:
 
 - Delete the two deployed functions:
-  `supabase functions delete marketing-notion-mirror --project-ref mkegtssedjyqldysvzga`
+  `supabase functions delete marketing-notion-mirror --project-ref drtgqcyooqulexzeappt`
   and the same for `marketing-notion-sync`.
 - Remove the webhook subscription in the Notion integration (it posts to
   `marketing-notion-sync`, which will answer 404).

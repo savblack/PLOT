@@ -49,7 +49,7 @@ import { parseMigrationFiles, planStagingApply } from './lib/migrationDriftCheck
 import { buildApplyScript, findNameCollisions, findUnsafeStatements } from './lib/productionApply.mjs';
 
 const MIGRATIONS_DIR = resolve('supabase/migrations');
-const PRODUCTION_REF = 'mkegtssedjyqldysvzga';
+const PRODUCTION_REF = 'drtgqcyooqulexzeappt';
 const dryRun = process.argv.includes('--dry-run');
 
 const options = parseDbConnectionOptions(process.env.SUPABASE_DB_URL);

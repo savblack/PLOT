@@ -133,7 +133,7 @@ price/tax mutations, bank/settlement changes, checkout activation, or charges.
 
 ## Billing-only backend rollout proposal, 2026-09-25
 
-Target: production Supabase `mkegtssedjyqldysvzga`. Separate approval required.
+Target: production Supabase `drtgqcyooqulexzeappt`. Separate approval required.
 
 Verification: `MIGRATIONS_DIR="$PWD/.playwright/import-pilot/billing-only-migrations" pnpm run db:migration-test`
 passed all four billing migrations against a fresh production restore on

@@ -80,7 +80,7 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  PRODUCTION_REF: mkegtssedjyqldysvzga
+  PRODUCTION_REF: drtgqcyooqulexzeappt
   SUPABASE_CLI_VERSION: 2.109.1
   # 'true' only for a manual run with "Dry run" ticked. A push never dry-runs.
   DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
@@ -245,7 +245,7 @@ jobs:
             export URGENT_HAPPENED='A change that was just merged included an update to the server functions Plot runs on, and that update failed to go out. The live site is still running the previous version of those functions.'
             export URGENT_USERS='Possibly. The web app updates by itself after a merge, so it may now expect server behavior that is not live yet. Features touched by this change can fail until it is fixed.'
             export URGENT_AUTOMATIC='Nothing. The next successful deploy sends every function this one missed.'
-            export URGENT_DETAIL='supabase-deploy.yml, functions job. Database migrations from the same merge were applied. By hand: supabase functions deploy <name> --project-ref mkegtssedjyqldysvzga --use-api from an up to date main.'
+            export URGENT_DETAIL='supabase-deploy.yml, functions job. Database migrations from the same merge were applied. By hand: supabase functions deploy <name> --project-ref drtgqcyooqulexzeappt --use-api from an up to date main.'
           fi
           export URGENT_TODO='Ask an agent to open the run linked below, fix the cause and run the deploy again. Forward them this email.'
           bash .github/scripts/urgent-email.sh

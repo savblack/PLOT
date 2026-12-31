@@ -21,10 +21,10 @@
 import { cachePage } from './_lib/edgeCache.js';
 import { staticCard } from './_lib/og-card.js';
 
-const UPSTREAM = 'https://mkegtssedjyqldysvzga.supabase.co/functions/v1/og-card';
+const UPSTREAM = 'https://drtgqcyooqulexzeappt.supabase.co/functions/v1/og-card';
 // Publishable key — the same one the client ships. Sent so cards keep
 // rendering if the function is ever redeployed with verify_jwt on.
-const ANON_KEY = 'sb_publishable_sbB7Jrs3Uz97Xm3qiuQgOQ_7dg6kKWk';
+const ANON_KEY = 'sb_publishable_g8evbVYFmsMMtaOG5GPIPg_Mgq01Bp0';
 
 // Bump when the card artwork changes, so cached renders are not served for
 // up to a week after the change. 1: joined l-o wordmark (savblack/PLOT#1308).

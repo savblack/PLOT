@@ -52,7 +52,7 @@ import { parseDbConnectionOptions, serializePgService } from './lib/dbWritePathC
 import { parseMigrationFiles, compareLedger, diffFingerprints, classifyDrift } from './lib/migrationDriftChecks.mjs';
 
 const MIGRATIONS_DIR = 'supabase/migrations';
-const PRODUCTION_REF = 'mkegtssedjyqldysvzga';
+const PRODUCTION_REF = 'drtgqcyooqulexzeappt';
 const STAGING_REF = 'uzrhfivnhdcfieuaxzip';
 
 const args = process.argv.slice(2);
@@ -74,7 +74,7 @@ function productionOptions() {
   const password = clean(process.env.PLOT_PRODUCTION_DB_PASSWORD);
   if (!password) return null;
   return {
-    host: process.env.PLOT_PRODUCTION_POOLER_HOST || 'aws-1-ap-south-1.pooler.supabase.com',
+    host: process.env.PLOT_PRODUCTION_POOLER_HOST || 'aws-2-us-east-1.pooler.supabase.com',
     port: '5432', user: `postgres.${PRODUCTION_REF}`, password, dbname: 'postgres',
   };
 }

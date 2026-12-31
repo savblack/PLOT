@@ -99,7 +99,7 @@ Deno.test('signup mail confirms the account and a magic link signs in', () => {
 });
 
 Deno.test('linkOrigin keeps emailed links on Plot domains on production', () => {
-  const prod = 'https://mkegtssedjyqldysvzga.supabase.co';
+  const prod = 'https://drtgqcyooqulexzeappt.supabase.co';
   assertEquals(linkOrigin('https://app.theplot.tv', prod), 'https://app.theplot.tv');
   assertEquals(linkOrigin('https://theplot.tv', prod), 'https://theplot.tv');
   assertEquals(linkOrigin('https://branch.plot-5wr.pages.dev', prod), null);

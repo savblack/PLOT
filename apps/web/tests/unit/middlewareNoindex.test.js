@@ -73,7 +73,7 @@ test('production connect-src names production hosts only; previews may reach sta
     return csp.split(';').map((d) => d.trim()).find((d) => d.startsWith('connect-src '));
   };
   const prod = await connect('app.theplot.tv');
-  assert.match(prod, /mkegtssedjyqldysvzga\.supabase\.co/);
+  assert.match(prod, /drtgqcyooqulexzeappt\.supabase\.co/);
   assert.match(prod, /tmdb-proxy\.sav-black\.workers\.dev/);
   assert.doesNotMatch(prod, /uzrhfivnhdcfieuaxzip|tmdb-proxy-staging/);
   const preview = await connect('0379f55a.plot-5wr.pages.dev');

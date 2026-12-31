@@ -34,7 +34,7 @@ fi
 # The pooler, not db.<ref>.supabase.co: the direct host is IPv6-only and
 # unreachable from plenty of machines. The region prefix is per-project and is
 # not derivable from the ref — Staging is ap-southeast-2 while production is
-# ap-south-1. A wrong one fails fast with "(ENOTFOUND) tenant/user not found".
+# us-east-1. A wrong one fails fast with "(ENOTFOUND) tenant/user not found".
 export PGHOST="${PLOT_STAGING_POOLER_HOST:-aws-0-ap-southeast-2.pooler.supabase.com}"
 export PGUSER="postgres.$STAGING_REF"
 export PGPASSWORD="$PLOT_STAGING_DB_PASSWORD"

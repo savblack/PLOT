@@ -55,7 +55,7 @@ const YEAR_MOVIE_MIN_VOTES = 1500;
 // The marketing libs read SUPABASE_URL at import time; default it (like
 // scripts/sync-streaming-top10.mjs does) so only SUPABASE_SERVICE_KEY +
 // TMDB_API_KEY are strictly required. Override by exporting SUPABASE_URL yourself.
-const DEFAULT_SUPABASE_URL = 'https://mkegtssedjyqldysvzga.supabase.co';
+const DEFAULT_SUPABASE_URL = 'https://drtgqcyooqulexzeappt.supabase.co';
 if (!process.env.SUPABASE_URL && !process.env.VITE_SUPABASE_URL) {
   process.env.SUPABASE_URL = DEFAULT_SUPABASE_URL;
 }

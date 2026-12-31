@@ -7,7 +7,7 @@
 # gateway rejected the request with UNAUTHORIZED_NO_AUTH_HEADER before the
 # function ran. See marketing/README.md.
 
-project_id = "mkegtssedjyqldysvzga"
+project_id = "drtgqcyooqulexzeappt"
 
 # --- Public functions: reachable without a Supabase JWT ---------------------
 # These either serve fully public content (marketing-feed) or do their own

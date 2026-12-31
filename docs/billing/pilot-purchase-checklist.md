@@ -11,7 +11,7 @@ card trial and the first charge is immediate, so the trial steps in sections 3 t
 on that day. See `docs/ops/free-plan-switch-on.md`. Step 2 says the web Upgrade button waits
 on #1161; that pull request has since merged, so the button now calls the server itself.
 
-Written 2 October 2026. Production: Supabase `mkegtssedjyqldysvzga`, Stripe account
+Written 2 October 2026. Production: Supabase `drtgqcyooqulexzeappt`, Stripe account
 `acct_1TquJrIke4XlO34A`. Nothing here opens public checkout.
 
 ## 0. State before you start (already verified 2 October)
@@ -32,7 +32,7 @@ Written 2 October 2026. Production: Supabase `mkegtssedjyqldysvzga`, Stripe acco
   matches only when the list holds exactly one ID):
   ```bash
   printf '<your-user-id>' | shasum -a 256
-  supabase secrets list --project-ref mkegtssedjyqldysvzga | grep -A1 STRIPE_CHECKOUT_PILOT
+  supabase secrets list --project-ref drtgqcyooqulexzeappt | grep -A1 STRIPE_CHECKOUT_PILOT
   ```
   If it is not there, add it with `supabase secrets set STRIPE_CHECKOUT_PILOT_USER_IDS=<id>` (this
   replaces the list). Use a real account you can sign in to on `app.theplot.tv`. Do not use an
@@ -55,7 +55,7 @@ signed-in app. On `app.theplot.tv`, signed in as the pilot account, open the bro
 ```js
 const key = Object.keys(localStorage).find(k => /^sb-.*-auth-token$/.test(k));
 const { access_token } = JSON.parse(localStorage[key]);
-const res = await fetch('https://mkegtssedjyqldysvzga.supabase.co/functions/v1/stripe-billing?action=checkout', {
+const res = await fetch('https://drtgqcyooqulexzeappt.supabase.co/functions/v1/stripe-billing?action=checkout', {
   method: 'POST',
   headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${access_token}` },
   body: JSON.stringify({ plan: 'monthly' }),

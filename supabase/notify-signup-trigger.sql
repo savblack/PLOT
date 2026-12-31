@@ -36,7 +36,7 @@ begin
   limit 1;
 
   perform net.http_post(
-    url := 'https://mkegtssedjyqldysvzga.supabase.co/functions/v1/notify-signup',
+    url := 'https://drtgqcyooqulexzeappt.supabase.co/functions/v1/notify-signup',
     headers := jsonb_build_object(
       'Content-Type', 'application/json',
       'Authorization', 'Bearer ' || coalesce(service_role_key, '')

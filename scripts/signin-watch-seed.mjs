@@ -31,7 +31,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 
-const PRODUCTION_HOST = 'mkegtssedjyqldysvzga.supabase.co';
+const PRODUCTION_HOST = 'drtgqcyooqulexzeappt.supabase.co';
 const EMAIL = 'plot-signin-watch@example.invalid';
 const KV_NAMESPACE_ID = 'a8899df7a9734917a4710f48167351c0'; // uptime-watch-state, see its wrangler.toml
 const KV_KEY = 'signin-prod-session'; // PROD_SESSION_KEY in signin.js

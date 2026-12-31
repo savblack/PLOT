@@ -5,8 +5,8 @@
 // Routing: file path functions/sitemap-lists.xml.js → /sitemap-lists.xml.
 import { cachePage } from './_lib/edgeCache.js';
 
-const SUPABASE_URL = 'https://mkegtssedjyqldysvzga.supabase.co';
-const ANON_KEY = 'sb_publishable_sbB7Jrs3Uz97Xm3qiuQgOQ_7dg6kKWk';
+const SUPABASE_URL = 'https://drtgqcyooqulexzeappt.supabase.co';
+const ANON_KEY = 'sb_publishable_g8evbVYFmsMMtaOG5GPIPg_Mgq01Bp0';
 
 async function sitemap({ request }) {
   const host = request.headers.get('host') || 'app.theplot.tv';

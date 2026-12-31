@@ -24,10 +24,10 @@ import { PUBLIC_PROFILES_ENABLED } from '../../packages/core/features.js';
 // Warm dark neutrals + the green accent from the canonical token source.
 const D = { ...colors.light, ...colors.dark };
 
-const SUPABASE_URL = 'https://mkegtssedjyqldysvzga.supabase.co';
+const SUPABASE_URL = 'https://drtgqcyooqulexzeappt.supabase.co';
 // Publishable key — the same one the client ships. Replaces the legacy anon
 // JWT, which stops working when legacy API keys are disabled.
-const ANON_KEY = 'sb_publishable_sbB7Jrs3Uz97Xm3qiuQgOQ_7dg6kKWk';
+const ANON_KEY = 'sb_publishable_g8evbVYFmsMMtaOG5GPIPg_Mgq01Bp0';
 
 const SITE = 'https://theplot.tv';
 const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');

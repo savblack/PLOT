@@ -74,7 +74,7 @@ service = "tmdb-proxy"
 APP_URL = "https://app.theplot.tv/"
 APP_ORIGIN = "https://app.theplot.tv"
 TMDB_PROXY_URL = "https://tmdb-proxy.sav-black.workers.dev"
-SUPABASE_URL = "https://mkegtssedjyqldysvzga.supabase.co"
+SUPABASE_URL = "https://drtgqcyooqulexzeappt.supabase.co"
 
 # Two reads 30 seconds apart before a check counts as broken: a single
 # dropped request is not an outage.
@@ -117,7 +117,7 @@ SIGNIN_EMAIL = "plot-signin-watch@example.invalid"
 # The same check against production. Production sign-in requires a captcha,
 # so this account has no password: it renews a stored session each run
 # (`signin-prod-session` in STATE), seeded by scripts/signin-watch-seed.mjs.
-SIGNIN_PROD_SUPABASE_URL = "https://mkegtssedjyqldysvzga.supabase.co"
+SIGNIN_PROD_SUPABASE_URL = "https://drtgqcyooqulexzeappt.supabase.co"
 SIGNIN_PROD_EMAIL = "plot-signin-watch@example.invalid"
 
 # Automatic rollback (src/rollback.js). When the app check fails and the live

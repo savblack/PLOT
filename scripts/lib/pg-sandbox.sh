@@ -56,7 +56,7 @@ sandbox_prod_url() {
 
   if [ -z "${PLOT_PRODUCTION_DB_PASSWORD:-}" ]; then
     echo "Set PLOT_PRODUCTION_DB_PASSWORD (preferred) or a full SUPABASE_DB_URL in the MAIN checkout's .env." >&2
-    echo "Both are on https://supabase.com/dashboard/project/${PROJECT_REF:-mkegtssedjyqldysvzga}/settings/database" >&2
+    echo "Both are on https://supabase.com/dashboard/project/${PROJECT_REF:-drtgqcyooqulexzeappt}/settings/database" >&2
     return 1
   fi
   # Build the POOLER string, not the direct one. The comment above explains why
@@ -69,8 +69,8 @@ sandbox_prod_url() {
   # one fails fast and unmistakably with "(ENOTFOUND) tenant/user not found",
   # so if this ever moves, sweep the regions rather than guessing.
   local pw ref host
-  ref="${PROJECT_REF:-mkegtssedjyqldysvzga}"
-  host="${PLOT_PRODUCTION_POOLER_HOST:-aws-1-ap-south-1.pooler.supabase.com}"
+  ref="${PROJECT_REF:-drtgqcyooqulexzeappt}"
+  host="${PLOT_PRODUCTION_POOLER_HOST:-aws-2-us-east-1.pooler.supabase.com}"
   pw="$(python3 -c 'import os,urllib.parse;print(urllib.parse.quote(os.environ["PLOT_PRODUCTION_DB_PASSWORD"],safe=""))')"
   printf 'postgresql://postgres.%s:%s@%s:5432/postgres' "$ref" "$pw" "$host"
 }

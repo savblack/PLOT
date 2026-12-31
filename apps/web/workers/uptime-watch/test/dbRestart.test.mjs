@@ -22,8 +22,8 @@ test('notAnswering: timeouts and 5xx count; a wrong answer does not', () => {
 });
 
 test('projectRef reads the ref from SUPABASE_URL and nothing else', () => {
-  assert.equal(projectRef({ SUPABASE_URL: 'https://mkegtssedjyqldysvzga.supabase.co' }), 'mkegtssedjyqldysvzga');
-  assert.equal(projectRef({ SUPABASE_URL: 'https://mkegtssedjyqldysvzga.supabase.co/' }), 'mkegtssedjyqldysvzga');
+  assert.equal(projectRef({ SUPABASE_URL: 'https://drtgqcyooqulexzeappt.supabase.co' }), 'drtgqcyooqulexzeappt');
+  assert.equal(projectRef({ SUPABASE_URL: 'https://drtgqcyooqulexzeappt.supabase.co/' }), 'drtgqcyooqulexzeappt');
   assert.equal(projectRef({ SUPABASE_URL: 'https://example.com' }), null);
   assert.equal(projectRef({}), null);
   assert.deepEqual(restartMissing({}), ['SUPABASE_ACCESS_TOKEN', 'SUPABASE_URL']);
@@ -62,9 +62,9 @@ test('waits two hours between restarts and stops after three a day', () => {
   assert.equal(chooseRestart({ ...base, rest: down, state: older }).action, 'restart', 'only the last 24 hours count');
 });
 
-const env = { DB_RESTART: 'on', SUPABASE_ACCESS_TOKEN: 't', SUPABASE_URL: 'https://mkegtssedjyqldysvzga.supabase.co' };
+const env = { DB_RESTART: 'on', SUPABASE_ACCESS_TOKEN: 't', SUPABASE_URL: 'https://drtgqcyooqulexzeappt.supabase.co' };
 const fakeApi = (routes, calls) => async (url, init = {}) => {
-  const key = `${init.method || 'GET'} ${url.replace('https://api.supabase.com/v1/projects/mkegtssedjyqldysvzga', '') || '/'}`;
+  const key = `${init.method || 'GET'} ${url.replace('https://api.supabase.com/v1/projects/drtgqcyooqulexzeappt', '') || '/'}`;
   calls.push(key);
   assert.equal(init.headers.Authorization, 'Bearer t');
   const r = routes[key] ?? { status: 404, json: { message: 'not found' } };
@@ -137,8 +137,8 @@ test('worker: production not answering for 15 minutes is restarted once, with an
     calls.push(`${method} ${url}`);
     if (url.includes('/rest/v1/episode_airings')) return new Response('', { status: 522 });
     if (url.endsWith('/functions/v1/billing-availability')) return Response.json({ checkoutAvailable: true });
-    if (url === 'https://api.supabase.com/v1/projects/mkegtssedjyqldysvzga') return Response.json({ status: 'ACTIVE_HEALTHY' });
-    if (url === 'https://api.supabase.com/v1/projects/mkegtssedjyqldysvzga/restart' && method === 'POST') return new Response(null, { status: 200 });
+    if (url === 'https://api.supabase.com/v1/projects/drtgqcyooqulexzeappt') return Response.json({ status: 'ACTIVE_HEALTHY' });
+    if (url === 'https://api.supabase.com/v1/projects/drtgqcyooqulexzeappt/restart' && method === 'POST') return new Response(null, { status: 200 });
     if (url === 'https://api.resend.com/emails') return Response.json({});
     throw new Error(`unexpected fetch ${method} ${url}`);
   };

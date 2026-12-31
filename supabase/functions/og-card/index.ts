@@ -46,9 +46,9 @@ const RESVG_WASM = 'https://unpkg.com/@resvg/resvg-wasm@2.6.2/index_bg.wasm';
 const UPSTREAM_TIMEOUT_MS = 10_000;
 const timed = (init?: RequestInit): RequestInit => ({ ...init, signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS) });
 
-const SUPABASE_URL = 'https://mkegtssedjyqldysvzga.supabase.co';
+const SUPABASE_URL = 'https://drtgqcyooqulexzeappt.supabase.co';
 // Publishable key — the same one the client ships.
-const ANON_KEY = 'sb_publishable_sbB7Jrs3Uz97Xm3qiuQgOQ_7dg6kKWk';
+const ANON_KEY = 'sb_publishable_g8evbVYFmsMMtaOG5GPIPg_Mgq01Bp0';
 
 // Brand dark accent — mirrors @plot/core tokens.colors.dark.accent. Inlined so
 // the function bundle stays self-contained. Keep in sync with @plot/core.

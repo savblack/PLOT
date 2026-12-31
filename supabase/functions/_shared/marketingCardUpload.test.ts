@@ -10,7 +10,7 @@ import {
 } from './marketingCardUpload.ts';
 
 const SECRET = 'test-upload-secret-not-real';
-const URL = 'https://mkegtssedjyqldysvzga.supabase.co';
+const URL = 'https://drtgqcyooqulexzeappt.supabase.co';
 const NOW = new Date('2026-11-29T13:00:00Z'); // 30 Nov 2026 00:00 AEDT
 
 const jpeg: Uint8Array<ArrayBuffer> = new Uint8Array([0xff, 0xd8, 0xff, 0xd9]);

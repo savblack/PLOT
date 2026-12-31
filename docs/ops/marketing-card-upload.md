@@ -13,7 +13,7 @@ This endpoint is not live until the pull request is squash-merged, the function 
 ```bash
 export MARKETING_UPLOAD_SECRET='(from your vault)'
 curl -sS -X POST \
-  "https://mkegtssedjyqldysvzga.supabase.co/functions/v1/marketing-card-upload?name=frostbite-landscape.jpg&owner=kaia" \
+  "https://drtgqcyooqulexzeappt.supabase.co/functions/v1/marketing-card-upload?name=frostbite-landscape.jpg&owner=kaia" \
   -H "Authorization: Bearer $MARKETING_UPLOAD_SECRET" \
   -H "Content-Type: image/jpeg" \
   --data-binary @cards/post01-trailer-frostbite/card-0-landscape.jpg

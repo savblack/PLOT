@@ -5,8 +5,8 @@ function equal(actual: unknown, expected: unknown, what: string) {
 }
 
 Deno.test('feedback on the production project may be filed in Linear', () => {
-  equal(isProductionProject('https://mkegtssedjyqldysvzga.supabase.co'), true, 'production');
-  equal(isProductionProject('https://mkegtssedjyqldysvzga.supabase.co/'), true, 'production with a slash');
+  equal(isProductionProject('https://drtgqcyooqulexzeappt.supabase.co'), true, 'production');
+  equal(isProductionProject('https://drtgqcyooqulexzeappt.supabase.co/'), true, 'production with a slash');
 });
 
 Deno.test('test feedback on Staging is never filed in Linear, whatever secrets Staging holds', () => {
@@ -20,8 +20,8 @@ Deno.test('anything that is not exactly the production host is refused', () => {
     '',
     'not a url',
     'http://localhost:54321',
-    'https://mkegtssedjyqldysvzga.supabase.co.evil.example',
-    'https://evil.example/mkegtssedjyqldysvzga.supabase.co',
+    'https://drtgqcyooqulexzeappt.supabase.co.evil.example',
+    'https://evil.example/drtgqcyooqulexzeappt.supabase.co',
   ]) {
     equal(isProductionProject(url), false, String(url));
   }

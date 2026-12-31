@@ -13,7 +13,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { colors } from '@plot/core/tokens.js';
 
-const PROJECT_REF = 'mkegtssedjyqldysvzga';
+const PROJECT_REF = 'drtgqcyooqulexzeappt';
 const TEMPLATES_DIR = join(dirname(fileURLToPath(import.meta.url)), '..', 'supabase', 'templates');
 const SITE_URL = 'https://theplot.tv';
 

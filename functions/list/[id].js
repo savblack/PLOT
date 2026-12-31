@@ -21,8 +21,8 @@ import { PUBLIC_PROFILES_ENABLED } from '../../packages/core/features.js';
 const themeVars = (c) =>
   `--bg:${c.bg};--surface:${c.surface};--surface-raised:${c.surfaceRaised};--text-primary:${c.textPrimary};--text-secondary:${c.textSecondary};--text-muted:${c.textMuted};--border:${c.border}`;
 
-const SUPABASE_URL = 'https://mkegtssedjyqldysvzga.supabase.co';
-const ANON_KEY = 'sb_publishable_sbB7Jrs3Uz97Xm3qiuQgOQ_7dg6kKWk';
+const SUPABASE_URL = 'https://drtgqcyooqulexzeappt.supabase.co';
+const ANON_KEY = 'sb_publishable_g8evbVYFmsMMtaOG5GPIPg_Mgq01Bp0';
 
 const SITE = 'https://theplot.tv';
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));

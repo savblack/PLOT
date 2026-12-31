@@ -33,7 +33,7 @@
 // the policy exfiltrate to a project we control but do not monitor as closely.
 const PRODUCTION_CONNECT = [
   "'self'",
-  'https://mkegtssedjyqldysvzga.supabase.co', 'wss://mkegtssedjyqldysvzga.supabase.co',
+  'https://drtgqcyooqulexzeappt.supabase.co', 'wss://drtgqcyooqulexzeappt.supabase.co',
   'https://tmdb-proxy.sav-black.workers.dev',
   'https://api.tvmaze.com', 'https://a.theplot.tv', 'https://challenges.cloudflare.com',
 ];
@@ -53,7 +53,7 @@ const CSP = [
   "base-uri 'self'",
   "object-src 'none'",
   "frame-ancestors 'none'",
-  "img-src 'self' data: blob: https://image.tmdb.org https://covers.openlibrary.org https://archive.org https://*.us.archive.org https://images.igdb.com https://s4.anilist.co https://static.tvmaze.com https://mkegtssedjyqldysvzga.supabase.co https://uzrhfivnhdcfieuaxzip.supabase.co https://a.theplot.tv https://storage.ko-fi.com",
+  "img-src 'self' data: blob: https://image.tmdb.org https://covers.openlibrary.org https://archive.org https://*.us.archive.org https://images.igdb.com https://s4.anilist.co https://static.tvmaze.com https://drtgqcyooqulexzeappt.supabase.co https://uzrhfivnhdcfieuaxzip.supabase.co https://a.theplot.tv https://storage.ko-fi.com",
   "style-src 'self' 'unsafe-inline'",
   "font-src 'self'",
   "script-src 'self' https://a.theplot.tv https://challenges.cloudflare.com",

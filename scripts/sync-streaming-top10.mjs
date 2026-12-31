@@ -50,7 +50,7 @@ const APIS = [
 const API_KEY = APIS.length > 0;
 const TMDB_KEY = process.env.TMDB_API_KEY;
 
-const DEFAULT_SUPABASE_URL = 'https://mkegtssedjyqldysvzga.supabase.co';
+const DEFAULT_SUPABASE_URL = 'https://drtgqcyooqulexzeappt.supabase.co';
 const SUPABASE_URL = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || DEFAULT_SUPABASE_URL;
 const SERVICE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_SERVICE_KEY;
 

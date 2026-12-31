@@ -5,8 +5,8 @@ function equal(actual: unknown, expected: unknown, what: string) {
 }
 
 Deno.test('a production signup may be added to Brevo and welcomed', () => {
-  equal(signupBrevoAllowed('https://mkegtssedjyqldysvzga.supabase.co'), true, 'production');
-  equal(signupBrevoAllowed('https://mkegtssedjyqldysvzga.supabase.co/'), true, 'production with a slash');
+  equal(signupBrevoAllowed('https://drtgqcyooqulexzeappt.supabase.co'), true, 'production');
+  equal(signupBrevoAllowed('https://drtgqcyooqulexzeappt.supabase.co/'), true, 'production with a slash');
 });
 
 Deno.test('a Staging signup never reaches Brevo, whatever secrets Staging holds', () => {
@@ -20,8 +20,8 @@ Deno.test('anything that is not exactly the production host is refused', () => {
     '',
     'not a url',
     'http://localhost:54321',
-    'https://mkegtssedjyqldysvzga.supabase.co.evil.example',
-    'https://evil.example/mkegtssedjyqldysvzga.supabase.co',
+    'https://drtgqcyooqulexzeappt.supabase.co.evil.example',
+    'https://evil.example/drtgqcyooqulexzeappt.supabase.co',
   ]) {
     equal(signupBrevoAllowed(url), false, String(url));
   }

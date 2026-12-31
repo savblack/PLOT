@@ -345,7 +345,7 @@ for all three):
 | --- | --- |
 | `development` | Staging (`uzrhfivnhdcfieuaxzip`) |
 | `preview` | Staging (`uzrhfivnhdcfieuaxzip`) |
-| `production` | Production (`mkegtssedjyqldysvzga`) |
+| `production` | Production (`drtgqcyooqulexzeappt`) |
 
 This mattered because a standalone `preview` build, or a dev client falling back
 to its embedded bundle, would otherwise have been writing to the live database.

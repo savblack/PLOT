@@ -55,7 +55,7 @@ BREVO_LIST_ID = "4"
 # /email/unsubscribe page, which asks once and then posts to the same place.
 # The link is signed with the EMAIL_PREFS_SECRET secret, and a send run stops
 # before its first email while that secret is missing.
-EMAIL_PREFS_URL = "https://mkegtssedjyqldysvzga.supabase.co/functions/v1/email-preferences"
+EMAIL_PREFS_URL = "https://drtgqcyooqulexzeappt.supabase.co/functions/v1/email-preferences"
 APP_URL = "https://app.theplot.tv"
 
 # Brevo's free plan allows 300 emails a day, shared with everything else Plot

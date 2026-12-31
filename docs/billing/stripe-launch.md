@@ -111,7 +111,7 @@ This decision does not enable public checkout or authorize a production change.
    first charge stays on the day the trial ends, at the newly chosen price. The Terms
    state this, so verify it in the pilot before opening checkout.
 4. Create or update the live webhook at
-   `https://mkegtssedjyqldysvzga.supabase.co/functions/v1/stripe-webhook`.
+   `https://drtgqcyooqulexzeappt.supabase.co/functions/v1/stripe-webhook`.
    Subscribe to `checkout.session.completed`, `checkout.session.async_payment_succeeded`,
    `checkout.session.expired`, `customer.subscription.created`,
    `customer.subscription.updated`, `customer.subscription.deleted`,

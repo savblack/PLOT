@@ -59,7 +59,7 @@ whether or not books, games and anime are visible.
       as a backup or data store, and mass collection, which is why `catalog-search` stores
       only the items a person searched for or opened, never a bulk copy. Keep it that way.
 - [ ] `catalog-search` is deployed by hand with the AniList code (`supabase functions deploy
-      catalog-search --project-ref mkegtssedjyqldysvzga --use-api`, from an up-to-date `main`;
+      catalog-search --project-ref drtgqcyooqulexzeappt --use-api`, from an up-to-date `main`;
       Supabase is not deploying on merge, see AGENTS.md). Needs Savannah's yes. Without it a
       search for anime or manga finds nothing, and so does the new migration
       (`20261216110000_anime_group.sql`) until it is confirmed applied on production.
