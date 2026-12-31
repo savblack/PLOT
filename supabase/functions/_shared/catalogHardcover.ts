@@ -25,7 +25,7 @@
  */
 import { createLoadingCache } from './ttlCache.ts';
 import { reportError } from './posthogLog.ts';
-import { studyAid, userAgent } from './catalogBooks.ts';
+import { catalogRow, studyAid, userAgent } from './catalogBooks.ts';
 import { serviceKey } from './serviceKey.ts';
 // @ts-ignore generated JS bundle, no types
 import { hardcoverAudioDetail, normalizeHardcoverAudiobook } from './mediaCatalog.generated.js';
@@ -519,28 +519,52 @@ export function coversSettled(): Promise<void> {
  * An item the catalog already has a cover for keeps it (one read, no
  * download). One it has none for gets a sealed address on Plot's catalog-cover
  * function (pendingCoverAddress), so it shows a cover straight away, and the
- * copy into the bucket is made after the answer (copyLater). Items from other
- * sources pass through untouched. Never throws.
+ * copy into the bucket is made after the answer (copyLater).
+ *
+ * An audiobook the catalog has never held is also created here, with that
+ * sealed address as its cover, so its own page (which reads the catalog row,
+ * not the search) has a cover in the seconds before the copy lands (Savannah,
+ * 31 Dec 2026). It only ever creates: a row that exists is left exactly as it
+ * is, so a stored cover is never replaced, and cacheItems fills in the rest.
+ * It runs alongside the read, so the search waits no longer for it.
+ *
+ * Items from other sources pass through untouched. Never throws.
  */
 // deno-lint-ignore no-explicit-any
 export async function hostCovers(admin: any, items: Item[], caller: string, retryMs = ROW_RETRY_MS): Promise<Item[]> {
   const ours = items.filter((i) => i?.source === 'hardcover');
   if (!ours.length) return items;
-  const stored = new Map<string, string>();
-  try {
-    const { data } = await admin.from('media_items').select('source_id, cover_url')
-      .eq('source', 'hardcover').in('source_id', ours.map((i) => String(i.sourceId)));
-    for (const row of Array.isArray(data) ? data : []) {
-      // Only a cover in Plot's bucket counts as stored.
-      if (plotCoverAddress(row?.cover_url)) stored.set(row.source_id, row.cover_url);
-    }
-  } catch { /* nothing known: copy them all */ }
-  const wanted = ours.filter((i) => !stored.has(i.sourceId) && i.sourceCoverUrl);
-  copyLater(admin, wanted, caller, retryMs);
-  const pending = new Map<string, string | null>();
-  await Promise.all(wanted.map(async (i) => {
-    pending.set(i.sourceId, await pendingCoverAddress(String(i.sourceId), i.sourceCoverUrl));
+  // Sealing is local and quick, so every item gets an address before the catalog is asked.
+  const pending = new Map<string, string>();
+  await Promise.all(ours.map(async (i) => {
+    const address = i.sourceCoverUrl ? await pendingCoverAddress(String(i.sourceId), i.sourceCoverUrl) : null;
+    if (address) pending.set(i.sourceId, address);
   }));
+  const stored = new Map<string, string>();
+  const read = async () => {
+    try {
+      const { data } = await admin.from('media_items').select('source_id, cover_url')
+        .eq('source', 'hardcover').in('source_id', ours.map((i) => String(i.sourceId)));
+      for (const row of Array.isArray(data) ? data : []) {
+        // Only a cover in Plot's bucket counts as stored.
+        if (plotCoverAddress(row?.cover_url)) stored.set(row.source_id, row.cover_url);
+      }
+    } catch { /* nothing known: copy them all */ }
+  };
+  const create = async () => {
+    const rows = ours.filter((i) => pending.has(i.sourceId)).map((i) => {
+      const { sourceCoverUrl: _source, ...item } = i;
+      return catalogRow({ ...item, coverUrl: pending.get(i.sourceId) });
+    });
+    if (!rows.length) return;
+    try {
+      // ON CONFLICT DO NOTHING: rows the catalog already has are not touched.
+      const { error } = await admin.from('media_items').upsert(rows, { onConflict: 'source,source_id', ignoreDuplicates: true });
+      if (error) reportError(caller, `[${caller}] new audiobook rows not created`, error.message);
+    } catch { /* cacheItems creates them, without a cover until the copy lands */ }
+  };
+  await Promise.all([read(), create()]);
+  copyLater(admin, ours.filter((i) => !stored.has(i.sourceId) && i.sourceCoverUrl), caller, retryMs);
   return items.map((item) => {
     if (item?.source !== 'hardcover') return item;
     const { sourceCoverUrl: _source, ...rest } = item;

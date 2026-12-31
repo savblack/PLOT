@@ -249,10 +249,9 @@ export async function fetchWorkDescription(olid: string): Promise<string | null>
   return openLibraryWorkDescription(JSON.parse(text));
 }
 
-// deno-lint-ignore no-explicit-any
-export async function cacheItems(admin: any, items: Item[], caller: string): Promise<Item[]> {
-  if (!items.length) return items;
-  const rows = items.map((i) => ({
+/** A search result as its `media_items` row. */
+export function catalogRow(i: Item) {
+  return {
     kind: i.kind,
     grp: i.group,
     source: i.source,
@@ -266,7 +265,13 @@ export async function cacheItems(admin: any, items: Item[], caller: string): Pro
     creators: i.creators,
     external_ids: i.externalIds,
     source_updated_at: new Date().toISOString(),
-  }));
+  };
+}
+
+// deno-lint-ignore no-explicit-any
+export async function cacheItems(admin: any, items: Item[], caller: string): Promise<Item[]> {
+  if (!items.length) return items;
+  const rows = items.map(catalogRow);
   // Open Library's search carries no description; the item's detail fetch
   // fills it in later (catalog-search, `detail`). Rows with none are written
   // without the column, so searching for a book again never wipes it. The
@@ -280,8 +285,10 @@ export async function cacheItems(admin: any, items: Item[], caller: string): Pro
   // each write took about half a second from Sydney, and up to nine of them
   // one after another made saving 2.7 of a search's 6 to 7 seconds.
   const noDescription = (r: typeof rows[number]) => r.description == null;
-  // For Hardcover only a cover in Plot's bucket is stored: anything else (none,
-  // or the sealed address of one not copied yet, catalogHardcover.ts) is left out.
+  // For Hardcover only a cover in Plot's bucket is written here: anything else
+  // (none, or the sealed address of one not copied yet) is left out, so this
+  // never replaces a stored cover. A row that is new gets its sealed address
+  // from hostCovers (catalogHardcover.ts), which only ever creates rows.
   const noCover = (r: typeof rows[number]) => r.source === 'hardcover'
     && !(typeof r.cover_url === 'string' && r.cover_url.includes('/storage/v1/object/public/catalog-covers/'));
   // deno-lint-ignore no-explicit-any
