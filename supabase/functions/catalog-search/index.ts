@@ -82,6 +82,7 @@ import { reportError } from '../_shared/posthogLog.ts';
 import { alsoAs, readAlsoAsSubject } from '../_shared/alsoAs.ts';
 import { createLoadingCache } from '../_shared/ttlCache.ts';
 import { searchAnilist } from '../_shared/catalogAnilist.ts';
+import { withinMs } from '../_shared/withinMs.ts';
 import { fetchAudiobookDetail, HARDCOVER_ID, hardcoverConfigured, hostCovers, searchAudiobooks } from '../_shared/catalogHardcover.ts';
 import { collectPicks, picksSources, readPicksRequest } from '../_shared/catalogPicks.ts';
 import {
@@ -117,6 +118,13 @@ const LIMIT = 10;
 const TIMEOUT_MS = 5000;
 // A search slower than this logs how long each step took.
 const SLOW_SEARCH_MS = 3000;
+// How long a typed search waits for any one source. A search answers when its
+// slowest source does, and Open Library takes about 10 seconds to give up on
+// some searches made of very common words ("of the", "the the": 503 after
+// 10.6 s, 31 Dec 2026). Past this the source is reported in `failed`, like one
+// that is down, and the others go out. An ISBN lookup (an import, nobody
+// watching) is not held to it.
+const SOURCE_WAIT_MS = 6000;
 const KINDS = ['book', 'audiobook', 'game', 'anime', 'manga'] as const;
 type Kind = typeof KINDS[number];
 
@@ -381,7 +389,7 @@ Deno.serve(async (req) => {
     if (!kinds.length) return json({ error: 'Invalid kinds' }, origin, 400);
   }
 
-  // Where a slow search spent its time, in milliseconds per step. Written to
+  // Where the search spent its time, in milliseconds per step. Written to
   // the log only (see the end of the search), never sent to the app.
   const startedAt = Date.now();
   const steps: Record<string, number> = {};
@@ -430,7 +438,12 @@ Deno.serve(async (req) => {
     anime: () => searchAnilist('anime', q),
     manga: () => searchAnilist('manga', q),
   };
-  const settled = await Promise.allSettled(kinds.map((k) => timed(k, searches[k])));
+  // An ISBN lookup waits for its answer; a typed search gives a source SOURCE_WAIT_MS.
+  const waitFor = (k: Kind): Promise<Item[]> => {
+    const answer = timed(k, searches[k]);
+    return isbnMode ? answer : withinMs(answer, SOURCE_WAIT_MS, () => { steps[k] = SOURCE_WAIT_MS; });
+  };
+  const settled = await Promise.allSettled(kinds.map(waitFor));
   const failed: string[] = [];
   let items: Item[] = [];
   settled.forEach((outcome, index) => {
@@ -443,14 +456,15 @@ Deno.serve(async (req) => {
   });
 
   const cached = await timed('save', () => cacheItems(admin, items, 'catalog-search'));
-  // A search should answer in a second or two. One that took SLOW_SEARCH_MS
-  // says which step it waited on: each source (`audiobook` includes `covers`),
-  // then saving. No search text and no account is written.
+  // Every search says which step it waited on: each source (`audiobook`
+  // includes `covers`), then saving. One that took SLOW_SEARCH_MS is a
+  // warning, so slow ones can be picked out. A search should answer in a
+  // second or two. No search text and no account is written.
   const total = Date.now() - startedAt;
-  if (total >= SLOW_SEARCH_MS) {
-    const parts = Object.entries(steps).map(([step, ms]) => `${step}=${ms}`).join(' ');
-    console.warn(`[catalog-search] slow search total=${total} ${parts} items=${items.length} failed=${failed.join(',') || 'none'}`);
-  }
+  const parts = Object.entries({ ...steps }).map(([step, ms]) => `${step}=${ms}`).join(' ');
+  const line = `total=${total} ${parts} items=${items.length} failed=${failed.join(',') || 'none'}`;
+  if (total >= SLOW_SEARCH_MS) console.warn(`[catalog-search] slow search ${line}`);
+  else console.log(`[catalog-search] search ${line}`);
   if (!isbnMode) return json({ results: cached, failed }, origin);
 
   // Without catalog ids nothing can be matched. Say the lookup failed, so the
