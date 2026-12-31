@@ -337,7 +337,7 @@ function Episodes({ episodes }) {
   );
 }
 
-/* The same story in another format (a book, an audiobook). Shown only when there is one. */
+/* The same story in another format (a book, an audiobook, a game). Shown only when there is one. */
 function AlsoAs({ alsoAs }) {
   return (
     <section className="tb-section tb-also" aria-labelledby="tb-also-title">

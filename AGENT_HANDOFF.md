@@ -1,11 +1,12 @@
 # "Also as" on every kind of title
 
-**In plain words:** A movie's or show's page now has an "Also as" panel listing the book it was
-made from and that book's audiobook, on web and iPhone. An audiobook's page now also lists the
-movies and shows of its book. Games, anime and manga are not done yet: they need one small
-database change, which is waiting for Savannah's yes. Nothing is merged.
+**In plain words:** "Also as" now covers movies, shows, books, audiobooks and games, on web and
+iPhone. A movie or show links to its book, audiobook and games; a game links to the book, movie
+or show it is based on or that was made from it. Anime and manga are not done. This includes one
+small database change (Savannah said yes on 31 Dec 2026) that reaches the live database on merge.
+Nothing is merged, and nobody has seen it running in the app yet.
 
-- **Status:** paused (slice 1 built, draft pull request open, waiting on Savannah)
+- **Status:** paused (slices 1 and 2 built, draft pull request #2227 open, waiting on Savannah)
 - **Owner:** Claude Code thread in bb (`thr_wtmh24nuq9`)
 - **Branch:** `bb/expand-also-as-panel-to-all-media-types-thr_wtmh24nuq9` (made by the bb harness, so not the `agent/<date-task>` name)
 - **Worktree:** `~/.bb/plugins/environment-git-worktree/host-data/worktrees/thr_wtmh24nuq9-1/PLOT` (made by bb; outside the main checkout, not nested in it)
@@ -25,7 +26,7 @@ each link labelled by format. Only links the data really supports.
 | Book to audiobook, and back | Plot's own catalog | Same title and an author in common | Already live |
 | Audiobook to movie/show | Through its matched book | Both checks above | **Slice 1** |
 | Movie/show to audiobook | Through its books | Both checks above | **Slice 1** |
-| Game to/from book, movie, show | Wikidata "based on", by IGDB slug (property P5794). About 2,680 games have such a link: 221 to a book with an Open Library id, 639 to a movie or show with a TMDB id; 341 movies/shows are based on a game | Would confirm the game's name with IGDB, as TMDB is used today | Not built. Needs the IGDB slug stored and `media_also_as.subject` to accept a game key (a migration) |
+| Game to/from book, movie, show | Wikidata "based on", by IGDB slug (property P5794). About 2,680 games have such a link: 221 to a book with an Open Library id, 639 to a movie or show with a TMDB id; 341 movies/shows are based on a game | Would confirm the game's name with IGDB, as TMDB is used today | **Slice 2.** The slug is asked from IGDB at lookup time, so nothing new is stored on the game |
 | Anime to/from manga | AniList's own relations, or Wikidata (about 2,540 anime-from-manga pairs with AniList ids on both sides) | Exact ids | Not built. Same migration |
 | Anime (AniList) to the same show on TMDB | Wikidata entries carrying both ids (about 5,460) | TMDB title check | Not built |
 
@@ -45,27 +46,41 @@ spin-off to every title. Recommended: do not.
 - iPhone: `TitleStageBView.tsx` (`AlsoAs`), `TitleStageB.tsx`. Existing book pages on both apps now fire the event and use the shared label.
 - `importEngine.generated.js` regenerated (it bundles `config.js`).
 
+## Done (slice 2: games)
+
+- `supabase/migrations/20261231100000_also_as_games.sql`: adds `media_also_as.version` (default 1) and widens the `subject` check to `igdb:<id>` and `anilist:(anime|manga):<id>`. Additive; every old subject still passes. Nothing writes an AniList subject yet.
+- `packages/core/mediaCatalog.js`: `wikidataGameClaims`, `confirmIgdbLink`, `wikidataGameSources`, `wikidataRowIsTmdbTitle`, `sameGameName`, `IGDB_SLUG` (bundle regenerated with `pnpm run media-catalog`).
+- `supabase/functions/_shared/alsoAs.ts`: three new Wikidata queries (games of a book, games of a movie/show, what a game is based on or led to). A game claim is confirmed by asking IGDB for the slug and requiring IGDB's name to be Wikidata's label or an English alias, and the years within one. Stored answers below `ALSO_AS_VERSION` (2) are worked out again. `alsoAs()` takes `{ igdb, tmdbKey }`; `catalog-search/index.ts` passes `igdbForPicks()`.
+- Request flag `kinds: ['game']`: an app that does not send it never gets a game link (old iPhone builds would draw one as a broken movie link).
+- Core: `loadAlsoAs` accepts a game and sends the flag; `useMediaItem` loads links for games; `alsoAsInCatalog` decides which page a link opens. Both apps' book/game pages use it.
+
+Seen working against the real sources on 31 Dec 2026 (a local script running `alsoAs()` with an in-memory catalog, real Wikidata, IGDB, TMDB and Open Library): a Harry Potter book gave its movie, the new show and two games; the Last of Us show gave the game and the game gave the show; The Witcher 3 gave six of the books; an app without the flag got no games.
+
 ## Checks
 
 - `pnpm run test:unit`: all pass except `scripts/tests/titlePageIndexWrite.test.mjs`, which starts a local Postgres and is blocked by this session's sandbox (shared memory). Unrelated to this change; CI runs it.
 - `pnpm run check`: pass (0 errors; the 127 lint warnings are the existing backlog).
 - `pnpm --filter @plot/mobile run typecheck`: pass. `pnpm run copy:check`: pass.
-- `pnpm run edge:check`: type check and the 495 `_shared` tests pass; its lint step could not write `/tmp/edge-lint.out` in the sandbox, so `deno lint` was run directly and is clean.
-- **Not done:** nobody has seen it running. No browser or simulator run, and the changed function is not deployed anywhere.
+- `pnpm run edge:check`: type check and the 506 `_shared` tests pass; its lint step could not write `/tmp/edge-lint.out` in the sandbox, so `deno lint` was run directly and is clean.
+- `pnpm run migrations:check`, `pnpm run migrations:contract`: pass. The migration was applied twice to a throwaway local Postgres 17 holding the original table and two old rows: old rows keep version 1, new subjects insert, a bad one is refused.
+- **Not done:** `pnpm run db:migration-test` (it restores a copy of production; CI runs it on the ready pull request with scrubbed data). `database.types.ts` not regenerated: it is read from production, which does not have the column until this merges.
+- **Not done:** nobody has seen it running in the app. No browser or simulator run, and the changed function is not deployed anywhere.
 
 ## Next action
 
-1. See it running: deploy `catalog-search` to Staging (`pnpm run supabase:staging -- functions deploy catalog-search`), open a movie that has a book on web and in the simulator, press the link.
-2. With Savannah's yes to the migration: slice 2, games (store the IGDB slug in `external_ids`, widen the `media_also_as.subject` check, Wikidata query by P5794, confirm the name with IGDB). Stored answers are kept 30 days, so the stored shape needs a version or old answers will lack games for a month.
-3. Slice 3: anime and manga through AniList relations.
-4. A movie's other screen versions (the 1984 film, the miniseries) through the shared book. Not in slice 1.
+1. See it in the app. Staging needs the migration first (the function reads `version`): apply it to Staging and record it in `schema_migrations` in the same transaction (`docs/ops/migrations.md`), then `pnpm run supabase:staging -- functions deploy catalog-search`, then open a movie with a book and a game with a show, on web and in the simulator.
+2. After merge: check `supabase_migrations.schema_migrations` on production, watch the `supabase-deploy.yml` run, and run `pnpm run gen:db-types`.
+3. Slice 3, anime and manga. Open question: AniList's own relations link a manga to an AniList anime, but Plot hides an AniList anime that TMDB already has, so that link could open a second page for a show people track as a TMDB title. Wikidata has about 5,460 entries carrying both an AniList anime id and a TMDB id, which could send the link to the TMDB title instead.
+4. A movie's other screen versions (a remake, a miniseries) through the shared book.
 
 ## Approvals
 
-- Given: none needed for slice 1 (no database change, no live data touched).
-- Needed: Savannah's yes for the migration in slice 2 (applies to production on merge). Her say-so to merge.
+- Given: Savannah's yes to the database change for games, anime and manga (31 Dec 2026, in the bb thread).
+- Needed: her say-so to merge.
 
 ## Risks
 
-- A movie or show page opened for the first time now spends one Wikidata and one TMDB request (answer stored 30 days) and one of the shared 120-a-minute catalog allowance. Movie pages are opened far more often than book pages.
+- Every stored answer is worked out again once after this ships (the version bump), so the first open of each book page costs a lookup again.
+- A game page listing a whole series: a game based on a book series links to each book in it (up to 8), as a show already does.
+- A movie or show page opened for the first time now spends two Wikidata requests, one TMDB request and at most one IGDB request (answer stored 30 days) and one of the shared 120-a-minute catalog allowance. Movie pages are opened far more often than book pages.
 - Merging touches `supabase/functions/`, so `supabase-deploy.yml` redeploys `catalog-search` and the functions that bundle `importEngine.generated.js`. Watch that run.

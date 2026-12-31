@@ -5,7 +5,7 @@ import { reportAlsoAsOpen } from '@plot/core/mediaLibrary.js';
 import { useFreePlan } from '@plot/core/useFreePlan.js';
 import { canTrack, typeGroupFor } from '@plot/core/freeType.js';
 import { isPremiumProfile } from '@plot/core/premium.js';
-import { alsoAsLabel, itemFacts, itemNoteState, parseProgressInput, progressInput, progressText, ratingFromTen, ratingToTen } from '@plot/core/mediaItemPage.js';
+import { alsoAsInCatalog, alsoAsLabel, itemFacts, itemNoteState, parseProgressInput, progressInput, progressText, ratingFromTen, ratingToTen } from '@plot/core/mediaItemPage.js';
 import { PRIVATE_NOTES } from '@plot/core/copy/privateNotes.js';
 import { MEDIA_STATUSES, statusLabel } from '@plot/core/mediaCatalog.js';
 import { LIBRARY_TAB_PARAM, mediaItemPath } from '@plot/core/navigation.js';
@@ -238,8 +238,8 @@ export function MediaItemDetail({
           <h2 className="media-item-heading">{MEDIA_ITEM.alsoAsHeading}</h2>
           <ul className="media-item-links">
             {links.map(link => {
-              // A book or audiobook opens its own page here; a movie or show opens the title.
-              const inCatalog = link.kind === 'book' || link.kind === 'audiobook';
+              // A book, audiobook or game opens its own page here; a movie or show opens the title.
+              const inCatalog = alsoAsInCatalog(link);
               const body = <><span className="media-item-link-title">{link.title}</span><span className="media-item-meta">{alsoAsLabel(link)}</span></>;
               return (
                 <li key={`${link.kind}:${link.id ?? link.tmdbId}`}>

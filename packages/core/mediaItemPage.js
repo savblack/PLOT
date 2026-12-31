@@ -252,6 +252,16 @@ export function itemNoteState(row, { readOnly = false } = {}) {
 }
 
 /**
+ * Whether an "Also as" link opens a catalog item's own page (a book, an
+ * audiobook, a game) rather than a movie's or show's.
+ * @param {{ kind?: string, id?: string }|null|undefined} link
+ * @returns {boolean}
+ */
+export function alsoAsInCatalog(link) {
+  return Boolean(link?.id) && link.kind !== 'movie' && link.kind !== 'tv';
+}
+
+/**
  * The line under an "Also as" link: its format, then its year when known
  * ("Book · 1965", "TV show · 2011"). The same on every page that shows links.
  * @param {{ kind?: string, year?: number|null }} link

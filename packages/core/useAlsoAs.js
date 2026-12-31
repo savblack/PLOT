@@ -5,8 +5,8 @@ import { MEDIA_CATALOG_ENABLED } from './features.js';
 const NO_LINKS = Object.freeze([]);
 
 /**
- * "Also as" for a movie's or show's page: the books it was made from, and
- * their audiobooks. Empty until the answer arrives, and empty for good when
+ * "Also as" for a movie's or show's page: the books it was made from, their
+ * audiobooks, and the games made from it or that it was made from. Empty until the answer arrives, and empty for good when
  * there is none or it could not be worked out: the links are an extra, so the
  * page never waits for them or says they failed.
  *

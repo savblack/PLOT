@@ -717,3 +717,121 @@ export function confirmTmdbLink(claim, body) {
   if (!sameTitle || farYear) return null;
   return { kind: claim.kind, tmdbId: claim.tmdbId, title, year, posterPath: cleanString(body.poster_path) };
 }
+
+/* ── "Also as" for games. Wikidata records a game's IGDB page by its slug
+ * ("the-last-of-us"), and says what the game is based on or what was made
+ * from it. As with TMDB, nothing is shown unchecked: the slug is only used to
+ * ask IGDB for that game, and the link is kept only when IGDB's own name for
+ * it is one Wikidata gave (confirmIgdbLink).
+ */
+
+/** An IGDB slug as IGDB writes them. Anything else is never put in a query. */
+export const IGDB_SLUG = /^[a-z0-9]+(?:-+[a-z0-9]+)*$/;
+
+/** A Wikidata entry's name and its English aliases ("a|b"), as one list. */
+function wikidataNames(label, aliases) {
+  return [label, ...String(aliases ?? '').split('|')].map(cleanString).filter(Boolean);
+}
+
+/**
+ * Whether IGDB's name for a game is one of the names Wikidata gave its entry
+ * (the label or an English alias), ignoring case, punctuation and spacing.
+ * @param {string[]} titles
+ * @param {unknown} name
+ * @returns {boolean}
+ */
+export function sameGameName(titles, name) {
+  const wanted = matchKey(name);
+  return Boolean(wanted) && (Array.isArray(titles) ? titles : []).some((t) => matchKey(t) === wanted);
+}
+
+/**
+ * A game to link, as Wikidata described it. Not yet checked with IGDB.
+ * @typedef {{ slug: string, titles: string[], year: number|null }} GameLinkClaim
+ */
+
+/**
+ * Rows of a "games linked to this title" query (`igdb`, `title`, `aliases`,
+ * `first`) as claims to check, newest first, at most ALSO_AS_MAX. `accept`
+ * can refuse a row before it counts (a row whose subject is not the title
+ * TMDB has, wikidataRowIsTmdbTitle).
+ * @param {Array<Record<string, { value?: string }>>} bindings
+ * @param {(row: Record<string, { value?: string }>) => boolean} [accept]
+ * @returns {GameLinkClaim[]}
+ */
+export function wikidataGameClaims(bindings, accept) {
+  const seen = new Set();
+  const claims = [];
+  for (const row of Array.isArray(bindings) ? bindings : []) {
+    const slug = String(row?.igdb?.value ?? '');
+    if (slug.length > 120 || !IGDB_SLUG.test(slug) || seen.has(slug)) continue;
+    if (accept && !accept(row)) continue;
+    const titles = wikidataNames(row?.title?.value, row?.aliases?.value);
+    // Without a name there is nothing to check IGDB's answer against.
+    if (!titles.length) continue;
+    seen.add(slug);
+    claims.push({ slug, titles, year: yearFrom(String(row?.first?.value ?? '').slice(0, 4)) });
+  }
+  return claims.sort((a, b) => (b.year ?? 0) - (a.year ?? 0)).slice(0, ALSO_AS_MAX);
+}
+
+/**
+ * Whether a row's subject (`subject`, `released`: the Wikidata entry carrying
+ * the TMDB id the app sent) really is the title TMDB has under that id. The
+ * same test wikidataBookWorks applies, for the same reason: a wrong or
+ * planted TMDB id on some other entry must not attach its games to this one.
+ * @param {Record<string, { value?: string }>} row
+ * @param {'movie'|'tv'} kind
+ * @param {number} tmdbId
+ * @param {Object} tmdbBody TMDB's record for that id.
+ * @returns {boolean}
+ */
+export function wikidataRowIsTmdbTitle(row, kind, tmdbId, tmdbBody) {
+  return Boolean(confirmTmdbLink({
+    kind, tmdbId, title: cleanString(row?.subject?.value),
+    year: yearFrom(String(row?.released?.value ?? '').slice(0, 4)),
+  }, tmdbBody));
+}
+
+/**
+ * Check a claim against IGDB's own record for that slug (requested with
+ * normalizeIgdbGame's fields plus `slug`). Kept only when IGDB calls the game
+ * by a name Wikidata gave, and, when both give a year, they are within a year
+ * of each other (a remake keeps its name). Everything in the result is IGDB's.
+ * @param {GameLinkClaim} claim
+ * @param {Object} game IGDB's game.
+ * @returns {MediaItem|null}
+ */
+export function confirmIgdbLink(claim, game) {
+  if (!claim || !game || game.slug !== claim.slug || !sameGameName(claim.titles, game.name)) return null;
+  const item = normalizeIgdbGame(game);
+  if (!item) return null;
+  if (claim.year != null && item.year != null && Math.abs(claim.year - item.year) > 1) return null;
+  return item;
+}
+
+/**
+ * Rows of the "what this game is based on, and what was made from it" query
+ * (`gameTitle`, `gameAliases`, then for each linked title `title`, `movie`,
+ * `tv`, `olid`, `first`). Nothing counts unless the Wikidata entry carrying
+ * the slug is the game IGDB has: `name` is IGDB's name for it.
+ * @param {Array<Record<string, { value?: string }>>} bindings
+ * @param {unknown} name IGDB's name for the game.
+ * @returns {{ screens: ScreenLinkClaim[], olids: string[] }}
+ *   Movies and shows to check with TMDB (newest first), and Open Library
+ *   work ids (oldest first), each at most ALSO_AS_MAX.
+ */
+export function wikidataGameSources(bindings, name) {
+  const rows = (Array.isArray(bindings) ? bindings : [])
+    .filter((row) => sameGameName(wikidataNames(row?.gameTitle?.value, row?.gameAliases?.value), name));
+  const years = new Map();
+  for (const row of rows) {
+    const olid = String(row?.olid?.value ?? '');
+    if (!/^OL\d{1,12}W$/.test(olid) || years.has(olid)) continue;
+    years.set(olid, yearFrom(String(row?.first?.value ?? '').slice(0, 4)) ?? 9999);
+  }
+  return {
+    screens: wikidataScreenClaims(rows),
+    olids: [...years.keys()].sort((a, b) => years.get(a) - years.get(b)).slice(0, ALSO_AS_MAX),
+  };
+}

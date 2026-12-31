@@ -13,6 +13,9 @@ const SCREEN = { kind: 'movie', tmdbId: 11, title: 'A Made Up Story', year: 2001
 const BOOK_LINK = { kind: 'book', id: BOOK_ID, title: 'A Made Up Story', year: 1990, coverUrl: null, creators: AUTHOR };
 const AUDIO_LINK = { kind: 'audiobook', id: AUDIO_ID, title: 'a made up story', year: 2005, coverUrl: null, creators: AUTHOR };
 
+const GAME_ID = '66666666-6666-4666-8666-666666666666';
+const GAME_LINK = { kind: 'game', id: GAME_ID, title: 'A Made Up Story: The Game', year: 2003, coverUrl: null, creators: [] };
+
 const now = new Date().toISOString();
 const TABLES: Record<string, Record<string, unknown>[]> = {
   media_items: [
@@ -20,11 +23,15 @@ const TABLES: Record<string, Record<string, unknown>[]> = {
     { id: AUDIO_ID, kind: 'audiobook', source: 'hardcover', source_id: '1', title: 'a made up story', year: 2005, cover_url: null, creators: AUTHOR },
     // Same title, another author: a different work.
     { id: '44444444-4444-4444-8444-444444444444', kind: 'audiobook', source: 'hardcover', source_id: '2', title: 'A Made Up Story', year: 2010, cover_url: null, creators: [{ name: 'Someone Else', role: 'author' }] },
+    { id: GAME_ID, kind: 'game', source: 'igdb', source_id: '7', title: 'A Made Up Story: The Game', year: 2003, cover_url: null, creators: [] },
     { id: LONE_AUDIO_ID, kind: 'audiobook', source: 'hardcover', source_id: '3', title: 'Heard Only', year: 2020, cover_url: null, creators: AUTHOR },
   ],
   media_also_as: [
-    { subject: 'openlibrary:OL1W', links: [SCREEN], fetched_at: now },
-    { subject: 'tmdb:movie:11', links: [BOOK_LINK], fetched_at: now },
+    { subject: 'openlibrary:OL1W', links: [SCREEN, GAME_LINK], fetched_at: now, version: 2 },
+    { subject: 'tmdb:movie:11', links: [BOOK_LINK, GAME_LINK], fetched_at: now, version: 2 },
+    { subject: 'igdb:7', links: [BOOK_LINK, SCREEN], fetched_at: now, version: 2 },
+    // Stored before games were looked for.
+    { subject: 'tmdb:tv:11', links: [BOOK_LINK], fetched_at: now, version: 1 },
   ],
 };
 
@@ -46,8 +53,15 @@ function fakeAdmin() {
 }
 const neverAsk = () => { throw new Error('a stored answer must not spend a request'); };
 
-Deno.test('formats is read for a movie or show as well as a book', () => {
+const ALL = { formats: true, games: true } as const;
+
+Deno.test('formats and kinds are read for a movie or show as well as a catalog item', () => {
   assertEquals(readAlsoAsSubject({ kind: 'movie', tmdbId: 11, formats: true }), { kind: 'movie', tmdbId: 11, formats: true });
+  assertEquals(readAlsoAsSubject({ kind: 'movie', tmdbId: 11, formats: true, kinds: ['game'] }), { kind: 'movie', tmdbId: 11, ...ALL });
+  assertEquals(readAlsoAsSubject({ kind: 'book', id: BOOK_ID, kinds: ['game', 'opera'] }), { kind: 'book', id: BOOK_ID, games: true });
+  // A kind this function does not know, or not a list: no games.
+  assertEquals(readAlsoAsSubject({ kind: 'book', id: BOOK_ID, kinds: ['opera'] }), { kind: 'book', id: BOOK_ID });
+  assertEquals(readAlsoAsSubject({ kind: 'book', id: BOOK_ID, kinds: 'game' }), { kind: 'book', id: BOOK_ID });
   assertEquals(readAlsoAsSubject({ kind: 'tv', tmdbId: 11 }), { kind: 'tv', tmdbId: 11 });
   assertEquals(readAlsoAsSubject({ kind: 'movie', tmdbId: 0, formats: true }), null);
 });
@@ -81,4 +95,36 @@ Deno.test('a book keeps its audiobook first, then its movies and shows', async (
 Deno.test('an id the catalog does not hold is not found', async () => {
   const answer = await alsoAs(fakeAdmin(), { kind: 'book', id: '55555555-5555-4555-8555-555555555555', formats: true }, neverAsk);
   assertEquals(answer.notFound, true);
+});
+
+Deno.test('an app that can draw games gets them: after a movie\'s books, and after a book\'s movies', async () => {
+  const movie = await alsoAs(fakeAdmin(), { kind: 'movie', tmdbId: 11, ...ALL }, neverAsk);
+  assertEquals(movie.links, [BOOK_LINK, AUDIO_LINK, GAME_LINK]);
+  const book = await alsoAs(fakeAdmin(), { kind: 'book', id: BOOK_ID, ...ALL }, neverAsk);
+  assertEquals(book.links, [AUDIO_LINK, SCREEN, GAME_LINK]);
+  // An audiobook gets what its book has.
+  const audio = await alsoAs(fakeAdmin(), { kind: 'book', id: AUDIO_ID, ...ALL }, neverAsk);
+  assertEquals(audio.links, [BOOK_LINK, SCREEN, GAME_LINK]);
+});
+
+Deno.test('a game gets its book, that book\'s audiobook, and its movies and shows', async () => {
+  const answer = await alsoAs(fakeAdmin(), { kind: 'book', id: GAME_ID, ...ALL }, neverAsk);
+  assertEquals(answer.links, [BOOK_LINK, AUDIO_LINK, SCREEN]);
+});
+
+Deno.test('an answer stored before games is worked out again, and the old links stand in when that is refused', async () => {
+  let asked = 0;
+  const answer = await alsoAs(fakeAdmin(), { kind: 'tv', tmdbId: 11, ...ALL }, () => { asked += 1; return Promise.resolve(false); }, { tmdbKey: 'test-key' });
+  assertEquals(asked, 1);
+  assertEquals(answer, { links: [BOOK_LINK, AUDIO_LINK], failed: [], rateLimited: true });
+});
+
+Deno.test('a game that has to be looked up while IGDB is not set up says so, and asks nobody', async () => {
+  TABLES.media_items.push({ id: '77777777-7777-4777-8777-777777777777', kind: 'game', source: 'igdb', source_id: '8', title: 'Unseen Game', year: 2020, cover_url: null, creators: [] });
+  try {
+    const answer = await alsoAs(fakeAdmin(), { kind: 'book', id: '77777777-7777-4777-8777-777777777777', ...ALL }, neverAsk, { tmdbKey: 'test-key', igdb: null });
+    assertEquals(answer, { links: [], failed: ['game'] });
+  } finally {
+    TABLES.media_items.pop();
+  }
 });

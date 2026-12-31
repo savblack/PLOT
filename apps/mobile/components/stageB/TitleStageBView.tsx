@@ -507,7 +507,7 @@ export function Episodes({ episodes, styles, colors }: Common & { episodes: Epis
 
 export type AlsoAsRow = { key: string; title: string; label: string };
 
-/** The same story in another format (a book, an audiobook). Drawn only when there is one. */
+/** The same story in another format (a book, an audiobook, a game). Drawn only when there is one. */
 export function AlsoAs<Row extends AlsoAsRow>({ links, onOpen, styles }: Pick<Common, 'styles'> & { links: Row[]; onOpen: (link: Row) => void }) {
   return (
     <View style={styles.section}>

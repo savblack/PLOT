@@ -415,16 +415,68 @@ function confirmTmdbLink(claim, body) {
   if (!sameTitle || farYear) return null;
   return { kind: claim.kind, tmdbId: claim.tmdbId, title, year, posterPath: cleanString(body.poster_path) };
 }
+var IGDB_SLUG = /^[a-z0-9]+(?:-+[a-z0-9]+)*$/;
+function wikidataNames(label, aliases) {
+  return [label, ...String(aliases ?? "").split("|")].map(cleanString).filter(Boolean);
+}
+function sameGameName(titles, name) {
+  const wanted = matchKey(name);
+  return Boolean(wanted) && (Array.isArray(titles) ? titles : []).some((t) => matchKey(t) === wanted);
+}
+function wikidataGameClaims(bindings, accept) {
+  const seen = /* @__PURE__ */ new Set();
+  const claims = [];
+  for (const row of Array.isArray(bindings) ? bindings : []) {
+    const slug = String(row?.igdb?.value ?? "");
+    if (slug.length > 120 || !IGDB_SLUG.test(slug) || seen.has(slug)) continue;
+    if (accept && !accept(row)) continue;
+    const titles = wikidataNames(row?.title?.value, row?.aliases?.value);
+    if (!titles.length) continue;
+    seen.add(slug);
+    claims.push({ slug, titles, year: yearFrom(String(row?.first?.value ?? "").slice(0, 4)) });
+  }
+  return claims.sort((a, b) => (b.year ?? 0) - (a.year ?? 0)).slice(0, ALSO_AS_MAX);
+}
+function wikidataRowIsTmdbTitle(row, kind, tmdbId, tmdbBody) {
+  return Boolean(confirmTmdbLink({
+    kind,
+    tmdbId,
+    title: cleanString(row?.subject?.value),
+    year: yearFrom(String(row?.released?.value ?? "").slice(0, 4))
+  }, tmdbBody));
+}
+function confirmIgdbLink(claim, game) {
+  if (!claim || !game || game.slug !== claim.slug || !sameGameName(claim.titles, game.name)) return null;
+  const item = normalizeIgdbGame(game);
+  if (!item) return null;
+  if (claim.year != null && item.year != null && Math.abs(claim.year - item.year) > 1) return null;
+  return item;
+}
+function wikidataGameSources(bindings, name) {
+  const rows = (Array.isArray(bindings) ? bindings : []).filter((row) => sameGameName(wikidataNames(row?.gameTitle?.value, row?.gameAliases?.value), name));
+  const years = /* @__PURE__ */ new Map();
+  for (const row of rows) {
+    const olid = String(row?.olid?.value ?? "");
+    if (!/^OL\d{1,12}W$/.test(olid) || years.has(olid)) continue;
+    years.set(olid, yearFrom(String(row?.first?.value ?? "").slice(0, 4)) ?? 9999);
+  }
+  return {
+    screens: wikidataScreenClaims(rows),
+    olids: [...years.keys()].sort((a, b) => years.get(a) - years.get(b)).slice(0, ALSO_AS_MAX)
+  };
+}
 export {
   ALSO_AS_MAX,
   BOOK_GENRE_MAX,
   DESCRIPTION_MAX,
+  IGDB_SLUG,
   MEDIA_STATUSES,
   MINUTES_PER_PAGE,
   PROGRESS_UNITS,
   STATUS_LABELS,
   anilistDescription,
   bookGenres,
+  confirmIgdbLink,
   confirmTmdbLink,
   coverThumbUrl,
   groupForKind,
@@ -436,8 +488,12 @@ export {
   normalizeIgdbTimeToBeat,
   normalizeOpenLibraryBook,
   openLibraryWorkDescription,
+  sameGameName,
   sameWorkOtherFormat,
   statusLabel,
   wikidataBookWorks,
+  wikidataGameClaims,
+  wikidataGameSources,
+  wikidataRowIsTmdbTitle,
   wikidataScreenClaims
 };
