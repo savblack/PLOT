@@ -287,6 +287,16 @@
   body.classList.toggle('try-enabled', enabled);
   changed();
 
+  /* Coming back with the browser's Back button can restore this page from
+     memory without running the lines above, so the list that was just saved
+     to an account would still be showing. Check again each time it is shown. */
+  window.addEventListener('pageshow', function (event) {
+    if (!event.persisted) return;
+    clearIfSaved();
+    items = load();
+    changed();
+  });
+
   if (window.posthog && typeof window.posthog.onFeatureFlags === 'function') {
     window.posthog.onFeatureFlags(function () {
       var variant = window.posthog.getFeatureFlag(FLAG);
