@@ -51,6 +51,7 @@ spin-off to every title. Recommended: do not.
 - `supabase/migrations/20261231100000_also_as_games.sql`: adds `media_also_as.version` (default 1) and widens the `subject` check to `igdb:<id>` and `anilist:(anime|manga):<id>`. Additive; every old subject still passes. Nothing writes an AniList subject yet.
 - `packages/core/mediaCatalog.js`: `wikidataGameClaims`, `confirmIgdbLink`, `wikidataGameSources`, `wikidataRowIsTmdbTitle`, `sameGameName`, `IGDB_SLUG` (bundle regenerated with `pnpm run media-catalog`).
 - `supabase/functions/_shared/alsoAs.ts`: three new Wikidata queries (games of a book, games of a movie/show, what a game is based on or led to). A game claim is confirmed by asking IGDB for the slug and requiring IGDB's name to be Wikidata's label or an English alias, and the years within one. Stored answers below `ALSO_AS_VERSION` (2) are worked out again. `alsoAs()` takes `{ igdb, tmdbKey }`; `catalog-search/index.ts` passes `igdbForPicks()`.
+- A second agent read the whole diff on 31 Dec 2026 and found nothing blocking. Three of its points were fixed: IGDB being down no longer hides a title's book and movie links (the answer is stored as version 1 and tried again after a day); an answer worked out without IGDB is no longer stored as complete; the migration finds the old `subject` rule by what it checks instead of by an assumed name. Not changed: firing the event on a link that then fails to open (edge cases only), and the trust level (a Wikidata entry that copies both a game's slug and its name could attach a title to it, the same as the book links already live).
 - Request flag `kinds: ['game']`: an app that does not send it never gets a game link (old iPhone builds would draw one as a broken movie link).
 - Core: `loadAlsoAs` accepts a game and sends the flag; `useMediaItem` loads links for games; `alsoAsInCatalog` decides which page a link opens. Both apps' book/game pages use it.
 
@@ -61,7 +62,7 @@ Seen working against the real sources on 31 Dec 2026 (a local script running `al
 - `pnpm run test:unit`: all pass except `scripts/tests/titlePageIndexWrite.test.mjs`, which starts a local Postgres and is blocked by this session's sandbox (shared memory). Unrelated to this change; CI runs it.
 - `pnpm run check`: pass (0 errors; the 127 lint warnings are the existing backlog).
 - `pnpm --filter @plot/mobile run typecheck`: pass. `pnpm run copy:check`: pass.
-- `pnpm run edge:check`: type check and the 506 `_shared` tests pass; its lint step could not write `/tmp/edge-lint.out` in the sandbox, so `deno lint` was run directly and is clean.
+- `pnpm run edge:check`: type check and the 507 `_shared` tests pass; its lint step could not write `/tmp/edge-lint.out` in the sandbox, so `deno lint` was run directly and is clean.
 - `pnpm run migrations:check`, `pnpm run migrations:contract`: pass. The migration was applied twice to a throwaway local Postgres 17 holding the original table and two old rows: old rows keep version 1, new subjects insert, a bad one is refused.
 - **Not done:** `pnpm run db:migration-test` (it restores a copy of production; CI runs it on the ready pull request with scrubbed data). `database.types.ts` not regenerated: it is read from production, which does not have the column until this merges.
 - **Not done:** nobody has seen it running in the app. No browser or simulator run, and the changed function is not deployed anywhere.
@@ -80,7 +81,8 @@ Seen working against the real sources on 31 Dec 2026 (a local script running `al
 
 ## Risks
 
-- Every stored answer is worked out again once after this ships (the version bump), so the first open of each book page costs a lookup again.
+- Every stored answer older than a day is worked out again once after this ships (the version bump), so the first open of each book page costs a lookup again.
+- If the function is ever rolled back to the build before this one after version 2 answers exist, that old build would hand stored game links to old iPhone builds, which cannot draw them. Roll forward instead.
 - A game page listing a whole series: a game based on a book series links to each book in it (up to 8), as a show already does.
 - A movie or show page opened for the first time now spends two Wikidata requests, one TMDB request and at most one IGDB request (answer stored 30 days) and one of the shared 120-a-minute catalog allowance. Movie pages are opened far more often than book pages.
 - Merging touches `supabase/functions/`, so `supabase-deploy.yml` redeploys `catalog-search` and the functions that bundle `importEngine.generated.js`. Watch that run.

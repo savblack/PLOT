@@ -31,7 +31,9 @@ const TABLES: Record<string, Record<string, unknown>[]> = {
     { subject: 'tmdb:movie:11', links: [BOOK_LINK, GAME_LINK], fetched_at: now, version: 2 },
     { subject: 'igdb:7', links: [BOOK_LINK, SCREEN], fetched_at: now, version: 2 },
     // Stored before games were looked for.
-    { subject: 'tmdb:tv:11', links: [BOOK_LINK], fetched_at: now, version: 1 },
+    { subject: 'tmdb:tv:11', links: [BOOK_LINK], fetched_at: new Date(Date.now() - 2 * 86_400_000).toISOString(), version: 1 },
+    // Worked out an hour ago while IGDB could not be asked.
+    { subject: 'tmdb:tv:12', links: [BOOK_LINK], fetched_at: new Date(Date.now() - 3_600_000).toISOString(), version: 1 },
   ],
 };
 
@@ -112,11 +114,16 @@ Deno.test('a game gets its book, that book\'s audiobook, and its movies and show
   assertEquals(answer.links, [BOOK_LINK, AUDIO_LINK, SCREEN]);
 });
 
-Deno.test('an answer stored before games is worked out again, and the old links stand in when that is refused', async () => {
+Deno.test('an answer stored before games is worked out again after a day, and the old links stand in when that is refused', async () => {
   let asked = 0;
   const answer = await alsoAs(fakeAdmin(), { kind: 'tv', tmdbId: 11, ...ALL }, () => { asked += 1; return Promise.resolve(false); }, { tmdbKey: 'test-key' });
   assertEquals(asked, 1);
   assertEquals(answer, { links: [BOOK_LINK, AUDIO_LINK], failed: [], rateLimited: true });
+});
+
+Deno.test('an answer without its games is kept for a day before it is tried again', async () => {
+  const answer = await alsoAs(fakeAdmin(), { kind: 'tv', tmdbId: 12, ...ALL }, neverAsk, { tmdbKey: 'test-key' });
+  assertEquals(answer, { links: [BOOK_LINK, AUDIO_LINK], failed: [] });
 });
 
 Deno.test('a game that has to be looked up while IGDB is not set up says so, and asks nobody', async () => {

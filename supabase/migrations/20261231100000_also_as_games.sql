@@ -4,8 +4,9 @@
 --
 -- 1. `version` says what an answer holds. Answers stored so far know only
 --    books, movies and shows, and get 1. catalog-search writes 2 once it also
---    looks for games, and works out again any answer below that, or a title
---    looked up last week would show no game for a month.
+--    looks for games. An answer below that is worked out again after a day
+--    rather than a month, or a title looked up last week would show no game
+--    for weeks. One worked out while the games source was down also gets 1.
 --
 -- 2. `subject` may also name a game ('igdb:1942', IGDB's own number for it)
 --    or an AniList title ('anilist:anime:30', 'anilist:manga:30'; AniList
@@ -19,8 +20,22 @@
 alter table public.media_also_as
   add column if not exists version smallint not null default 1;
 
-alter table public.media_also_as
-  drop constraint if exists media_also_as_subject_check;
+-- The old rule was written without a name, so it is found by what it checks
+-- rather than by the name Postgres is expected to have given it. Leaving it
+-- behind would refuse every game answer.
+do $$
+declare
+  old_rule record;
+begin
+  for old_rule in
+    select conname from pg_constraint
+     where conrelid = 'public.media_also_as'::regclass
+       and contype = 'c'
+       and pg_get_constraintdef(oid) like '%subject ~%'
+  loop
+    execute format('alter table public.media_also_as drop constraint %I', old_rule.conname);
+  end loop;
+end $$;
 
 alter table public.media_also_as
   add constraint media_also_as_subject_check

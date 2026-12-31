@@ -59,6 +59,9 @@ const ALSO_AS_TTL_DAYS = 30;
 // What a stored answer holds. 2 added games (20261231100000): an answer
 // stored before that is worked out again, or it would lack them for a month.
 const ALSO_AS_VERSION = 2;
+// An answer below that version (stored before games, or worked out while IGDB
+// could not be asked) is kept this long, then tried again for its games.
+const OLDER_ANSWER_TTL_DAYS = 1;
 const TIMEOUT_MS = 8000;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -149,7 +152,7 @@ const gamesOfBookQuery = (olid: string) => `SELECT ?game (SAMPLE(?label) AS ?tit
 // can be checked against TMDB's record (wikidataRowIsTmdbTitle).
 const gamesOfScreenQuery = (kind: 'movie' | 'tv', tmdbId: number) => `SELECT ?game (SAMPLE(?label) AS ?title) (GROUP_CONCAT(DISTINCT ?alias; separator="|") AS ?aliases) (SAMPLE(?slug) AS ?igdb) (MIN(?date) AS ?first) (SAMPLE(?xl) AS ?subject) (MIN(?shown) AS ?released) WHERE {
   ?x wdt:${kind === 'movie' ? 'P4947' : 'P4983'} "${tmdbId}".
-  { ?game wdt:P144 ?x } UNION { ?x wdt:P144 ?game }
+  { ?game wdt:P144 ?x } UNION { ?x wdt:P144 ?game } UNION { ?x wdt:P179 ?series. ?game wdt:P144 ?series }
   ?game wdt:P5794 ?slug.
   ${GAME_NAMES}
   OPTIONAL { ?x rdfs:label ?xl FILTER(LANG(?xl) IN ("en", "mul")) }
@@ -244,42 +247,65 @@ async function gameLinks(admin: any, igdb: NonNullable<Igdb>, claims: any[]) {
   return cached.map((i: Item) => ({ kind: 'game', id: i.id, title: i.title, year: i.year, coverUrl: i.coverUrl, creators: i.creators }));
 }
 
+/**
+ * What a lookup found. `games` is false when the games could not be worked
+ * out (IGDB is not set up, or did not answer): the other links are still
+ * good, and the answer is stored as one that does not know its games yet.
+ */
+type Found = { links: unknown[]; games: boolean };
+
+/**
+ * The games for a title, or null when they could not be worked out. Games are
+ * an extra here: IGDB being down must not take a book's movies with it.
+ */
+// deno-lint-ignore no-explicit-any
+async function gamesOrNull(igdb: Igdb, find: (igdb: NonNullable<Igdb>) => Promise<any[]>): Promise<any[] | null> {
+  if (!igdb) return null;
+  try {
+    return await find(igdb);
+  } catch (reason) {
+    reportError('catalog-search', '[catalog-search] also-as games lookup failed', String(reason));
+    return null;
+  }
+}
+
 /** A book's movies and shows (newest first), then the games made from it. */
 // deno-lint-ignore no-explicit-any
-async function linksOfBook(admin: any, olid: string, tmdbKey: string, igdb: Igdb) {
+async function linksOfBook(admin: any, olid: string, tmdbKey: string, igdb: Igdb): Promise<Found> {
   const [screens, games] = await Promise.all([
     wikidata(screenQuery(olid)).then((rows) => confirmedScreens(wikidataScreenClaims(rows), tmdbKey)),
-    igdb ? wikidata(gamesOfBookQuery(olid)).then((rows) => gameLinks(admin, igdb, wikidataGameClaims(rows))) : [],
+    gamesOrNull(igdb, async (asked) => gameLinks(admin, asked, wikidataGameClaims(await wikidata(gamesOfBookQuery(olid))))),
   ]);
-  return [...screens, ...games];
+  return { links: [...screens, ...(games ?? [])], games: games !== null };
 }
 
 /** The books behind a movie or show (oldest first), then its games. */
 // deno-lint-ignore no-explicit-any
-async function linksOfScreen(admin: any, kind: 'movie' | 'tv', tmdbId: number, tmdbKey: string, igdb: Igdb) {
+async function linksOfScreen(admin: any, kind: 'movie' | 'tv', tmdbId: number, tmdbKey: string, igdb: Igdb): Promise<Found> {
   const [bookRows, gameRows] = await Promise.all([
     wikidata(bookQuery(kind, tmdbId)),
-    igdb ? wikidata(gamesOfScreenQuery(kind, tmdbId)) : [],
+    gamesOrNull(igdb, () => wikidata(gamesOfScreenQuery(kind, tmdbId))),
   ]);
-  if (!bookRows.length && !gameRows.length) return [];
+  if (!bookRows.length && !gameRows?.length) return { links: [], games: gameRows !== null };
   const body = await tmdbTitle(kind, tmdbId, tmdbKey);
   const [books, games] = await Promise.all([
     booksFor(admin, wikidataBookWorks(bookRows, kind, tmdbId, body)),
-    // deno-lint-ignore no-explicit-any
-    igdb ? gameLinks(admin, igdb, wikidataGameClaims(gameRows, (row: any) => wikidataRowIsTmdbTitle(row, kind, tmdbId, body))) : [],
+    gameRows === null ? null : gamesOrNull(igdb, (asked) =>
+      // deno-lint-ignore no-explicit-any
+      gameLinks(admin, asked, wikidataGameClaims(gameRows, (row: any) => wikidataRowIsTmdbTitle(row, kind, tmdbId, body)))),
   ]);
-  return [...books, ...games];
+  return { links: [...books, ...(games ?? [])], games: games !== null };
 }
 
 /** What a game is based on and what was made from it: books (oldest first), then movies and shows. */
 // deno-lint-ignore no-explicit-any
-async function linksOfGame(admin: any, igdbId: string, tmdbKey: string, igdb: NonNullable<Igdb>) {
+async function linksOfGame(admin: any, igdbId: string, tmdbKey: string, igdb: NonNullable<Igdb>): Promise<Found> {
   const [game] = await igdb.ask(`fields name,slug; where id = ${igdbId}; limit 1;`);
   const slug = String(game?.slug ?? '');
-  if (slug.length > 120 || !IGDB_SLUG.test(slug)) return [];
+  if (slug.length > 120 || !IGDB_SLUG.test(slug)) return { links: [], games: true };
   const { screens, olids } = wikidataGameSources(await wikidata(gameSourcesQuery(slug)), game.name);
   const [books, shown] = await Promise.all([booksFor(admin, olids), confirmedScreens(screens, tmdbKey)]);
-  return [...books, ...shown];
+  return { links: [...books, ...shown], games: true };
 }
 
 export type AlsoAsAnswer = { links: unknown[]; failed: string[]; rateLimited?: boolean; notFound?: boolean };
@@ -407,8 +433,8 @@ async function storedLinks(admin: any, subject: AlsoAsSubject, admit: () => Prom
     return { links: [], failed: ['catalog'] };
   }
   const fetchedAt = stored?.fetched_at ? new Date(stored.fetched_at).getTime() : 0;
-  const current = Number(stored?.version) >= ALSO_AS_VERSION;
-  if (current && Date.now() - fetchedAt < ALSO_AS_TTL_DAYS * 86_400_000) {
+  const keptDays = Number(stored?.version) >= ALSO_AS_VERSION ? ALSO_AS_TTL_DAYS : OLDER_ANSWER_TTL_DAYS;
+  if (stored && Date.now() - fetchedAt < keptDays * 86_400_000) {
     return { links: Array.isArray(stored.links) ? stored.links : [], failed: [] };
   }
   const old = Array.isArray(stored?.links) ? stored.links : [];
@@ -419,17 +445,19 @@ async function storedLinks(admin: any, subject: AlsoAsSubject, admit: () => Prom
   if (igdbId && !igdb) return { links: old, failed: ['game'] };
   if (!(await admit())) return { links: old, failed: [], rateLimited: true };
 
-  let links: unknown[];
+  let found: Found;
   try {
-    if (igdbId) links = await linksOfGame(admin, igdbId, tmdbKey, igdb!);
-    else if (subject.kind === 'book') links = await linksOfBook(admin, olid, tmdbKey, igdb);
-    else links = await linksOfScreen(admin, subject.kind, subject.tmdbId, tmdbKey, igdb);
+    if (igdbId) found = await linksOfGame(admin, igdbId, tmdbKey, igdb!);
+    else if (subject.kind === 'book') found = await linksOfBook(admin, olid, tmdbKey, igdb);
+    else found = await linksOfScreen(admin, subject.kind, subject.tmdbId, tmdbKey, igdb);
   } catch (reason) {
     reportError('catalog-search', '[catalog-search] also-as lookup failed', String(reason));
     return { links: old, failed: ['links'] };
   }
+  const { links } = found;
+  // Without its games the answer is stored as an older one, and tried again sooner.
   const { error: writeError } = await admin.from('media_also_as')
-    .upsert({ subject: key, links, fetched_at: new Date().toISOString(), version: ALSO_AS_VERSION }, { onConflict: 'subject' });
+    .upsert({ subject: key, links, fetched_at: new Date().toISOString(), version: found.games ? ALSO_AS_VERSION : 1 }, { onConflict: 'subject' });
   // The answer is still good; it just will be looked up again next time.
   if (writeError) reportError('catalog-search', '[catalog-search] also-as write failed', writeError.message);
   return { links, failed: [] };
