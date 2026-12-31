@@ -4,7 +4,7 @@
    On for everyone since 2026-12-13 (it shipped behind a flag earlier that
    day and was never A/B tested). The page still ships both heroes and
    body.try-enabled shows this one, so if this file fails to load the old
-   "Start tracking" form is what is left, and it still works.
+   sign-up form ("Create a free account") is what is left, and it still works.
 
    Off switch: a PostHog flag homepage_try_before_signup that answers "off"
    puts the old hero back, for everyone PostHog reaches, without a deploy. No

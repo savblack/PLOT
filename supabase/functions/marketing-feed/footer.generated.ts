@@ -253,8 +253,12 @@ export const FOOTER_CSS = `
   .footer-wordmark { margin-top: 1.5rem; }
 }
 @media (pointer: coarse) {
-  .footer-links a { display: inline-flex; align-items: center; min-height: 36px; }
+  /* 44px-tall tap targets on touch screens, for the page links and for
+     Privacy, Terms and Analytics preferences beside the copyright. */
+  .footer-links a,
+  .footer-copy a { display: inline-flex; align-items: center; min-height: 44px; }
   .footer-links { row-gap: 0; }
+  .footer-copy { row-gap: 0; align-items: center; }
 }
 @media (prefers-reduced-motion: reduce) {
   .footer-cta, .footer-wordmark svg, .footer-foil, .site-footer .footer-cta::after { transition: none; }
