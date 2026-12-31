@@ -115,6 +115,8 @@ function json(body: unknown, origin: string | null, status = 200) {
 
 const LIMIT = 10;
 const TIMEOUT_MS = 5000;
+// A search slower than this logs how long each step took.
+const SLOW_SEARCH_MS = 3000;
 const KINDS = ['book', 'audiobook', 'game', 'anime', 'manga'] as const;
 type Kind = typeof KINDS[number];
 
@@ -379,9 +381,22 @@ Deno.serve(async (req) => {
     if (!kinds.length) return json({ error: 'Invalid kinds' }, origin, 400);
   }
 
+  // Where a slow search spent its time, in milliseconds per step. Written to
+  // the log only (see the end of the search), never sent to the app.
+  const startedAt = Date.now();
+  const steps: Record<string, number> = {};
+  const timed = async <T>(step: string, work: () => Promise<T>): Promise<T> => {
+    const from = Date.now();
+    try {
+      return await work();
+    } finally {
+      steps[step] = Date.now() - from;
+    }
+  };
+
   const admin = adminClient();
   const jwt = (req.headers.get('Authorization') ?? '').replace(/^Bearer\s+/i, '');
-  const { data: userData, error: userError } = await admin.auth.getUser(jwt);
+  const { data: userData, error: userError } = await timed('signin', () => admin.auth.getUser(jwt));
   if (userError || !userData?.user) return json({ error: 'Sign in to search' }, origin, 401);
 
   // Counted before any provider request. An unreadable count refuses the
@@ -400,19 +415,22 @@ Deno.serve(async (req) => {
     return notFound ? json({ error: 'Not found' }, origin, 404) : json(answer, origin);
   }
   if (picksFor) return json(await collectPicks(picksFor, picksSources(admin, admit, igdbForPicks())), origin);
-  if (!(await admit())) {
+  if (!(await timed('quota', admit))) {
     return json({ results: [], failed: [], rateLimited: true, ...(isbnMode ? { matches: {} } : {}) }, origin);
   }
 
   const searches: Record<Kind, () => Promise<Item[]>> = {
     book: () => (isbnMode ? lookupIsbns(isbns) : searchBooks(q)),
     // Covers are copied to Plot's bucket before anything is stored or sent.
-    audiobook: async () => hostCovers(admin, await searchAudiobooks(q), 'catalog-search'),
+    audiobook: async () => {
+      const found = await searchAudiobooks(q);
+      return timed('covers', () => hostCovers(admin, found, 'catalog-search'));
+    },
     game: () => searchGames(q),
     anime: () => searchAnilist('anime', q),
     manga: () => searchAnilist('manga', q),
   };
-  const settled = await Promise.allSettled(kinds.map((k) => searches[k]()));
+  const settled = await Promise.allSettled(kinds.map((k) => timed(k, searches[k])));
   const failed: string[] = [];
   let items: Item[] = [];
   settled.forEach((outcome, index) => {
@@ -424,7 +442,15 @@ Deno.serve(async (req) => {
     }
   });
 
-  const cached = await cacheItems(admin, items, 'catalog-search');
+  const cached = await timed('save', () => cacheItems(admin, items, 'catalog-search'));
+  // A search should answer in a second or two. One that took SLOW_SEARCH_MS
+  // says which step it waited on: each source (`audiobook` includes `covers`),
+  // then saving. No search text and no account is written.
+  const total = Date.now() - startedAt;
+  if (total >= SLOW_SEARCH_MS) {
+    const parts = Object.entries(steps).map(([step, ms]) => `${step}=${ms}`).join(' ');
+    console.warn(`[catalog-search] slow search total=${total} ${parts} items=${items.length} failed=${failed.join(',') || 'none'}`);
+  }
   if (!isbnMode) return json({ results: cached, failed }, origin);
 
   // Without catalog ids nothing can be matched. Say the lookup failed, so the
