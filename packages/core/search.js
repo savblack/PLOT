@@ -609,6 +609,10 @@ const SCREEN_POPULARITY_CEILING = 200;
 const REACH_FLOOR = 0.15;
 /** A title whose name does not match at all keeps this much of its reach. */
 const NO_MATCH_WEIGHT = 0.35;
+/** titleMatchScore from here up means the whole name was typed (give or take "the"). */
+const WHOLE_NAME_SCORE = 90;
+/** What a whole-name match ranks at least: just above the best a name that does not match can reach. */
+const WHOLE_NAME_RANK = NO_MATCH_WEIGHT + 0.01;
 
 const logShare = (count, ceiling) => {
   const n = Number(count);
@@ -646,13 +650,21 @@ export function resultReach(kind, data = {}) {
 /**
  * One number for "is this what they meant": how well the name answers what
  * was typed, scaled by how well known the result is among its own kind.
+ *
+ * One exception to the scaling: a result whose whole name was typed never
+ * ranks below one whose name does not match at all, however famous that one
+ * is. "citizen kim" put the book Citizen Kim, which nobody has shelved yet,
+ * eighth, under seven well-known movies and shows that only share the word
+ * "Kim" (Savannah, 31 Dec 2026). A well-known result whose name partly
+ * matches can still lead a little-known exact one.
  * @param {number} match titleMatchScore, 0 to 100.
  * @param {number} reach resultReach, 0 to 1.
  * @returns {number}
  */
 export function resultRank(match, reach) {
   const weight = NO_MATCH_WEIGHT + (1 - NO_MATCH_WEIGHT) * (Math.max(0, Math.min(100, match)) / 100);
-  return weight * (REACH_FLOOR + (1 - REACH_FLOOR) * reach);
+  const rank = weight * (REACH_FLOOR + (1 - REACH_FLOOR) * reach);
+  return match >= WHOLE_NAME_SCORE ? Math.max(rank, WHOLE_NAME_RANK) : rank;
 }
 
 
