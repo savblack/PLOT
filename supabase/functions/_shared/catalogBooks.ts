@@ -288,9 +288,12 @@ export async function cacheItems(admin: any, items: Item[], caller: string): Pro
   // For Hardcover only a cover in Plot's bucket is written here: anything else
   // (none, or the sealed address of one not copied yet) is left out, so this
   // never replaces a stored cover. A row that is new gets its sealed address
-  // from hostCovers (catalogHardcover.ts), which only ever creates rows.
-  const noCover = (r: typeof rows[number]) => r.source === 'hardcover'
-    && !(typeof r.cover_url === 'string' && r.cover_url.includes('/storage/v1/object/public/catalog-covers/'));
+  // from hostCovers (catalogHardcover.ts), which only ever creates rows. A
+  // book whose cover was borrowed from Hardcover (fillFromHardcover) carries
+  // a sealed address until the copy lands, and is left out the same way.
+  const inBucket = (r: typeof rows[number]) => typeof r.cover_url === 'string' && r.cover_url.includes('/storage/v1/object/public/catalog-covers/');
+  const sealed = (r: typeof rows[number]) => typeof r.cover_url === 'string' && r.cover_url.includes('/functions/v1/catalog-cover?');
+  const noCover = (r: typeof rows[number]) => (r.source === 'hardcover' && !inBucket(r)) || sealed(r);
   // deno-lint-ignore no-explicit-any
   const data: any[] = [];
   await Promise.all([[false, false], [true, false], [false, true], [true, true]].map(async ([withoutDescription, withoutCover]) => {
