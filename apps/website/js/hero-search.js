@@ -122,7 +122,14 @@
     search(q).then(function (results) {
       if (mine === seq) render(results);
     }).catch(function () {
-      if (mine === seq) close();
+      if (mine !== seq) return;
+      // The search itself failed (offline, or the proxy is down). Say so,
+      // so an empty box is not mistaken for "no such title".
+      items = [];
+      list.innerHTML = '<li class="hero-result-empty" role="presentation">Search isn’t working right now. Try again in a moment.</li>';
+      list.hidden = false;
+      input.setAttribute('aria-expanded', 'true');
+      active = -1;
     });
   }
 

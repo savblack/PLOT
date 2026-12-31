@@ -112,7 +112,7 @@ export const PREMIUM = {
   tiles: [
     { title: 'Make as many lists as you like.', body: 'Your first five lists are free, including smart lists. Premium removes the limit.' },
   ],
-  price: '$2/mo billed yearly, 4 months free.',
+  price: '$2/mo, billed $24 yearly. 4 months free.',
   alsoLabel: 'Also in Premium',
   also: 'all your media together and release dates in your calendar app.',
 };

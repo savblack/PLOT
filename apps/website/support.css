@@ -21,6 +21,9 @@ h2 { font-size: 2rem; line-height: 1.15; }
 .contact-panel .btn { margin-top: 1.5rem; min-height: 44px; white-space: nowrap; }
 .help-section { margin: 2rem 0 3rem; }
 .help-section > h2 { margin-bottom: 1.5rem; scroll-margin-top: 100px; }
+/* Straight to the three urgent answers, for someone who is locked out or needs a person removed. */
+.help-jump { margin: -0.75rem 0 1.5rem; color: var(--text-secondary); }
+.help-section .faq-item { scroll-margin-top: 100px; }
 .faq-list { display: grid; grid-template-columns: 1fr 1fr; column-gap: 3rem; }
 .faq-item { padding: 1.25rem 0; border-top: 1px solid var(--rule); }
 .faq-item dt { font-weight: 600; font-size: 1.143rem; margin-bottom: .5rem; }

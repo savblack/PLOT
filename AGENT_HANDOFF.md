@@ -48,5 +48,9 @@ Annotations left in Figma, each needs Savannah:
 
 - Draft pull request: https://github.com/savblack/PLOT/pull/2216 (Savannah said yes to opening it; no approval to merge).
 - With her yes, removed the TV page (170:274), Privacy (172:596) and What's On (174:408) notes in Figma. The live feed is newest first (`marketing-feed` orders by `scheduled_for` descending). The "Also as" tiles note (226:693) stays until there is cover art.
-- New: a second review pass has added 48 new notes to the Figma Website page since 30 Dec (none written by this agent). Not started. Savannah has been asked whether to work through them.
-- Next action: wait for her answer on the new notes; before merge run `gh pr ready 2216` once and remove this file in the last push.
+- Savannah ran a second review that added 48 notes to the Figma Website page, and asked for them to be worked through. Done: 33 removed (already true on the live site, or fixed below), 16 left.
+- Site fixes from that pass: homepage Premium line shows the $24 yearly charge; pricing says what happens after the 14 days beside the plan buttons, and its comparison ticks read "Included" to screen readers; About overview names the free choice; Support links say "Community Standards", has jump links to the three urgent answers and linked email fallbacks; Community has jump links to Reporting and Blocking; email addresses on Community, Privacy and Terms are links (no wording changed); homepage search says so when the search itself fails; the analytics on/off status is announced.
+- Checks: `pnpm run check`, `csp:check`, `footer:check`, `copy:check` pass. Browser: pricing at 320px in both billing states (no sideways scroll), support jump links, homepage price line.
+- Notes left in Figma (16): two ask for design documentation (163:108, 163:116); seven are about concept pages that are not built (226:580, 226:686, 226:693, 226:783, 532:921, 226:812, 533:914); the rest need a decision or a test on real accounts and devices (171:240, 300:779, 300:830, 301:661, 327:702, 328:685, 328:766).
+- Open question for Savannah: does "Go Premium" start the same no-card 14 days as "Start tracking"? The pricing note asked the page to say so; left unsaid because it was not verified.
+- Next action: before merge run `gh pr ready 2216` once and remove this file in the last push.

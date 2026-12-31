@@ -29,6 +29,8 @@
 
   var status = document.createElement('p');
   status.className = 'analytics-choice-status';
+  // Read out after the button is pressed, so the change is not silent.
+  status.setAttribute('role', 'status');
   var button = document.createElement('button');
   button.type = 'button';
 
