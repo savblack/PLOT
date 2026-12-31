@@ -26,6 +26,7 @@
 import { createLoadingCache } from './ttlCache.ts';
 import { reportError } from './posthogLog.ts';
 import { studyAid, userAgent } from './catalogBooks.ts';
+import { serviceKey } from './serviceKey.ts';
 // @ts-ignore generated JS bundle, no types
 import { hardcoverAudioDetail, normalizeHardcoverAudiobook } from './mediaCatalog.generated.js';
 
@@ -266,12 +267,11 @@ async function readCapped(res: Response, max: number): Promise<Uint8Array | null
 }
 
 /**
- * Copies one cover into Plot's bucket and returns Plot's address for it, or
- * null when it cannot be copied (not Hardcover's host, not a JPEG, PNG or
- * WebP, too large, or the download or upload failed). Never throws.
+ * Downloads one cover from Hardcover, or null when it cannot be used (not
+ * Hardcover's host, not a JPEG, PNG or WebP, too large, or the download
+ * failed). Never throws.
  */
-// deno-lint-ignore no-explicit-any
-async function copyCover(admin: any, sourceId: string, source: unknown, caller: string): Promise<string | null> {
+export async function downloadCover(source: unknown, caller: string): Promise<{ bytes: Uint8Array; type: string; ext: string } | null> {
   const url = hardcoverImageUrl(source);
   if (!url) {
     // Seen live on assets.hardcover.app. If Hardcover moves its images, every
@@ -282,7 +282,6 @@ async function copyCover(admin: any, sourceId: string, source: unknown, caller: 
     reportError(caller, `[${caller}] cover not on a Hardcover host`, host);
     return null;
   }
-  if (!HARDCOVER_ID.test(sourceId)) return null;
   try {
     // No redirects: a redirect could point anywhere, and only the checked host is trusted.
     const res = await fetch(url, { headers: { 'User-Agent': userAgent() }, redirect: 'error', signal: AbortSignal.timeout(COVER_TIMEOUT_MS) });
@@ -297,17 +296,148 @@ async function copyCover(admin: any, sourceId: string, source: unknown, caller: 
       return null;
     }
     const bytes = await readCapped(res, COVER_MAX_BYTES);
-    if (!bytes?.byteLength) return null;
-    const path = `hardcover/${sourceId}.${ext}`;
+    return bytes?.byteLength ? { bytes, type, ext } : null;
+  } catch {
+    // Too slow or unreachable.
+    return null;
+  }
+}
+
+/**
+ * Copies one cover into Plot's bucket and returns Plot's address for it, or
+ * null when it cannot be copied (see downloadCover, or the upload failed).
+ * Never throws.
+ */
+// deno-lint-ignore no-explicit-any
+async function copyCover(admin: any, sourceId: string, source: unknown, caller: string): Promise<string | null> {
+  if (!HARDCOVER_ID.test(sourceId)) return null;
+  const cover = await downloadCover(source, caller);
+  if (!cover) return null;
+  try {
+    const path = `hardcover/${sourceId}.${cover.ext}`;
     const { error } = await admin.storage.from(COVER_BUCKET)
-      .upload(path, bytes, { contentType: type, upsert: true, cacheControl: '31536000' });
+      .upload(path, cover.bytes, { contentType: cover.type, upsert: true, cacheControl: '31536000' });
     if (error) {
       reportError(caller, `[${caller}] cover upload failed`, error.message);
       return null;
     }
     return admin.storage.from(COVER_BUCKET).getPublicUrl(path).data?.publicUrl ?? null;
   } catch {
-    // Too slow or unreachable: the item goes out without a cover and the next search tries again.
+    // The next search tries again.
+    return null;
+  }
+}
+
+/** Whether an address is a cover in Plot's own bucket: the only kind the catalog stores for Hardcover. */
+export function plotCoverAddress(value: unknown): value is string {
+  return typeof value === 'string' && value.includes(`/storage/v1/object/public/${COVER_BUCKET}/`);
+}
+
+/*
+ * A cover Plot does not hold yet, shown anyway.
+ *
+ * The first search for an audiobook used to show it with no cover, because the
+ * copy is made after the answer (Savannah, 31 Dec 2026: that is not good
+ * enough). So such an item's cover is an address on Plot's own catalog-cover
+ * function, which downloads the image from Hardcover when the app asks for it
+ * and sends it on. The app never sees or contacts Hardcover: the address
+ * carries Hardcover's, sealed with a key only these functions hold, so the
+ * function fetches only what a search handed out and cannot be pointed at
+ * anything else. It stops working after COVER_TOKEN_DAYS; by then the copy is
+ * in the bucket and searches hand out that address instead. Nothing stores
+ * the sealed address: the catalog keeps bucket addresses only (cacheItems).
+ */
+const COVER_TOKEN_DAYS = 7;
+const DAY_MS = 24 * 60 * 60 * 1000;
+const bytesOf = (text: string) => new TextEncoder().encode(text);
+const toBase64Url = (bytes: Uint8Array) => btoa(String.fromCharCode(...bytes)).replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/, '');
+function fromBase64Url(text: string): Uint8Array | null {
+  if (!/^[A-Za-z0-9_-]+$/.test(text)) return null;
+  try {
+    return Uint8Array.from(atob(text.replaceAll('-', '+').replaceAll('_', '/')), (c) => c.charCodeAt(0));
+  } catch {
+    return null;
+  }
+}
+
+/** Where this project's functions live and what to seal with. Read from the environment unless a test sets them. */
+let sealing: { base: string; secret: string } | null = null;
+/** For tests: seal with these instead of the environment; null goes back to it. */
+export function sealCoversWith(settings: { base: string; secret: string } | null) {
+  sealing = settings;
+}
+function sealingSettings(): { base: string; secret: string } {
+  if (sealing) return sealing;
+  try {
+    return { base: Deno.env.get('SUPABASE_URL') ?? '', secret: serviceKey() };
+  } catch {
+    // No access to the environment: nothing to seal with.
+    return { base: '', secret: '' };
+  }
+}
+
+let sealKeys: { secret: string; keys: Promise<{ aes: CryptoKey; mac: CryptoKey }> } | null = null;
+/** The sealing keys, derived from the service key so no new secret is needed. Null without one. */
+function keysForCovers() {
+  const { secret } = sealingSettings();
+  if (!secret) return null;
+  if (sealKeys?.secret !== secret) {
+    const derive = (label: string) => crypto.subtle.digest('SHA-256', bytesOf(`plot catalog-cover ${label}:${secret}`));
+    sealKeys = {
+      secret,
+      keys: (async () => ({
+        aes: await crypto.subtle.importKey('raw', await derive('seal'), 'AES-GCM', false, ['encrypt', 'decrypt']),
+        mac: await crypto.subtle.importKey('raw', await derive('nonce'), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']),
+      }))(),
+    };
+  }
+  return sealKeys.keys;
+}
+
+/**
+ * Plot's address for a cover it does not hold yet, or null when there is
+ * nothing to seal with or the source is not Hardcover's. The same cover on the
+ * same day gets the same address, so an app's image cache is used.
+ */
+export async function pendingCoverAddress(sourceId: string, source: unknown, now = Date.now()): Promise<string | null> {
+  const { base } = sealingSettings();
+  const keys = keysForCovers();
+  const url = hardcoverImageUrl(source);
+  if (!base || !keys || !url || !HARDCOVER_ID.test(sourceId)) return null;
+  try {
+    const { aes, mac } = await keys;
+    const plain = bytesOf(JSON.stringify({ i: sourceId, u: url.href, d: Math.floor(now / DAY_MS) }));
+    // The nonce comes from the contents, so equal contents seal the same way
+    // and no nonce is ever used for two different ones.
+    const nonce = new Uint8Array(await crypto.subtle.sign('HMAC', mac, plain)).slice(0, 12);
+    const sealed = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv: nonce }, aes, plain));
+    const token = new Uint8Array(nonce.length + sealed.length);
+    token.set(nonce);
+    token.set(sealed, nonce.length);
+    return `${base.replace(/\/+$/, '')}/functions/v1/catalog-cover?c=${toBase64Url(token)}`;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * What a sealed cover address stands for, or null when it was not made here,
+ * was altered, is older than COVER_TOKEN_DAYS, or does not name one of
+ * Hardcover's image hosts.
+ */
+export async function openPendingCover(token: string, now = Date.now()): Promise<{ sourceId: string; source: string } | null> {
+  const keys = keysForCovers();
+  const raw = token.length <= 2048 ? fromBase64Url(token) : null;
+  if (!keys || !raw || raw.length < 12 + 16) return null;
+  try {
+    const { aes } = await keys;
+    const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: raw.slice(0, 12) }, aes, raw.slice(12));
+    const { i, u, d } = JSON.parse(new TextDecoder().decode(plain));
+    const age = Math.floor(now / DAY_MS) - Number(d);
+    if (typeof i !== 'string' || !HARDCOVER_ID.test(i) || !hardcoverImageUrl(u)) return null;
+    if (!Number.isInteger(age) || age < 0 || age > COVER_TOKEN_DAYS) return null;
+    return { sourceId: i, source: u };
+  } catch {
     return null;
   }
 }
@@ -373,12 +503,13 @@ export function coversSettled(): Promise<void> {
 }
 
 /**
- * Gives every Hardcover item the cover Plot serves itself, when it holds one,
- * and removes `sourceCoverUrl` so Hardcover's address is never stored or sent
- * to an app. An item the catalog already has a cover for keeps it (one read,
- * no download). One it has none for goes out with no cover this time, and
- * the copy is made after the answer (copyLater), so the next search shows it.
- * Items from other sources pass through untouched. Never throws.
+ * Gives every Hardcover item a cover Plot serves itself, and removes
+ * `sourceCoverUrl` so Hardcover's address is never stored or sent to an app.
+ * An item the catalog already has a cover for keeps it (one read, no
+ * download). One it has none for gets a sealed address on Plot's catalog-cover
+ * function (pendingCoverAddress), so it shows a cover straight away, and the
+ * copy into the bucket is made after the answer (copyLater). Items from other
+ * sources pass through untouched. Never throws.
  */
 // deno-lint-ignore no-explicit-any
 export async function hostCovers(admin: any, items: Item[], caller: string, retryMs = ROW_RETRY_MS): Promise<Item[]> {
@@ -389,14 +520,19 @@ export async function hostCovers(admin: any, items: Item[], caller: string, retr
     const { data } = await admin.from('media_items').select('source_id, cover_url')
       .eq('source', 'hardcover').in('source_id', ours.map((i) => String(i.sourceId)));
     for (const row of Array.isArray(data) ? data : []) {
-      // Only an address Plot serves counts as stored.
-      if (typeof row?.cover_url === 'string' && row.cover_url && !hardcoverImageUrl(row.cover_url)) stored.set(row.source_id, row.cover_url);
+      // Only a cover in Plot's bucket counts as stored.
+      if (plotCoverAddress(row?.cover_url)) stored.set(row.source_id, row.cover_url);
     }
   } catch { /* nothing known: copy them all */ }
-  copyLater(admin, ours.filter((i) => !stored.has(i.sourceId) && i.sourceCoverUrl), caller, retryMs);
+  const wanted = ours.filter((i) => !stored.has(i.sourceId) && i.sourceCoverUrl);
+  copyLater(admin, wanted, caller, retryMs);
+  const pending = new Map<string, string | null>();
+  await Promise.all(wanted.map(async (i) => {
+    pending.set(i.sourceId, await pendingCoverAddress(String(i.sourceId), i.sourceCoverUrl));
+  }));
   return items.map((item) => {
     if (item?.source !== 'hardcover') return item;
     const { sourceCoverUrl: _source, ...rest } = item;
-    return { ...rest, coverUrl: stored.get(item.sourceId) ?? null };
+    return { ...rest, coverUrl: stored.get(item.sourceId) ?? pending.get(item.sourceId) ?? null };
   });
 }

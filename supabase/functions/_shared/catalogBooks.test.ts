@@ -120,6 +120,35 @@ Deno.test('saving results writes its batches at the same time, not one after ano
   assertEquals(Date.now() - started < 100, true);
 });
 
+Deno.test("for a Hardcover audiobook only a cover in Plot's bucket is stored: a sealed address or none is left out, so a stored cover is never replaced", async () => {
+  const written: Array<Record<string, unknown>> = [];
+  const admin = {
+    from: (table: string) => ({
+      upsert: (rows: Array<Record<string, unknown>>) => {
+        if (table === 'media_items') written.push(...rows);
+        const done = Promise.resolve({ data: rows.map((r) => ({ id: `id-${r.source_id}`, source: r.source, source_id: r.source_id })), error: null });
+        return Object.assign(done, { select: () => done });
+      },
+    }),
+  };
+  const audiobook = (sourceId: string, coverUrl: string | null) => ({
+    kind: 'audiobook', group: 'books', source: 'hardcover', sourceId, title: sourceId, releaseDate: null, year: null, coverUrl,
+    description: 'About it.', genres: [], creators: [], externalIds: {}, extension: {},
+  });
+  const held = 'https://plot.example/storage/v1/object/public/catalog-covers/hardcover/1.jpg';
+  const saved = await cacheItems(admin, [
+    audiobook('1', held),
+    audiobook('2', 'https://plot.example/functions/v1/catalog-cover?c=abc'),
+    audiobook('3', null),
+  ], 'test');
+  const row = (id: string) => written.find((r) => r.source_id === id) ?? {};
+  assertEquals(row('1').cover_url, held);
+  assertEquals('cover_url' in row('2'), false);
+  assertEquals('cover_url' in row('3'), false);
+  // The app still gets what the search found, sealed address included.
+  assertEquals(saved.map((i: { coverUrl: string | null }) => i.coverUrl), [held, 'https://plot.example/functions/v1/catalog-cover?c=abc', null]);
+});
+
 Deno.test('an ISBN lookup is not retried here: the import already retries the batch', async () => {
   let calls = 0;
   const real = globalThis.fetch;
