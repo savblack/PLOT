@@ -499,12 +499,14 @@ Deno.test('downloading a cover takes only a JPEG, PNG or WebP from Hardcover, wi
   assertEquals(redirect, 'error');
 });
 
-Deno.test('two records are the same book only with the same main title and a shared author', () => {
+Deno.test('two records are the same book only with the same main title and the same lead author', () => {
   const book = (title: string, ...names: string[]) => ({ title, creators: names.map((name) => ({ name, role: 'author' })) });
   assertEquals(sameBook(book('Citizen Kim', 'Jonathan Van Meter'), book('Citizen Kim: The Woman Who Created the Future', 'Jonathan Van Meter')), true);
   assertEquals(sameBook(book('Les Mis\u00e9rables', 'Victor Hugo'), book('Les Miserables (Abridged)', 'VICTOR HUGO', 'Someone Else')), true);
   // The same title by somebody else is another book.
   assertEquals(sameBook(book('Dune', 'Frank Herbert'), book('Dune', 'Brian Herbert')), false);
+  // An adaptation that lists the original author second is another book.
+  assertEquals(sameBook(book('The Hobbit', 'Charles Dixon', 'J.R.R. Tolkien'), book('The Hobbit', 'J.R.R. Tolkien')), false);
   // The same author's other book.
   assertEquals(sameBook(book('Dune', 'Frank Herbert'), book('Dune Messiah', 'Frank Herbert')), false);
   // Nothing to compare.

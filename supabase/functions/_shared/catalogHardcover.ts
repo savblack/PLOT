@@ -199,15 +199,18 @@ const authorsOf = (item: Item): string[] => (Array.isArray(item?.creators) ? ite
   .map((c: Item) => plain(c?.name)).filter(Boolean);
 
 /**
- * Whether two sources' records are the same book: they share an author, and
- * the titles are equal once any subtitle is dropped. Both are needed: a title
- * alone ("Dune") is shared by books that have nothing to do with each other.
+ * Whether two sources' records are the same book: the titles are equal once
+ * any subtitle is dropped, and each one's first author is among the other's
+ * authors. Both are needed: a title alone ("Dune") is shared by books that
+ * have nothing to do with each other, and any shared author is not enough
+ * (the graphic novel of The Hobbit lists Tolkien second).
  */
 export function sameBook(a: Item, b: Item): boolean {
   const title = mainTitle(a?.title);
   if (!title || title !== mainTitle(b?.title)) return false;
-  const theirs = new Set(authorsOf(b));
-  return authorsOf(a).some((name) => theirs.has(name));
+  const ours = authorsOf(a);
+  const theirs = authorsOf(b);
+  return ours.length > 0 && theirs.length > 0 && theirs.includes(ours[0]) && ours.includes(theirs[0]);
 }
 
 /**
