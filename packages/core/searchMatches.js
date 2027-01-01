@@ -233,9 +233,9 @@ const noCounts = () => ({ all: 0, movie: 0, tv: 0, anime: 0, book: 0, game: 0 })
  * show no numbers rather than a 0 that is about to change.
  *
  * @param {{ placement: 'none'|'below'|'lead', loading: boolean, items: any[] } | null} matches
- * @param {{ byName: Record<string, number>, byNameOpen?: boolean, kindOf: (item: any) => string }} opts
+ * @param {{ byName: Record<string, number | null>, byNameOpen?: boolean, kindOf: (item: any) => string }} opts
  *   `byName`: countSearchKinds of the results by name. `kindOf`: a match's chip (onboardingPick5.js pickKind).
- * @returns {{ matchesFirst: boolean, byNameHidden: boolean, counts: Record<string, number> | null }}
+ * @returns {{ matchesFirst: boolean, byNameHidden: boolean, counts: Record<string, number | null> | null }}
  */
 export function searchMatchesView(matches, { byName, byNameOpen = false, kindOf }) {
   const matchesFirst = !!matches && matches.placement === 'lead' && (matches.loading || matches.items.length > 0);
@@ -247,7 +247,8 @@ export function searchMatchesView(matches, { byName, byNameOpen = false, kindOf 
     const kind = kindOf(item);
     if (kind in counts) counts[kind] += 1;
   }
-  if (byNameOpen) for (const kind of Object.keys(counts)) counts[kind] += byName?.[kind] ?? 0;
+  // A kind still loading by name (countSearchKinds' null) has no count yet.
+  if (byNameOpen) for (const kind of Object.keys(counts)) counts[kind] = byName?.[kind] === null ? null : counts[kind] + (byName?.[kind] ?? 0);
   return { matchesFirst, byNameHidden: !byNameOpen, counts };
 }
 

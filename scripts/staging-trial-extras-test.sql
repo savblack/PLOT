@@ -21,7 +21,8 @@ end $$;
 -- TMDB ids are never invented (AGENTS.md): every id below is one Staging
 -- already holds from an earlier TMDB response. Two films from history for the
 -- artwork rows. For follows, two people from Staging's own follows or feed;
--- when Staging has none, two film ids from history stand in. The follow policy
+-- when Staging has fewer than two, film ids from history fill the gap (so a
+-- Staging where the only follow is one person still has two). The follow policy
 -- never reads the id (it checks the owner, the plan and the count), and the
 -- rows are rolled back, so no one is ever shown a title or person for them.
 create temporary table trial_ids (kind text, n integer, id integer);
@@ -38,7 +39,13 @@ insert into trial_ids
       ) p order by id limit 2
     ) q;
 insert into trial_ids
-  select 'person', n, id from trial_ids where kind = 'movie' and not exists (select 1 from trial_ids where kind = 'person');
+  select 'person', have.n + row_number() over (order by m.id), m.id
+    from (select count(*) as n from trial_ids where kind = 'person') have,
+         lateral (
+           select id from trial_ids
+            where kind = 'movie' and id not in (select id from trial_ids where kind = 'person')
+            order by id limit greatest(0, 2 - have.n)
+         ) m;
 do $$
 begin
   if (select count(*) from trial_ids where kind = 'movie') <> 2 or (select count(*) from trial_ids where kind = 'person') <> 2 then

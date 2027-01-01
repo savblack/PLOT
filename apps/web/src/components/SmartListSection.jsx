@@ -325,6 +325,7 @@ export function SmartListSection({ list, customLists, historyEntries, historyRea
       {confirmDelete && (
         <ConfirmModal
           title={`Delete "${list.name}"?`}
+          wordmark={false}
           message="This can't be undone."
           confirmLabel="Delete list"
           danger

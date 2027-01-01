@@ -90,6 +90,7 @@ export function ListCoverMenu({ list }) {
       {open === 'leave' && (
         <ConfirmModal
           title={C.leaveTitle(list.name)}
+          wordmark={false}
           message={C.leaveBody}
           confirmLabel={C.leave}
           danger
@@ -100,6 +101,7 @@ export function ListCoverMenu({ list }) {
       {open === 'delete' && (
         <ConfirmModal
           title={`Delete "${list.name}"?`}
+          wordmark={false}
           message={count > 0 ? `This list has ${count} title${count === 1 ? '' : 's'}. This can't be undone.` : "This can't be undone."}
           confirmLabel={C.myLists.delete}
           danger

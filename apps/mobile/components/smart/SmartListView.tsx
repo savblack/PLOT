@@ -177,7 +177,7 @@ export default function SmartListView({ listId }: { listId: string }) {
     { label: 'Rename', onPress: () => { setRenameValue(list.name); setRenameError(null); setRenaming(true); } },
     { label: SMART_LISTS.editRules, onPress: () => setEditing(true) },
     { label: 'Delete list', danger: true, onPress: async () => {
-      if (!(await confirm({ title: `Delete "${list.name}"?`, message: "This can't be undone.", confirmLabel: 'Delete list', destructive: true }))) return;
+      if (!(await confirm({ title: `Delete "${list.name}"?`, wordmark: false, message: "This can't be undone.", confirmLabel: 'Delete list', destructive: true }))) return;
       const deleted = await customLists.deleteList(list.id);
       if (deleted) goBack();
     } },

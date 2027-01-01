@@ -20,6 +20,7 @@ import { pickerProviderIds } from '@plot/core/tonightPicker.js';
 import { useSmartListPreview } from '@plot/core/useSmartListPreview.js';
 import { DEFAULT_REGION } from '@plot/core/regions.js';
 import { SMART_LISTS } from '@plot/core/copy/smartLists.js';
+import { CUSTOM_LISTS } from '@plot/core/copy/customLists.js';
 import { COMMON } from '../copy/common.js';
 import { useApp } from '../hooks/useApp.js';
 import { useGenreCatalog } from '../hooks/useGenres.js';
@@ -95,7 +96,7 @@ export default function SmartListDialog({
     const saving = hasServices ? rules : { ...rules, onlyServices: false };
     if (!premium && !editing) { onLocked?.(finalName, saving); return; }
     const duplicate = !editing && findDuplicateCustomList(lists, finalName);
-    if (duplicate) { setError(`"${duplicate.name}" already exists.`); return; }
+    if (duplicate) { setError(CUSTOM_LISTS.duplicateName(duplicate.name)); return; }
     setSubmitting(true);
     setError('');
     try {

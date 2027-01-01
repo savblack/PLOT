@@ -65,7 +65,7 @@ export default function SearchStageB() {
     // Never the raw query (PII): length only.
     track(EVENTS.SEARCH_PERFORMED, { mode: scope, query_length: term.length, result_count: resultCount });
   }, []);
-  const { items, loading, searched } = useUnifiedSearch(query, { signedIn: !!user, library, onSearched });
+  const { items, loading, catalogLoading, searched } = useUnifiedSearch(query, { signedIn: !!user, library, onSearched });
   const recent = useRecentSearches(user?.id, query, searched && !loading, setQuery, RECENT_STORAGE);
   const typing = query.trim().length > 0;
   const trending = useSearchTrending(tmdb, kind, { enabled: !typing });
@@ -75,7 +75,7 @@ export default function SearchStageB() {
     isWatching: (id) => watching.isWatching(id),
     isWatched: (id, type) => history.isWatched(id, type),
   }), [items, watchlist, watching, history]);
-  const counts = useMemo(() => countSearchKinds(rows), [rows]);
+  const counts = useMemo(() => countSearchKinds(rows, { catalogLoading }), [rows, catalogLoading]);
   const shown = useMemo(() => filterSearchRows(rows, kind), [rows, kind]);
 
   const textFor = useCallback((row) => {

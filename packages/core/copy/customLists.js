@@ -90,6 +90,9 @@ export const CUSTOM_LISTS = Object.freeze({
   }),
   // The undo toast after creating a list (copy/undo.js adds the full stop).
   created: 'List created',
+  // A new list whose name one of the person's lists already has (findDuplicateCustomList).
+  /** @param {string} name */
+  duplicateName: (name) => `"${name}" already exists.`,
   limitMessage: `You can create up to ${FREE_CUSTOM_LIST_CAP} custom lists for free. Plot Premium has unlimited custom lists.`,
   // The ceiling every account shares, Premium included (trigger
   // enforce_custom_list_creation_cap, migration 20261230090000). No Premium

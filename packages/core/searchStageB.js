@@ -108,17 +108,28 @@ export function searchRows(items, { isSaved, isWatching, isWatched }) {
   });
 }
 
+/** The chips only the catalog fills: nothing else finds a book or a game. */
+const CATALOG_ONLY_CHIPS = /** @type {const} */ (['book', 'game']);
+
 /**
  * How many rows each chip would show. All counts everything.
+ *
+ * With `catalogLoading` (useUnifiedSearch's, while books and games are still
+ * on their way) Books and Games are null, not 0: the chip shows no number
+ * rather than a 0 that is about to change. Anime is still counted, since TMDB
+ * finds anime too.
  * @param {SearchRow[]} rows
- * @returns {Record<SearchKindFilter, number>}
+ * @param {{ catalogLoading?: boolean }} [options]
+ * @returns {Record<SearchKindFilter, number | null>}
  */
-export function countSearchKinds(rows) {
+export function countSearchKinds(rows, { catalogLoading = false } = {}) {
+  /** @type {Record<SearchKindFilter, number | null>} */
   const counts = { all: rows.length, movie: 0, tv: 0, anime: 0, book: 0, game: 0 };
   for (const row of rows) {
     const chip = searchRowChip(row);
     if (chip) counts[chip] += 1;
   }
+  if (catalogLoading) for (const chip of CATALOG_ONLY_CHIPS) counts[chip] = null;
   return counts;
 }
 

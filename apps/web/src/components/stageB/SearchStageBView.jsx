@@ -44,7 +44,7 @@ function KindChips({ kind, counts, settled, onKind }) {
     <div className="sb-chips" role="radiogroup" aria-label={S.kindsLabel}>
       {shown.map(id => (
         <button key={id} type="button" role="radio" aria-checked={kind === id} className={`sb-chip${kind === id ? ' is-on' : ''}${counts ? ' sb-chip--small' : ''}`} onClick={() => onKind(id)}>
-          {counts ? S.kindCount(S.kinds[id], counts[id]) : S.kinds[id]}
+          {counts && counts[id] != null ? S.kindCount(S.kinds[id], counts[id]) : S.kinds[id]}
         </button>
       ))}
     </div>
@@ -207,7 +207,7 @@ function Matches({ matches, kind, cards }) {
  *   cards: { kindOf: (item: any) => string, isSaved: (item: any) => boolean, onOpen: (item: any) => void, onToggleSave: ((item: any) => void) | null, art: (path: string | null | undefined, size: string) => string | null },
  *   results: null | {
  *     rows: import('@plot/core/searchStageB.js').SearchRow[],
- *     counts: Record<string, number>,
+ *     counts: Record<string, number | null>,
  *     loading: boolean,
  *     searched: boolean,
  *     textFor: (row: any) => { title: string, meta: string, kind?: string, image?: string | null, round?: boolean },

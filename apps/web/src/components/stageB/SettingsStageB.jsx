@@ -108,8 +108,8 @@ export default function SettingsStageB() {
       case 'track': setChangingTrack(true); break;
       case 'importFrom': go('connections'); break;
       case 'exportData': go('privacy'); break;
-      // A member is shown what the membership includes; everyone else, the offer.
-      case 'seePremium': if (premium.isPremium) go('billing'); else setPaywall('settings'); break;
+      // Not drawn for a member (settingsStageBGroups); everyone else sees the offer.
+      case 'seePremium': setPaywall('settings'); break;
       case 'manage': premium.openPortal(); break;
       case 'deleteAccount': setDeleting(true); break;
       // Following is a Premium extra: members and the 14 days (core premiumExtrasOn).
@@ -123,6 +123,7 @@ export default function SettingsStageB() {
     region: profile?.region || null,
     themeMode,
     track,
+    isPremium: premium.isPremium,
     canManage: premium.canManage,
     billingBusy: premium.busy,
     billingNote: billingNote(premium.billing),

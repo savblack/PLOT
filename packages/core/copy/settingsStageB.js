@@ -21,11 +21,13 @@ export const SETTINGS_STAGE_B = {
   navigation: SETTINGS_VIEW.page.navigation,
   back: COMMON.back,
 
-  // The list down the left on desktop. Keys are the live Settings section ids,
-  // so an old link (/settings?section=billing) opens the same place.
+  // The heading over each section's screen. Keys are the live Settings section
+  // ids, so an old link (/settings?section=billing) opens the same place.
+  // Viewing is named as the row that opens it (moreSections.viewing), not
+  // "Preferences", which is the card on the first screen.
   sections: {
     account: APP_SHELL.accountMenu,
-    viewing: 'Preferences',
+    viewing: SETTINGS_VIEW.page.sections.viewing.title,
     connections: 'Your data',
     billing: PLANS_PAGE.eyebrow,
     privacy: PLANS_PAGE.privacy,
