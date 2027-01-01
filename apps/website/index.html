@@ -799,6 +799,8 @@
       color: var(--text);
     }
     .woc-form input[type="email"]::placeholder { color: var(--text-secondary); }
+    /* The input drops its own outline, so the pill shows keyboard focus, as the hero search does. */
+    .woc-form:focus-within { outline: 2px solid var(--accent); outline-offset: 3px; }
 
     .woc-form button {
       height: 40px;
@@ -898,7 +900,10 @@
         position: fixed;
         left: 0;
         right: 0;
-        bottom: 0;
+        /* Above the analytics question while it is showing (EU, UK and
+           Switzerland), which is pinned to the bottom too and would cover
+           Save my list. analytics-consent.js sets and clears the height. */
+        bottom: var(--analytics-consent-space, 0px);
         z-index: 90;
         margin: 0;
         gap: 10px;

@@ -26,9 +26,9 @@ export const HERO = {
     noMatches: 'No matches. Try another title.',
     trayCount: 'Your list · {count} titles', // "1 title" for one
     save: 'Save my list',
-    fullTitle: 'That’s 5. Want more?',
-    fullSub: 'Sign up free to keep adding.',
-    fullCta: 'Sign up free',
+    fullTitle: 'That’s five.',
+    fullSub: 'Save your list to add more.',
+    fullCta: 'Save my list',
     addLabel: 'Add {title} to your list',
     removeLabel: 'Remove {title} from your list',
   },

@@ -78,11 +78,17 @@
     spacer.setAttribute('aria-hidden', 'true');
     function makeRoom() {
       if (!card.isConnected) return;
-      spacer.style.height = Math.max(0, Math.ceil(window.innerHeight - card.getBoundingClientRect().top)) + 'px';
+      var room = Math.max(0, Math.ceil(window.innerHeight - card.getBoundingClientRect().top)) + 'px';
+      spacer.style.height = room;
+      // The same height for anything else pinned to the bottom of a phone
+      // screen (the homepage's try-before-sign-up tray): it sits above the
+      // card instead of under it, so its Save button can still be pressed.
+      document.documentElement.style.setProperty('--analytics-consent-space', room);
     }
     function close() {
       card.remove();
       spacer.remove();
+      document.documentElement.style.removeProperty('--analytics-consent-space');
       window.removeEventListener('resize', makeRoom);
     }
 

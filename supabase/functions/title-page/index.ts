@@ -632,14 +632,17 @@ Deno.serve(async (req) => {
   // ?r= links per title had audits counting thousands of near-duplicate,
   // nofollow-only pages. A form lands the reader on the same ?r= URL.
   const regionPill = `<span class="region-status">Showing ${esc(region === 'US' ? 'US' : regionName(region))} availability</span><details class="region">
-    <summary>${esc(regionName(region))}<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"></polyline></svg></summary>
+    <summary><span class="sr-only">Change region: </span>${esc(regionName(region))}<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"></polyline></svg></summary>
     <form class="region-menu" method="get" action="${esc(canonicalUrl)}">${Object.keys(REGION_NAMES).map((code) =>
       `<button type="submit" name="r" value="${code}"${code === region ? ' aria-current="true"' : ''}>${esc(regionName(code))}</button>`
     ).join('')}</form>
   </details>`;
 
   // The card answers the question the page was found for, so it comes first and
-  // names the region in its own heading. Three shapes: availability, in cinemas,
+  // names the region in its own heading. The promise in the last shape is only
+  // what the alert job does (streaming-arrival-alerts): films, in the app, for
+  // the services the member has chosen. A show gets no alert, so it is not
+  // offered one. Three shapes: availability, in cinemas,
   // and nothing — the last is the common case across the indexed long tail, so
   // it states the fact once and then gives a reason to act rather than repeating
   // the negative.
@@ -672,10 +675,10 @@ Deno.serve(async (req) => {
     watchBody = `<div class="answer">
     <div class="answer-text">
       <div class="answer-hd">Not streaming in ${esc(regionName(region))}</div>
-      <div class="answer-sub">We'll tell you the day it lands on a service here.</div>
+      <div class="answer-sub">${isMovie ? 'Save it and Plot tells you in the app when it lands on one of your services.' : 'Save it to your Plot so it’s waiting when it does.'}</div>
     </div>
     <div class="answer-act">
-      <a class="cta" href="${esc(saveHref)}" data-cta="title_track">Tell me when it lands</a>
+      <a class="cta" href="${esc(saveHref)}" data-cta="title_track">${isMovie ? 'Tell me when it lands' : 'Save to your Plot'}</a>
     </div>
   </div>
   <div class="card-foot"><span class="src">Availability from JustWatch via TMDB. Changes over time.</span></div>`;

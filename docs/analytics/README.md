@@ -730,7 +730,7 @@ reach (Do Not Track, blockers) keep the new flow until a deploy removes it.
 |---|---|---|---|
 | `try_list_title_added` | marketing site | A title went onto the list | `placement` (`hero_search` or `hero_shelf`), `list_count` (after the add), `media_type`, `source: marketing` |
 | `try_list_title_removed` | marketing site | A title came off the list | `placement` (`hero_search`, `hero_shelf` or `tray`), `list_count`, `source: marketing` |
-| `save_cta_clicked` | marketing site | "Save my list" or, at five, "Sign up free". The existing app-link listener in `js/config.js` | `placement: try_list`, `source: marketing` |
+| `save_cta_clicked` | marketing site | "Save my list" (the same label at five titles since 31 Dec 2026; it used to read "Sign up free"). The existing app-link listener in `js/config.js` | `placement: try_list`, `source: marketing` |
 | `try_list_save_dismissed` | web app | "Not now, keep browsing" on the signup page | `list_count` |
 | `watchlist_saved` | web app | Each picked title saved to the new account, from core's usual seam | `source: homepage_try`, `already_saved` |
 | `try_list_saved` | web app | The whole list settled, once | `picked`, `saved`, `already_saved`, `failed` |
