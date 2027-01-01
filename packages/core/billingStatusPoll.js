@@ -8,12 +8,17 @@
 // under way) so it never shows something older than a minute.
 
 const REFRESH_MS = 60_000;
+// A read still unanswered after this long is given up on: the next ask starts
+// a new one. Requests have no time limit of their own, and one left hanging
+// (an iPhone put in the background mid-request) would otherwise hold every
+// later read behind it until the app restarted.
+const GIVE_UP_MS = 20_000;
 
 /**
  * @typedef {{ data: any, failed: boolean }} BillingAnswer `data` is null after a failed read.
  */
 
-/** @type {Map<string, { listeners: Set<(answer: BillingAnswer) => void>, timer: any, reading: Promise<void> | null }>} */
+/** @type {Map<string, { listeners: Set<(answer: BillingAnswer) => void>, timer: any, reading: Promise<void> | null, startedAt: number }>} */
 const watched = new Map();
 
 /**
@@ -29,13 +34,14 @@ const watched = new Map();
 export function watchBillingStatus(userId, listener, read) {
   let watch = watched.get(userId);
   if (!watch) {
-    watch = { listeners: new Set(), timer: null, reading: null };
+    watch = { listeners: new Set(), timer: null, reading: null, startedAt: 0 };
     watched.set(userId, watch);
   }
   const entry = watch;
   const load = () => {
-    if (entry.reading) return entry.reading;
-    entry.reading = (async () => {
+    if (entry.reading && Date.now() - entry.startedAt < GIVE_UP_MS) return entry.reading;
+    entry.startedAt = Date.now();
+    const mine = (async () => {
       /** @type {BillingAnswer} */
       let answer;
       try {
@@ -43,10 +49,13 @@ export function watchBillingStatus(userId, listener, read) {
       } catch {
         answer = { data: null, failed: true };
       }
+      // Given up on and replaced: its late answer is older than the newer read's.
+      if (entry.reading !== mine) return;
       entry.reading = null;
       for (const tell of [...entry.listeners]) tell(answer);
     })();
-    return entry.reading;
+    entry.reading = mine;
+    return mine;
   };
   entry.listeners.add(listener);
   if (entry.timer === null) entry.timer = setInterval(load, REFRESH_MS);

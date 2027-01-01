@@ -66,3 +66,23 @@ test('a failed read is told as failed with no data, and the next minute asks aga
   assert.deepEqual(heard, [{ data: null, failed: true }, { data: { plan: 'free' }, failed: false }]);
   stop();
 });
+
+test('a read that never answers is given up on: the next minute asks again, and its late answer is ignored', async (t) => {
+  t.mock.timers.enable({ apis: ['setInterval', 'Date'] });
+  /** @type {Array<(value: unknown) => void>} */
+  const answers = [];
+  const heard = [];
+  const stop = watchBillingStatus('user-e', (answer) => heard.push(answer.data), () => new Promise((resolve) => answers.push(resolve)));
+  await settle();
+  assert.equal(answers.length, 1);
+  t.mock.timers.tick(60_000);
+  await settle();
+  // The first is still hanging, so a second was started.
+  assert.equal(answers.length, 2);
+  answers[1]('new');
+  await settle();
+  answers[0]('old');
+  await settle();
+  assert.deepEqual(heard, ['new']);
+  stop();
+});
