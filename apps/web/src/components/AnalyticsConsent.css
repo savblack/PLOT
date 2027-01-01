@@ -131,3 +131,19 @@
     padding-bottom: max(0px, calc(var(--analytics-consent-space, 0px) - var(--bottom-inset) - env(safe-area-inset-bottom, 0px)));
   }
 }
+
+/* Desktop onboarding (OnboardingPick5): the side column with Continue sits in
+   the bottom right, exactly where the card does, and stays there while the
+   grid scrolls. The card moves to the bottom left for that screen, and the
+   page gets that much room after its last row so no title stays under it. */
+@media (min-width: 1024px) {
+  html:has(.p5-page) .analytics-consent {
+    right: auto;
+    left: 1.5rem;
+  }
+  html:has(.analytics-consent) .p5-page::after {
+    content: '';
+    flex: none;
+    height: var(--analytics-consent-space, 0px);
+  }
+}
