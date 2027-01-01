@@ -673,3 +673,105 @@ test('wikidataWorkNames gathers what Wikidata calls each work, so a wrong Open L
   assert.deepEqual(wikidataWorkNames([{ olid: v('OL3W'), workNames: v('Another|Other Name') }], 'workNames'), { OL3W: ['Another', 'Other Name'] });
   assert.deepEqual(wikidataWorkNames(null), {});
 });
+
+// Made-up AniList media: the ids stand in and are never sent anywhere.
+const anilistNode = (id, type, format, title, year, genres = ['Adventure']) => ({
+  id, type, format, title: { romaji: title, english: title, native: null }, startDate: { year }, genres,
+  coverImage: { large: null }, studios: { nodes: [] }, staff: { edges: [] },
+});
+
+test('anilistOtherMedium keeps the same story in the other medium, and nothing merely related', async () => {
+  const { anilistOtherMedium } = await import('../../mediaCatalog.js');
+  const manga = {
+    id: 5, type: 'MANGA', title: { romaji: 'Tesuto', english: 'A Test Manga', native: 'テスト' }, startDate: { year: 2010 },
+    relations: { edges: [
+      { relationType: 'ADAPTATION', node: anilistNode(12, 'ANIME', 'TV', 'A Test Manga 2nd Season', 2016) },
+      { relationType: 'ADAPTATION', node: anilistNode(11, 'ANIME', 'TV', 'A Test Manga', 2014) },
+      { relationType: 'ADAPTATION', node: anilistNode(13, 'ANIME', 'MOVIE', 'A Test Manga: The Film', 2018) },
+      // A bundled episode, a music video, a spin-off manga, a sequel: not the same story in the other medium.
+      { relationType: 'ADAPTATION', node: anilistNode(14, 'ANIME', 'OVA', 'A Test Manga OVA', 2015) },
+      { relationType: 'OTHER', node: anilistNode(15, 'ANIME', 'MUSIC', 'A Test Song', 2014) },
+      { relationType: 'SIDE_STORY', node: anilistNode(16, 'MANGA', 'MANGA', 'A Test Manga Anthology', 2015) },
+      { relationType: 'CHARACTER', node: anilistNode(17, 'ANIME', 'TV', 'Someone Else', 2019) },
+      // Never surfaced.
+      { relationType: 'ADAPTATION', node: anilistNode(18, 'ANIME', 'TV', 'Not Shown', 2015, ['Hentai']) },
+    ] },
+  };
+  const found = anilistOtherMedium(manga);
+  assert.deepEqual({ id: found.id, kind: found.kind, names: found.names, year: found.year }, { id: 5, kind: 'manga', names: ['A Test Manga', 'Tesuto', 'テスト'], year: 2010 });
+  assert.deepEqual(found.others.map((item) => [item.kind, item.sourceId, item.year]), [['anime', 'anime:11', 2014], ['anime', 'anime:12', 2016], ['anime', 'anime:13', 2018]]);
+
+  // An anime's manga and light novel; AniList marks the link ADAPTATION or SOURCE.
+  const anime = {
+    id: 11, type: 'ANIME', title: { romaji: 'Tesuto', english: null, native: null }, startDate: { year: 2014 },
+    relations: { edges: [
+      { relationType: 'ADAPTATION', node: anilistNode(5, 'MANGA', 'MANGA', 'A Test Manga', 2010) },
+      { relationType: 'SOURCE', node: anilistNode(6, 'MANGA', 'NOVEL', 'A Test Novel', 2008) },
+      { relationType: 'SEQUEL', node: anilistNode(12, 'ANIME', 'TV', 'A Test Manga 2nd Season', 2016) },
+      { relationType: 'SIDE_STORY', node: anilistNode(16, 'MANGA', 'MANGA', 'A Test Manga Anthology', 2015) },
+    ] },
+  };
+  assert.deepEqual(anilistOtherMedium(anime).others.map((item) => [item.kind, item.sourceId]), [['manga', 'manga:6'], ['manga', 'manga:5']]);
+  // When a manga carries the anime's own name (a later season's suffix ignored), that is the one it is.
+  const season = { ...anime, title: { romaji: 'A Test Manga 2nd Season', english: null, native: null } };
+  assert.deepEqual(anilistOtherMedium(season).others.map((item) => item.sourceId), ['manga:5']);
+  assert.equal(anilistOtherMedium({ id: 1, type: 'BOOK' }), null);
+  assert.equal(anilistOtherMedium(null), null);
+  assert.deepEqual(anilistOtherMedium({ id: 2, type: 'ANIME' }).others, []);
+});
+
+test('confirmAnimeOnTmdb keeps a TMDB title only when TMDB agrees it is that anime', async () => {
+  const { confirmAnimeOnTmdb } = await import('../../mediaCatalog.js');
+  const show = { id: 21, name: 'A Test Anime: Long Name', original_name: 'テスト', first_air_date: '2014-04-05', poster_path: '/made-up.jpg', genres: [{ id: 16 }, { id: 10759 }] };
+  const claim = { kind: 'tv', tmdbId: 21, names: ['Tesuto', 'テスト'], year: 2014 };
+  // The native name is TMDB's original name.
+  assert.deepEqual(confirmAnimeOnTmdb(claim, show), { kind: 'tv', tmdbId: 21, title: 'A Test Anime: Long Name', year: 2014, posterPath: '/made-up.jpg' });
+  // A later season is the same show: its suffix is ignored and it may start any year after.
+  assert.ok(confirmAnimeOnTmdb({ ...claim, names: ['A Test Anime: Long Name 2nd Season'], year: 2019 }, show));
+  assert.ok(confirmAnimeOnTmdb({ ...claim, names: ['A Test Anime: Long Name Season 3 Part 2'], year: 2022 }, show));
+  // Another name, an anime from before the show began, or a show TMDB does not file under Animation.
+  assert.equal(confirmAnimeOnTmdb({ ...claim, names: ['Something Else'] }, show), null);
+  assert.equal(confirmAnimeOnTmdb({ ...claim, year: 2010 }, show), null);
+  assert.equal(confirmAnimeOnTmdb(claim, { ...show, genres: [{ id: 18 }] }), null);
+  // The wrong record, none at all, or an adult one.
+  assert.equal(confirmAnimeOnTmdb(claim, { ...show, id: 22 }), null);
+  assert.equal(confirmAnimeOnTmdb(claim, null), null);
+  assert.equal(confirmAnimeOnTmdb(claim, { ...show, adult: true }), null);
+  // A film must be within a year.
+  const film = { id: 31, title: 'A Test Film', original_title: 'A Test Film', release_date: '2001-07-20', genres: [{ id: 16 }] };
+  assert.ok(confirmAnimeOnTmdb({ kind: 'movie', tmdbId: 31, names: ['A Test Film'], year: 2001 }, film));
+  assert.equal(confirmAnimeOnTmdb({ kind: 'movie', tmdbId: 31, names: ['A Test Film'], year: 2005 }, film), null);
+});
+
+test('sameAnimeName treats a later season as the same show', async () => {
+  const { sameAnimeName } = await import('../../mediaCatalog.js');
+  assert.equal(sameAnimeName(['Tesuto no Anime 3rd Season', 'テスト 第3期'], ['A Test Anime', 'Tesuto no Anime']), true);
+  assert.equal(sameAnimeName(['A Test Anime: Final Season Part 2'], ['a test anime']), true);
+  assert.equal(sameAnimeName(['A Test Anime: The Film'], ['A Test Anime']), false);
+  assert.equal(sameAnimeName([], ['A Test Anime']), false);
+  assert.equal(sameAnimeName(null, null), false);
+});
+
+test('wikidataAnimeScreens and wikidataScreenAnime read the ids Wikidata gives, the entry\'s own first', async () => {
+  const { wikidataAnimeScreens, wikidataScreenAnime } = await import('../../mediaCatalog.js');
+  const v = (value) => ({ value });
+  const rows = [
+    // A season: the show's id is on the series it is part of.
+    { anilist: v('11'), tv: v('21'), own: v('false') },
+    { anilist: v('12'), tv: v('21'), own: v('false') },
+    // A film that is also part of a series: its own id comes first.
+    { anilist: v('13'), tv: v('21'), own: v('false') },
+    { anilist: v('13'), movie: v('31'), own: v('true') },
+    { anilist: v('13'), movie: v('31'), own: v('true') },
+    { anilist: v('x'), tv: v('40') },
+    { anilist: v('14'), tv: v('not-a-number') },
+  ];
+  assert.deepEqual(wikidataAnimeScreens(rows), {
+    11: [{ kind: 'tv', tmdbId: 21 }],
+    12: [{ kind: 'tv', tmdbId: 21 }],
+    13: [{ kind: 'movie', tmdbId: 31 }, { kind: 'tv', tmdbId: 21 }],
+  });
+  assert.deepEqual(wikidataAnimeScreens(null), {});
+  assert.deepEqual(wikidataScreenAnime([{ anilist: v('12') }, { anilist: v('11') }, { anilist: v('12') }, { anilist: v('no') }, {}]), [11, 12]);
+  assert.deepEqual(wikidataScreenAnime(null), []);
+});

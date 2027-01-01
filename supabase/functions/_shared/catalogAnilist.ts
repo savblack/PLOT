@@ -15,7 +15,7 @@
  */
 import { createLoadingCache } from './ttlCache.ts';
 // @ts-ignore generated JS bundle, no types
-import { normalizeAnilistMedia } from './mediaCatalog.generated.js';
+import { anilistOtherMedium, normalizeAnilistMedia } from './mediaCatalog.generated.js';
 
 // deno-lint-ignore no-explicit-any
 type Item = any;
@@ -143,3 +143,30 @@ export async function anilistRecommendations(ids: string[], per = 6): Promise<Ma
 export async function anilistTrending(limit = 12): Promise<Item[]> {
   return (await anilistPage(TRENDING_QUERY, { perPage: limit })).map(normalizeAnilistMedia).filter(Boolean).slice(0, limit);
 }
+
+// "Also as" (alsoAs.ts). One request, made only by a caller that has already
+// been admitted; the answer is stored by the caller, not kept here.
+
+const RELATIONS_QUERY = `query ($ids: [Int]) {
+  Page(perPage: 10) {
+    media(id_in: $ids, genre_not_in: ["Hentai"]) {
+      id type title { romaji english native } startDate { year }
+      relations { edges { relationType node { ${MEDIA_FIELDS} } } }
+    }
+  }
+}`;
+
+/** An AniList title's names and year, with the same story in the other medium as catalog items (anilistOtherMedium). */
+export type AnilistRelated = { id: number; kind: AnilistKind; names: string[]; year: number | null; others: Item[] };
+
+/**
+ * For each AniList id (anime or manga; AniList ids are unique across the
+ * two), the same story in the other medium, from AniList's own relations. An
+ * id AniList does not have, or files as Hentai, is simply absent.
+ */
+export async function anilistOtherMedia(ids: number[]): Promise<AnilistRelated[]> {
+  const wanted = [...new Set(ids)].filter((id) => Number.isInteger(id) && id > 0).slice(0, 10);
+  if (!wanted.length) return [];
+  return (await anilistPage(RELATIONS_QUERY, { ids: wanted })).map(anilistOtherMedium).filter(Boolean) as AnilistRelated[];
+}
+

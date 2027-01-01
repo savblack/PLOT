@@ -185,7 +185,7 @@ and iPhone count the same action once.
 | `media_item_saved` | A book, audiobook or game is saved to the library for the first time | `kind`, `status`, `source` (`search`, `item_page`, `for_you`, `home_for_you`); `via: note` when writing a private note on an item that was not saved put it in the library as planned |
 | `media_item_updated` | Something already in the library is changed or taken out: one event per change | `change`: `status`, `progress`, `rating`, `note` or `removed`; `source`; a status change also carries `kind` and `status` |
 
-| `also_as_opened` | A person presses an "Also as" link on a title's page (the same story as a book, audiobook, game, movie or show). Fired by `reportAlsoAsOpen` as the link opens | `from_kind`, `to_kind`: each `movie`, `tv`, `book`, `audiobook` or `game`. Nothing about which title |
+| `also_as_opened` | A person presses an "Also as" link on a title's page (the same story as a book, audiobook, game, anime, manga, movie or show). Fired by `reportAlsoAsOpen` as the link opens | `from_kind`, `to_kind`: each `movie`, `tv`, `book`, `audiobook`, `game`, `anime` or `manga`. Nothing about which title |
 
 A write that fails sends `action_failed` with `action: media_item_save`,
 `media_item_update` or `media_item_remove` and no success event. Neither event

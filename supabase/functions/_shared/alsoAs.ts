@@ -47,6 +47,17 @@
  * Wikidata entry carrying it counts only when it has IGDB's name
  * (wikidataGameSources). Only "based on" counts: sharing a franchise does not.
  *
+ * Anime and manga (`kinds: ['anime', 'manga']` on the request) are linked
+ * by AniList's own relations, which are exact: a manga's anime, an anime's
+ * manga or light novel. Plot hides an AniList anime in search when TMDB has
+ * the same show, so a manga's anime opens as the TMDB title whenever one can
+ * be proved: Wikidata says which TMDB title an AniList anime is (on the
+ * anime's own entry, or the series it is a season of), and the link is kept
+ * only when TMDB's record agrees with AniList's (confirmAnimeOnTmdb).
+ * Otherwise it opens AniList's own entry. The other way round, a movie's or
+ * show's page asks Wikidata which AniList anime it is, keeps the ones that
+ * pass the same check, and links their manga.
+ *
  * Answers are kept in media_also_as (20261206130000) for ALSO_AS_TTL_DAYS,
  * "no links" included, so a title is looked up once however often it is
  * opened. Only a lookup that reaches Wikidata is counted against the caller's
@@ -55,27 +66,32 @@
 import { reportError } from './posthogLog.ts';
 import { adultTitleReason, tmdbKeywordNames } from './adultTitles.js';
 import { cacheItems, type Item, lookupWorks, OPENLIBRARY_WORK_ID, userAgent } from './catalogBooks.ts';
+import { anilistOtherMedia } from './catalogAnilist.ts';
 import {
-  confirmIgdbLink, confirmTmdbLink, IGDB_SLUG, sameGameName, sameWorkOtherFormat, wikidataBookWorks, wikidataGameClaims,
-  wikidataGameSources, wikidataOtherScreenClaims, wikidataRowIsTmdbTitle, wikidataScreenClaims, wikidataWorkNames,
+  ALSO_AS_MAX, confirmAnimeOnTmdb, confirmIgdbLink, confirmTmdbLink, IGDB_SLUG, sameAnimeName, sameGameName, sameWorkOtherFormat,
+  wikidataAnimeScreens, wikidataBookWorks, wikidataGameClaims, wikidataGameSources, wikidataOtherScreenClaims,
+  wikidataRowIsTmdbTitle, wikidataScreenAnime, wikidataScreenClaims, wikidataWorkNames,
   // @ts-ignore generated JS bundle, no types
 } from './mediaCatalog.generated.js';
 
 const ALSO_AS_TTL_DAYS = 30;
-// What a stored answer holds. 2 added games (20261231100000) and 3 a movie's
-// or show's other screen versions: an answer stored before either is worked
-// out again, or it would lack them for a month.
-const ALSO_AS_VERSION = 3;
-// An answer below that version (stored before games or other screen versions,
-// or worked out while IGDB could not be asked) is kept this long, then tried again.
+// What a stored answer holds. 2 added games (20261231100000), 3 a movie's
+// or show's other screen versions and 4 an anime's manga: an answer stored
+// before any of them is worked out again, or it would lack them for a month.
+const ALSO_AS_VERSION = 4;
+// An answer below that version (stored before one of those, or worked out
+// while IGDB or AniList could not be asked) is kept this long, then tried again.
 const OLDER_ANSWER_TTL_DAYS = 1;
 const TIMEOUT_MS = 8000;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+/** What the app says it can draw: the other format, and game, anime and manga links. */
+type Draws = { formats?: boolean; games?: boolean; anime?: boolean; manga?: boolean };
+
 export type AlsoAsSubject =
-  | { kind: 'movie' | 'tv'; tmdbId: number; formats?: boolean; games?: boolean }
-  // `book` means "a catalog item, by its id": a book, an audiobook or a game.
-  | { kind: 'book'; id: string; formats?: boolean; games?: boolean };
+  | ({ kind: 'movie' | 'tv'; tmdbId: number } & Draws)
+  // `book` means "a catalog item, by its id": a book, an audiobook, a game, an anime or a manga.
+  | ({ kind: 'book'; id: string } & Draws);
 
 /**
  * IGDB as this module asks it (catalog-search's igdbForPicks), or null when
@@ -87,15 +103,34 @@ export type Igdb = { ask: (query: string) => Promise<any[]>; fields: string; gam
 /** The sources a lookup may ask. `tmdbKey` is the function secret TMDB_API_KEY unless given (tests give one). */
 export type AlsoAsSources = { igdb?: Igdb; tmdbKey?: string };
 
+// P8729 is the AniList anime id. It sits on the anime's own entry, which for a
+// show is often one season; the TMDB id is then on the series that season is
+// part of (P179, P361). `own` says which of the two a row is.
+const screensOfAnimeQuery = (ids: number[]) => `SELECT ?anilist ?movie ?tv ?own WHERE {
+  VALUES ?anilist { ${ids.map((id) => `"${id}"`).join(' ')} }
+  ?x wdt:P8729 ?anilist. ?x (wdt:P179|wdt:P361)? ?s.
+  OPTIONAL { ?s wdt:P4947 ?movie } OPTIONAL { ?s wdt:P4983 ?tv }
+  FILTER(BOUND(?movie) || BOUND(?tv))
+  BIND(?x = ?s AS ?own)
+} LIMIT 80`;
+
+const animeOfScreenQuery = (kind: 'movie' | 'tv', tmdbId: number) => `SELECT DISTINCT ?anilist WHERE {
+  ?s wdt:${kind === 'movie' ? 'P4947' : 'P4983'} "${tmdbId}".
+  ?x (wdt:P179|wdt:P361)? ?s. ?x wdt:P8729 ?anilist.
+} LIMIT 40`;
+
 /** The request's `alsoAs` value as a subject, or null when it is not one. */
 export function readAlsoAsSubject(raw: unknown): AlsoAsSubject | null {
   // deno-lint-ignore no-explicit-any
   const value = raw as any;
   if (!value || typeof value !== 'object') return null;
-  // What the app says it can draw: the other format, and game links.
+  // What the app says it can draw: the other format, and game, anime and manga links.
+  const kinds: unknown[] = Array.isArray(value.kinds) ? value.kinds : [];
   const extras = {
     ...(value.formats === true ? { formats: true } : {}),
-    ...(Array.isArray(value.kinds) && value.kinds.includes('game') ? { games: true } : {}),
+    ...(kinds.includes('game') ? { games: true } : {}),
+    ...(kinds.includes('anime') ? { anime: true } : {}),
+    ...(kinds.includes('manga') ? { manga: true } : {}),
   };
   if (value.kind === 'book') {
     if (typeof value.id !== 'string' || !UUID.test(value.id)) return null;
@@ -332,11 +367,109 @@ async function gameLinks(admin: any, igdb: NonNullable<Igdb>, claims: any[]) {
 }
 
 /**
- * What a lookup found. `games` is false when the games could not be worked
- * out (IGDB is not set up, or did not answer): the other links are still
- * good, and the answer is stored as one that does not know its games yet.
+ * What a lookup found. `games` is false when an extra could not be worked out
+ * (IGDB is not set up or did not answer, so no games; or AniList did not
+ * answer, so no manga): the other links are still good, and the answer is
+ * stored as one that is not whole yet.
  */
 type Found = { links: unknown[]; games: boolean };
+
+/** Catalog items (already written to the catalog) as links. */
+const itemLinks = (items: Item[]) => items.map((i: Item) => ({ kind: i.kind, id: i.id, title: i.title, year: i.year, coverUrl: i.coverUrl, creators: i.creators }));
+
+/** AniList items as links to their catalog items. */
+// deno-lint-ignore no-explicit-any
+async function anilistLinks(admin: any, items: Item[]) {
+  if (!items.length) return [];
+  const cached = await cacheItems(admin, items, 'catalog-search');
+  // Without a catalog id there is nothing to open. Fail, so it is tried again.
+  if (cached.some((i: Item) => !i.id)) throw new Error('catalog write failed');
+  return itemLinks(cached);
+}
+
+/**
+ * The manga behind a movie or show: Wikidata names the AniList anime it is,
+ * each is kept only when TMDB's record agrees with AniList's, and AniList
+ * gives their manga (oldest first). Null when AniList could not be asked:
+ * manga are an extra here, like games.
+ */
+// deno-lint-ignore no-explicit-any
+async function mangaOfScreen(admin: any, kind: 'movie' | 'tv', tmdbId: number, body: any, animeRows: any[]): Promise<unknown[] | null> {
+  const ids = wikidataScreenAnime(animeRows);
+  if (!ids.length) return [];
+  try {
+    const seen = new Set<string>();
+    const manga: Item[] = [];
+    for (const anime of await anilistOtherMedia(ids)) {
+      if (anime.kind !== 'anime' || !confirmAnimeOnTmdb({ kind, tmdbId, names: anime.names, year: anime.year }, body)) continue;
+      for (const item of anime.others) {
+        if (seen.has(item.sourceId)) continue;
+        seen.add(item.sourceId);
+        manga.push(item);
+      }
+    }
+    manga.sort((a: Item, b: Item) => (a.year ?? 9999) - (b.year ?? 9999));
+    return await anilistLinks(admin, manga.slice(0, ALSO_AS_MAX));
+  } catch (reason) {
+    reportError('catalog-search', '[catalog-search] also-as manga lookup failed', String(reason));
+    return null;
+  }
+}
+
+/**
+ * A manga's anime (oldest first): each as the TMDB title when Wikidata names
+ * one and TMDB's record agrees with AniList's, else as AniList's own entry.
+ * An anime's manga and light novels. `id` is AniList's.
+ */
+// deno-lint-ignore no-explicit-any
+async function linksOfAnilist(admin: any, kind: 'anime' | 'manga', id: number, tmdbKey: string): Promise<Found> {
+  const [subject] = await anilistOtherMedia([id]);
+  if (!subject || subject.kind !== kind || !subject.others.length) return { links: [], games: true };
+  if (kind === 'anime') return { links: await anilistLinks(admin, subject.others), games: true };
+
+  const anilistId = (item: Item) => Number(String(item.sourceId).replace('anime:', ''));
+  const claims = wikidataAnimeScreens(await wikidata(screensOfAnimeQuery(subject.others.map(anilistId)))) as Record<string, { kind: 'movie' | 'tv'; tmdbId: number }[]>;
+  // One TMDB request per title, however many seasons point at it.
+  // deno-lint-ignore no-explicit-any
+  const asked = new Map<string, Promise<any>>();
+  const record = (claim: { kind: 'movie' | 'tv'; tmdbId: number }) => {
+    const key = `${claim.kind}:${claim.tmdbId}`;
+    if (!asked.has(key)) asked.set(key, tmdbTitle(claim.kind, claim.tmdbId, tmdbKey));
+    return asked.get(key)!;
+  };
+  const namesOf = (item: Item) => [item.title, ...(item.altTitles ?? [])];
+  // deno-lint-ignore no-explicit-any
+  const confirmed: { link: any; names: string[]; year: number | null }[] = [];
+  // deno-lint-ignore no-explicit-any
+  const first: any[] = await Promise.all(subject.others.map(async (item: Item) => {
+    for (const claim of claims[String(anilistId(item))] ?? []) {
+      const link = confirmAnimeOnTmdb({ ...claim, names: namesOf(item), year: item.year }, await record(claim));
+      if (!link) continue;
+      confirmed.push({ link, names: namesOf(item), year: item.year });
+      return link;
+    }
+    return item;
+  }));
+  // A season Wikidata has no entry for yet is still the show an earlier
+  // season was confirmed as: it has that season's name and did not start
+  // before it. It must not be listed beside the show as a title of its own.
+  const shown = first.map((entry) => {
+    if (entry.source !== 'anilist') return entry;
+    const show = confirmed.find((known) => known.link.kind === 'tv' && sameAnimeName(namesOf(entry), known.names)
+      && (entry.year == null || known.year == null || entry.year >= known.year));
+    return show ? show.link : entry;
+  });
+  const own = await anilistLinks(admin, shown.filter((entry) => entry.source === 'anilist'));
+  const seen = new Set<string>();
+  const links = shown.flatMap((entry) => {
+    const link = entry.source === 'anilist' ? own.shift() : entry;
+    const key = `${link.kind}:${link.id ?? link.tmdbId}`;
+    if (seen.has(key)) return [];
+    seen.add(key);
+    return [link];
+  });
+  return { links, games: true };
+}
 
 /**
  * The games for a title, or null when they could not be worked out. Games are
@@ -363,25 +496,30 @@ async function linksOfBook(admin: any, olid: string, tmdbKey: string, igdb: Igdb
   return { links: [...screens, ...(games ?? [])], games: games !== null };
 }
 
-/** The books behind a movie or show (oldest first), its other screen versions (newest first), then its games. */
+/** The manga behind a movie or show, or else its books (oldest first), its other screen versions (newest first), then its games. */
 // deno-lint-ignore no-explicit-any
 async function linksOfScreen(admin: any, kind: 'movie' | 'tv', tmdbId: number, tmdbKey: string, igdb: Igdb): Promise<Found> {
-  const [bookRows, otherRows, gameRows] = await Promise.all([
+  const [bookRows, otherRows, animeRows, gameRows] = await Promise.all([
     wikidata(bookQuery(kind, tmdbId)),
     wikidata(otherScreensQuery(kind, tmdbId)),
+    wikidata(animeOfScreenQuery(kind, tmdbId)),
     gamesOrNull(igdb, () => wikidata(gamesOfScreenQuery(kind, tmdbId))),
   ]);
-  if (!bookRows.length && !gameRows?.length) return { links: [], games: gameRows !== null };
+  if (!bookRows.length && !animeRows.length && !gameRows?.length) return { links: [], games: gameRows !== null };
   const body = await tmdbTitle(kind, tmdbId, tmdbKey);
-  const [books, screens, games] = await Promise.all([
+  const [books, manga, screens, games] = await Promise.all([
     booksFor(admin, wikidataBookWorks(bookRows, kind, tmdbId, body), wikidataWorkNames(bookRows, 'workNames') as Record<string, string[]>),
+    mangaOfScreen(admin, kind, tmdbId, body, animeRows),
     // The entry carrying this TMDB id must be this title, as for its books and games.
     confirmedScreens(wikidataOtherScreenClaims(otherRows, kind, tmdbId, body), tmdbKey),
     gameRows === null ? null : gamesOrNull(igdb, (asked) =>
       // deno-lint-ignore no-explicit-any
       gameLinks(admin, asked, wikidataGameClaims(gameRows, (row: any) => wikidataRowIsTmdbTitle(row, kind, tmdbId, body)))),
   ]);
-  return { links: [...books, ...screens, ...(games ?? [])], games: games !== null };
+  // An anime's manga stands in for its books: what Wikidata and Open Library
+  // hold for a manga is its volumes one by one ("ONE PIECE 1" to "ONE PIECE 8").
+  const print = manga?.length ? manga : books;
+  return { links: [...print, ...screens, ...(games ?? [])], games: games !== null && manga !== null };
 }
 
 /** What a game is based on and what was made from it: books (oldest first), then movies and shows. */
@@ -443,15 +581,15 @@ async function formatItem(admin: any, id: string): Promise<FormatItem | null> {
  * The links for one subject. `admit` counts one request for the caller and
  * says whether it may go ahead; it is asked only when Wikidata is. Never
  * throws: a source that fails is named in `failed`, nothing is stored, and the
- * next open tries again. Game links are left out unless the request said the
- * app can draw them (`games`).
+ * next open tries again. Game, anime and manga links are left out unless the
+ * request said the app can draw them.
  */
 // deno-lint-ignore no-explicit-any
 export async function alsoAs(admin: any, subject: AlsoAsSubject, admit: () => Promise<boolean>, sources: AlsoAsSources = {}): Promise<AlsoAsAnswer> {
   const answer = await withFormats(admin, subject, admit, sources);
-  if (subject.games) return answer;
+  const drawn = (kind: unknown) => (kind === 'game' ? subject.games : kind === 'anime' ? subject.anime : kind === 'manga' ? subject.manga : true);
   // deno-lint-ignore no-explicit-any
-  return { ...answer, links: answer.links.filter((link: any) => link?.kind !== 'game') };
+  return { ...answer, links: answer.links.filter((link: any) => drawn(link?.kind)) };
 }
 
 /**
@@ -493,6 +631,7 @@ async function storedLinks(admin: any, subject: AlsoAsSubject, admit: () => Prom
   let key: string;
   let olid = '';
   let igdbId = '';
+  let anilist: { kind: 'anime' | 'manga'; id: number } | null = null;
   if (subject.kind === 'book') {
     const { data: item, error } = await admin.from('media_items').select('source, source_id').eq('id', subject.id).maybeSingle();
     if (error) {
@@ -506,8 +645,12 @@ async function storedLinks(admin: any, subject: AlsoAsSubject, admit: () => Prom
     } else if (item.source === 'igdb' && /^\d{1,12}$/.test(item.source_id)) {
       igdbId = item.source_id;
       key = `igdb:${igdbId}`;
+    } else if (item.source === 'anilist' && /^(anime|manga):\d{1,9}$/.test(item.source_id)) {
+      const [kind, id] = item.source_id.split(':');
+      anilist = { kind, id: Number(id) };
+      key = `anilist:${item.source_id}`;
     } else {
-      // Only Open Library books and IGDB games can be found in Wikidata this way.
+      // Only Open Library books, IGDB games and AniList titles can be linked this way.
       return { links: [], failed: [] };
     }
   } else {
@@ -535,7 +678,8 @@ async function storedLinks(admin: any, subject: AlsoAsSubject, admit: () => Prom
 
   let found: Found;
   try {
-    if (igdbId) found = await linksOfGame(admin, igdbId, tmdbKey, igdb!);
+    if (anilist) found = await linksOfAnilist(admin, anilist.kind, anilist.id, tmdbKey);
+    else if (igdbId) found = await linksOfGame(admin, igdbId, tmdbKey, igdb!);
     else if (subject.kind === 'book') found = await linksOfBook(admin, olid, tmdbKey, igdb);
     else found = await linksOfScreen(admin, subject.kind, subject.tmdbId, tmdbKey, igdb);
   } catch (reason) {
