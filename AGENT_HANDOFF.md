@@ -48,7 +48,6 @@ pull request is open for her to look at.
 - Correction: that iPhone Home change is in the old Home, which is not the one people see
   (`STAGE_B_IPHONE_ENABLED` is on, so `HomeStageB` is shown). It is harmless and changes
   nothing a person sees.
-- The iPhone changes are type-checked and linted only. Nobody has run them on a phone.
 
 ## Library kept on the device (third ask, 1 Jan 2027: "do all of these")
 
@@ -99,11 +98,30 @@ Import steps that wait say so in words ("Connecting…") with no spinner.
 - `pnpm run test-storybook:web`: 173 passed (re-run after the on-device copy)
 - `tokens:check`, `copy:check`, `csp:check`, `core:check`: pass
 
+## Run in a browser and a simulator (1 to 2 Jan 2027)
+
+- Web, real Chromium, this branch's build served locally against Staging as the dedicated
+  test account (the Cloudflare preview sits behind Cloudflare Access): no loader on Home,
+  Library, History or Calendar; with the server held 6 s a return visit had drawn by 0.7 s
+  from the copy, and a visit with no copy stayed blank for the 6 s.
+- iPhone simulator (iPhone 17 Pro, iOS 27.0), development build of this branch: Home and
+  Library draw; after closing the app and renaming a title in the stored watchlist copy, the
+  first draw listed the renamed title and the server's answer replaced it 4 s later.
+- iPhone sign out, same kind of build, dedicated test account: before, the phone held seven
+  `plot-snapshot` copies, `plot_boot_profile` and the session; after Settings > Sign out, all
+  of those were gone and the sign-in screen showed.
+- A Release build of this branch compiles (0 errors) and opens to the sign-in screen. It was
+  not signed in: the screen shows Cloudflare's "Verify you are human", which an agent must not
+  tick, and a Release build deletes a hand-placed session by design. So a true cold start of
+  a signed-in Release build has still not been timed.
+- Not on a physical phone.
+- Noticed, older than this branch: sign out leaves `plot:home-recs`, `plot.forYou.catalogPicks`
+  and `plot:person-alerts` for that account in the phone's storage.
+
 ## Next action
 
 Savannah looks at the draft pull request's Cloudflare preview and reads the new privacy
-sentence. Nobody has run the iPhone changes on a phone: do that before merge (open, close,
-reopen: the library should be there at once; sign out: it should be gone). Re-run
+sentence. The iPhone changes ran in a simulator (above), not on a physical phone. Re-run
 `scripts/tests/titlePageIndexWrite.test.mjs` outside the sandbox. Delete this file in the
 last push before merge.
 
