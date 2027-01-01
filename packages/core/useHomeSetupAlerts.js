@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
 import { supabase } from './supabase.js';
 import { reportActionFailure, FAILED_ACTIONS } from './actionFailures.js';
+import { readSnapshot, writeSnapshot } from './deviceSnapshot.js';
+
+const SNAPSHOT = 'homeSetupAlerts';
 
 /**
  * Whether a notification_preferences row means alerts were turned on by the
@@ -37,6 +40,7 @@ export function useHomeSetupAlerts(userId) {
       .select('episode_alerts, push_enabled').eq('user_id', userId).maybeSingle();
     // An unread row is "not yet", never a tick the person did not earn.
     setState({ userId, on: !error && alertsChosen(data) });
+    if (!error) writeSnapshot(userId, SNAPSHOT, { on: alertsChosen(data) });
   }, [userId]);
 
   useEffect(() => {
@@ -57,12 +61,17 @@ export function useHomeSetupAlerts(userId) {
       return false;
     }
     setState({ userId, on: true });
+    writeSnapshot(userId, SNAPSHOT, { on: true });
     return true;
   }, [userId, busy]);
 
+  // Until this account's row has been read, the answer this device last saw
+  // stands in for it (deviceSnapshot.js), so Home is not held for the read.
+  const read = state.userId === userId;
+  const copy = read ? null : readSnapshot(userId, SNAPSHOT);
   return {
-    on: state.userId === userId && state.on,
-    loading: !!userId && state.userId !== userId,
+    on: read ? state.on : copy?.on === true,
+    loading: !!userId && !read && !copy,
     busy,
     failed,
     turnOn,

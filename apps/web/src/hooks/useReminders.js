@@ -1,10 +1,16 @@
 import { useState, useEffect, useCallback } from 'react';
 import { supabase } from '@plot/core/supabase.js';
+import { readSnapshot, writeSnapshot } from '@plot/core/deviceSnapshot.js';
 import { localDateStr } from '../utils/date.js';
 
+const SNAPSHOT = 'reminders';
+
 export function useReminders(userId) {
-  const [reminders, setReminders] = useState([]);
-  const [loading,   setLoading]   = useState(true);
+  // The first render draws from the copy kept on the device, when there is
+  // one (core deviceSnapshot.js). The load below still runs at once and
+  // replaces it; `loading` is only true when there is no copy.
+  const [reminders, setReminders] = useState(() => readSnapshot(userId, SNAPSHOT) ?? []);
+  const [loading,   setLoading]   = useState(() => !readSnapshot(userId, SNAPSHOT));
 
   /* ── Load all reminders for this user ── */
   const load = useCallback(async () => {
@@ -18,6 +24,9 @@ export function useReminders(userId) {
       .limit(200);
     if (error) console.error('[useReminders] load failed:', error);
     setReminders(data || []);
+    // A later add or remove is picked up by the next load; it only moves the
+    // first paint of the next open.
+    if (!error) writeSnapshot(userId, SNAPSHOT, data || []);
     setLoading(false);
   }, [userId]);
 

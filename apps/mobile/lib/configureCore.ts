@@ -9,6 +9,7 @@ import { notifyPendingWatchQueued } from '@plot/core/watchQueued.js';
 import { onUpgradeSheetGateHit, onUpgradeSheetGateViewed } from '@plot/core/upgradeSheet.js';
 import { premiumTrialPromptTriggerForImport, requestPremiumTrialPrompt } from '@plot/core/premiumTrialPrompt.js';
 import { secureSessionStorage } from './secureStorage';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { initAnalytics, track, EVENTS } from './analytics';
 import { FOR_YOU } from '@plot/core/copy/forYou.js';
 import { confirmDone, tapDone } from './feedback';
@@ -165,6 +166,17 @@ configure({
   // Account-delete lifecycle (reliability gate).
   onDeleteAccountStarted: () => track(EVENTS.ACCOUNT_DELETE_STARTED, {}),
   onDeleteAccountFailed: (payload: { reason: string; status?: number }) => track(EVENTS.ACCOUNT_DELETE_FAILED, payload),
+  // The last copy of this person's library, kept on the phone so screens draw
+  // at once on the next open (core deviceSnapshot.js). AsyncStorage cannot
+  // answer on a first render, so the root layout reads the copies into memory
+  // before any screen draws (hydrateSnapshots in app/_layout.tsx) and removes
+  // them on sign-out.
+  snapshotStorage: {
+    getItem: (key: string) => AsyncStorage.getItem(key),
+    setItem: (key: string, value: string) => AsyncStorage.setItem(key, value),
+    removeItem: (key: string) => AsyncStorage.removeItem(key),
+    keys: async () => [...await AsyncStorage.getAllKeys()],
+  },
   // The storage seam: mobile persists the Supabase session encrypted, key held
   // in the Keychain/Keystore via SecureStore (see lib/secureStorage.ts).
   supabaseClientOptions: {

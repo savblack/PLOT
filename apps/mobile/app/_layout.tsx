@@ -18,6 +18,7 @@ import { onboardingGuardDecision, readOnboardingUntilDecided } from '@plot/core/
 import { initAnalytics, identifyUser, resetAnalytics, setPersonProps, trackScreenView } from '../lib/analytics';
 import { screenNameFromSegments } from '../lib/screenName';
 import { hydrateSectionOpenState } from '../lib/sectionOpenState';
+import { clearSnapshots, hydrateSnapshots } from '@plot/core/deviceSnapshot.js';
 import { forgetBootProfile, readBootProfile, rememberBootProfile, type CachedBootProfile } from '../lib/bootProfile';
 import { consumeTraktState, exchangeTraktCode } from '../hooks/useTraktSync';
 import { consumeSimklState, exchangeSimklCode } from '../hooks/useSimklSync';
@@ -272,6 +273,8 @@ function RootInner() {
       if (!nextId) {
         bootProfileRef.current = null;
         forgetBootProfile();
+        // Signed out: the copy of their library leaves the phone with them.
+        void clearSnapshots();
         resetAnalytics();
         setOnboardingComplete(null);
         profileReadyRef.current = false;
@@ -307,7 +310,11 @@ function RootInner() {
     // waiting for the remembered account costs no round trip. If the auth
     // listener below got in first, it found nothing remembered and began the
     // blocking read; this begin() then opens the app and replaces that read.
-    Promise.all([supabase.auth.getSession(), readBootProfile()]).then(([{ data: { session: next } }, remembered]) => {
+    Promise.all([supabase.auth.getSession(), readBootProfile()]).then(async ([{ data: { session: next } }, remembered]) => {
+      // The copy of this account's library, read into memory before any
+      // screen draws so each one can start from it (core deviceSnapshot.js).
+      // Also from the phone's own storage: no round trip.
+      await hydrateSnapshots(next?.user?.id);
       if (cancelled) return;
       bootProfileRef.current = remembered;
       begin(next);
@@ -391,7 +398,7 @@ function RootInner() {
   return (
     <SafeAreaProvider>
       {/* Shared user data — loads once after login; screens navigate instantly */}
-      <AppDataProvider key={session?.user.id ?? 'signed-out'}>
+      <AppDataProvider key={session?.user.id ?? 'signed-out'} initialUser={session?.user ?? null}>
         <ThemeEntitlement signedIn={!!session?.user} />
         <MediaPanelProvider>
           <PushHost signedIn={!!session?.user} onboardingComplete={onboardingComplete} />

@@ -4,9 +4,11 @@
 or the iPhone app. The wordmark loader, the spinners and the grey placeholder shapes are
 gone; the background shows and the page appears when it is ready. A button you just pressed
 still shows it is working. Savannah asked for this on 1 Jan 2027 ("get rid of ALL loading
-screens"). Nothing is merged; she needs to look at it and say whether to open a pull request.
+screens"). After that she asked for shorter waits, and then for the library to be kept on the device so
+a return visit shows it at once. All three are in this branch. Nothing is merged; a draft
+pull request is open for her to look at.
 
-- **Status:** paused, work finished and checked, not yet a pull request
+- **Status:** paused, work finished and checked, draft pull request open
 - **Owner:** Claude (bb thread thr_7j63ybf2gk)
 - **Branch:** `bb/remove-all-loading-screens-thr_7j63ybf2gk`
 - **Worktree:** a bb harness worktree under `~/.bb/plugins/environment-git-worktree/`, outside
@@ -43,11 +45,39 @@ screens"). Nothing is merged; she needs to look at it and say whether to open a 
   finished account is remembered; signing out forgets it.
 - iPhone Home: the profile and the six shelf requests go out together instead of the profile
   first (`apps/mobile/app/(app)/index.tsx`).
-- Not done, the biggest remaining wait: every open still fetches the watchlist, watching,
-  history and the rest before Home can draw. Keeping the last copy on the device and showing
-  it at once would remove that, but it puts a copy of someone's library on the device, so it
-  is Savannah's call.
+- Correction: that iPhone Home change is in the old Home, which is not the one people see
+  (`STAGE_B_IPHONE_ENABLED` is on, so `HomeStageB` is shown). It is harmless and changes
+  nothing a person sees.
 - The iPhone changes are type-checked and linted only. Nobody has run them on a phone.
+
+## Library kept on the device (third ask, 1 Jan 2027: "do all of these")
+
+- `packages/core/deviceSnapshot.js` keeps the last copy of a person's library on their device
+  and the hooks show it at once, then replace it with what the server says. Covered:
+  watchlist, watching, history, custom and shared lists, favorites, top lists, Home setup
+  alerts, the media library and (web) reminders. Private notes are left out on purpose.
+- Storage is passed in by each app (`config.snapshotStorage`): the browser's local storage
+  on web (`apps/web/src/utils/snapshotStorage.js`), AsyncStorage on iPhone
+  (`apps/mobile/lib/configureCore.ts`). The copy is kept per account, is ignored after 30
+  days or above 1.5 million characters, and is removed on sign-out
+  (`sessionCache.js` on web, `app/_layout.tsx` on iPhone).
+- `snapshotStorage` is in the config typedef only, not in `defaults`: the defaults are bundled
+  into the import engine and adding a key fails `build-import-engine --check`.
+- iPhone reads the copy before the first screen (`hydrateSnapshots` in `app/_layout.tsx`) and
+  the signed-in person is known on the first render (`initialUser` in `AppDataContext.tsx`,
+  `useCurrentUser.ts`).
+- Watchlist in one trip: `readMyList` in `packages/core/listReads.js` reads the items with the
+  list id remembered on the device while it confirms the id, instead of one after the other.
+- Custom lists: item reads go out eight at a time instead of one by one
+  (`packages/core/useCustomLists.js`).
+- Privacy policy says so, in both copies (`apps/website/privacy.html`,
+  `apps/web/src/pages/PrivacyPage.jsx`), dated January 2027. Savannah should read that sentence.
+- Tests: `packages/core/tests/unit/deviceSnapshot.test.js`, `readMyList.test.js`, additions to
+  `historyStore.test.js`, and a browser test `apps/web/tests/smoke/device-copy.spec.js` (a
+  second visit shows the library while the server is held back; sign-out removes the copy;
+  another account never sees it).
+- Known small edge: a History screen still open at the moment of sign-out can store an empty
+  history copy for that account. The next sign-in replaces it with the server's answer.
 
 ## Kept on purpose
 
@@ -61,21 +91,24 @@ Import steps that wait say so in words ("Connecting…") with no spinner.
 - `pnpm run lint`: 0 errors (127 warnings, the existing mobile backlog)
 - `pnpm run build`, `pnpm run bundle:check`: pass
 - `pnpm --filter @plot/mobile run typecheck`: pass
-- `pnpm run test:unit`: web 874/874 and core 2465/2465 pass. One script test,
+- `pnpm run test:unit`: web 874/874 and core 2488/2488 pass. One script test,
   `scripts/tests/titlePageIndexWrite.test.mjs`, could not start its local Postgres inside
   the agent sandbox (`shmget: Operation not permitted`). It does not touch this change.
   Re-run it outside the sandbox before merge.
-- `pnpm run test:smoke`: 145 passed, 1 skipped (re-run after the shorter-wait changes)
-- `pnpm run test-storybook:web`: 173 passed
+- `pnpm run test:smoke`: 149 passed, 1 skipped (re-run after the on-device copy)
+- `pnpm run test-storybook:web`: 173 passed (re-run after the on-device copy)
 - `tokens:check`, `copy:check`, `csp:check`, `core:check`: pass
 
 ## Next action
 
-Savannah looks at it (a draft pull request gives a Cloudflare preview). Not checked by eye
-on a phone or in a browser yet: pages that used to show placeholders are blank for the
-moment before content arrives, and that is worth seeing on a slow connection.
+Savannah looks at the draft pull request's Cloudflare preview and reads the new privacy
+sentence. Nobody has run the iPhone changes on a phone: do that before merge (open, close,
+reopen: the library should be there at once; sign out: it should be gone). Re-run
+`scripts/tests/titlePageIndexWrite.test.mjs` outside the sandbox. Delete this file in the
+last push before merge.
 
 ## Approvals
 
-- Given: remove all loading screens (1 Jan 2027).
-- Still needed: opening the pull request and merging.
+- Given: remove all loading screens; shorter waits; keep the library on the device, watchlist
+  in one trip, open a draft pull request (all 1 Jan 2027).
+- Still needed: marking the pull request ready, and merging.

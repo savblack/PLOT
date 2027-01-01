@@ -1,4 +1,5 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
+import { readSnapshot, writeSnapshot } from './deviceSnapshot.js';
 import { supabase } from './supabase.js';
 import { isTopListRank } from './listCollections.js';
 import { tmdb } from './tmdb.js';
@@ -52,15 +53,28 @@ function defaultFetchDetails(mediaType, tmdbId) {
  *   moveDown: (listType: string, rank: number) => any;
  * }}
  */
+const SNAPSHOT = 'topLists';
+
 export function useTopLists(userId) {
-  const [lists,   setLists]   = useState({ movies: [], tv: [] });
-  const [loading, setLoading] = useState(true);
+  // The first render draws from the copy kept on the device, when there is
+  // one (deviceSnapshot.js). The load below still runs at once and replaces it.
+  const [lists,   setLists]   = useState(() => readSnapshot(userId, SNAPSHOT) ?? { movies: [], tv: [] });
+  const [loading, setLoading] = useState(() => !readSnapshot(userId, SNAPSHOT));
   const [error,   setError]   = useState(false);
+  // The account whose rows came from the server, and the one whose device
+  // copy the state above started from.
+  const loadedFor = useRef(null);
+  const shownFor = useRef(readSnapshot(userId, SNAPSHOT) ? userId : null);
 
   const load = useCallback(async () => {
     if (!userId) { setLoading(false); return; }
     setError(false);
-    setLoading(true);
+    // Rows are already up (this account's device copy, or an earlier load):
+    // they stay up while this read runs. Only an account with neither waits.
+    const copy = readSnapshot(userId, SNAPSHOT);
+    if (copy && loadedFor.current !== userId && shownFor.current !== userId) setLists(copy);
+    shownFor.current = userId;
+    setLoading(!copy);
     try {
       const { data, error: selErr } = await supabase
         .from('user_top_lists')
@@ -72,6 +86,7 @@ export function useTopLists(userId) {
       const movies = (data || []).filter(r => r.list_type === 'movies');
       const tv     = (data || []).filter(r => r.list_type === 'tv');
       setLists({ movies, tv });
+      loadedFor.current = userId;
     } catch (e) {
       console.error('[useTopLists] load failed', e);
       setError(true);
@@ -82,6 +97,11 @@ export function useTopLists(userId) {
 
   // eslint-disable-next-line react-hooks/set-state-in-effect -- loading is delegated to the stable loader callback
   useEffect(() => { load(); }, [load]);
+
+  // Keep the device copy in step with the server's rows and every change since.
+  useEffect(() => {
+    if (userId && loadedFor.current === userId) writeSnapshot(userId, SNAPSHOT, lists);
+  }, [userId, lists]);
 
   const setSlot = useCallback(async (listType, rank, item) => {
     if (!userId || !isTopListRank(rank)) return false;

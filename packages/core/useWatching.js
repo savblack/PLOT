@@ -11,6 +11,7 @@ import { episodeAlertsPromptForTick, noteEpisodeAlertsCandidate } from './episod
 import { sortWatching, withLastActivity } from './watchingOrder.js';
 import { readWatchingActivity } from './watchingActivity.js';
 import { readAllPages } from './pagedRead.js';
+import { readSnapshot, writeSnapshot } from './deviceSnapshot.js';
 
 /** Put a show's episode pointer back where it was (undo toast). The old
  * updated_at goes back too, so undoing a tick does not move the show to the
@@ -189,9 +190,14 @@ export function readWatchingRows(userId) {
  *   reload: () => Promise<void>;
  * }}
  */
+const SNAPSHOT = 'watching';
+
 export function useWatching(userId) {
-  const [items,   setItems]   = useState([]);
-  const [loading, setLoading] = useState(true);
+  // The first render draws from the copy kept on the device, when there is
+  // one (deviceSnapshot.js). The load below still runs at once and replaces
+  // it; `loading` is only true when there is no copy.
+  const [items,   setItems]   = useState(() => readSnapshot(userId, SNAPSHOT) ?? []);
+  const [loading, setLoading] = useState(() => !readSnapshot(userId, SNAPSHOT));
   const [error,   setError]   = useState(false);
   const seasonCache = useRef({}); // keyed by "tmdbId-sN" — useRef avoids re-creating fetchSeason on every write
   const itemsRef = useRef(items);
@@ -200,6 +206,8 @@ export function useWatching(userId) {
   // an account only: a reload (undo, every import tick) keeps the rows up, so
   // nothing gated on `loading` flashes. Switching account is a first load.
   const loadedFor = useRef(null);
+  // The account whose device copy the state above started from.
+  const shownFor = useRef(readSnapshot(userId, SNAPSHOT) ? userId : null);
   // One episode tick per show at a time (see markEpisodeWatched).
   const [queueTick] = useState(createKeyedQueue);
 
@@ -207,7 +215,14 @@ export function useWatching(userId) {
   const loadWatching = useCallback(async () => {
     if (!userId) { setLoading(false); return; }
     setError(false);
-    if (loadedFor.current !== userId) setLoading(true);
+    if (loadedFor.current !== userId) {
+      // A first load for this account: its device copy goes on screen if it
+      // is not there already, and only an account with no copy waits.
+      const copy = readSnapshot(userId, SNAPSHOT);
+      if (copy && shownFor.current !== userId) { itemsRef.current = copy; setItems(copy); }
+      setLoading(!copy);
+      shownFor.current = userId;
+    }
     try {
       const data = await readWatchingRows(userId);
       // select('*') includes last_activity_at, the outside activity.
@@ -227,6 +242,13 @@ export function useWatching(userId) {
   // eslint-disable-next-line react-hooks/set-state-in-effect -- loading is delegated to the stable loader callback
   useEffect(() => { loadWatching(); }, [loadWatching]);
   useEffect(() => on(WATCHING_CHANGED_EVENT, loadWatching), [loadWatching]);
+
+  // Keep the device copy in step with the server's rows and every change
+  // since. Not before the first load: until then `items` may be the copy
+  // itself, or for one render the previous account's rows.
+  useEffect(() => {
+    if (userId && loadedFor.current === userId) writeSnapshot(userId, SNAPSHOT, items);
+  }, [userId, items]);
 
   /* ── Re-read activity when an episode or show is logged elsewhere ── */
   // History, the title page's episode grid and imports never write the

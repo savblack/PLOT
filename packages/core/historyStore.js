@@ -11,7 +11,10 @@
  *   instance shows them at once with no read;
  * - a read from the server only when something this client did not write
  *   changed the table (an import, a sync, an undo, a bulk clear), on an
- *   explicit reload, or when the rows are older than `maxAgeMs` at mount.
+ *   explicit reload, or when the rows are older than `maxAgeMs` at mount;
+ * - the copy of the rows kept on the device (`readCached`), when there is one,
+ *   is what a reader draws from until the first read lands. It is never
+ *   taken for loaded: that first read still runs, and replaces it.
  *
  * Plain JS with no React, Supabase or platform globals, so it runs under
  * `node --test` and on both apps. useHistory.js owns the instance.
@@ -26,6 +29,8 @@
  *   reloadDelayMs?: number,
  *   foregroundMaxAgeMs?: number,
  *   now?: () => number,
+ *   readCached?: (userId: string) => any[] | null | undefined,
+ *   writeCached?: (userId: string, entries: any[]) => void,
  * }} HistoryStoreOptions
  */
 
@@ -56,6 +61,8 @@ export function createHistoryStore({
   reloadDelayMs = HISTORY_RELOAD_DELAY_MS,
   foregroundMaxAgeMs = HISTORY_FOREGROUND_MAX_AGE_MS,
   now = Date.now,
+  readCached,
+  writeCached,
 }) {
   /** userId -> per-user state. Keyed by user so one account never reads another's rows. */
   const states = new Map();
@@ -68,8 +75,11 @@ export function createHistoryStore({
   function stateFor(userId) {
     let state = states.get(userId);
     if (!state) {
+      const cached = readCached?.(userId);
+      const fromDevice = Array.isArray(cached);
       state = {
-        entries: EMPTY_ENTRIES,
+        entries: fromDevice ? cached : EMPTY_ENTRIES,
+        fromDevice,        // showing the device's copy until the first read lands
         loaded: false,     // a read has succeeded at least once
         loadedAt: 0,
         stale: false,      // changed outside this client while nobody was reading
@@ -77,7 +87,7 @@ export function createHistoryStore({
         inflight: null,    // Promise<void> while a read (and its follow-ups) runs
         again: false,      // read once more when the current read finishes
         writes: 0,         // bumped by every local patch
-        snapshot: NOT_LOADED,
+        snapshot: fromDevice ? { entries: cached, loading: false, loadError: false } : NOT_LOADED,
       };
       states.set(userId, state);
     }
@@ -85,7 +95,7 @@ export function createHistoryStore({
   }
 
   function publish(userId, state) {
-    const loading = !state.loaded && !!state.inflight;
+    const loading = !state.loaded && !state.fromDevice && !!state.inflight;
     const previous = state.snapshot;
     if (previous.entries !== state.entries || previous.loading !== loading || previous.loadError !== state.loadError) {
       state.snapshot = { entries: state.entries, loading, loadError: state.loadError };
@@ -125,6 +135,7 @@ export function createHistoryStore({
             continue;
           }
           state.entries = rows;
+          writeCached?.(userId, rows);
           state.loaded = true;
           state.loadedAt = now();
           state.stale = false;
@@ -167,7 +178,10 @@ export function createHistoryStore({
      */
     getSnapshot(userId) {
       if (!userId) return SIGNED_OUT;
-      return states.get(userId)?.snapshot ?? NOT_LOADED;
+      // A first render happens before ensureLoaded(): if the device holds a
+      // copy, that render draws from it and not from an empty, loading list.
+      const state = states.get(userId) ?? (Array.isArray(readCached?.(userId)) ? stateFor(userId) : null);
+      return state?.snapshot ?? NOT_LOADED;
     },
 
     /**
@@ -244,6 +258,8 @@ export function createHistoryStore({
       if (!userId) return;
       const state = stateFor(userId);
       state.entries = patch(state.entries);
+      // Once the server's rows are in, the device copy follows every change.
+      if (state.loaded) writeCached?.(userId, state.entries);
       state.writes += 1;
       publish(userId, state);
     },

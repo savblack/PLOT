@@ -1,4 +1,5 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
+import { readSnapshot, writeSnapshot } from './deviceSnapshot.js';
 import { supabase } from './supabase.js';
 import { mediaIdentityRow, tmdbIdFromItem } from './media.js';
 import { findHistoryEntry, logWatchedItem, saveFavorite, findTitle, hasTitle, matchesTitle, statedMediaType } from './userMedia.js';
@@ -25,12 +26,27 @@ import { registerUndo, removalConfirmed, restoreRow, UNDO_ACTIONS } from './undo
  *   toggleFavorite: (item: any, opts?: { undo?: import('./undo.js').UndoOption }) => Promise<any>;
  * }}
  */
+const SNAPSHOT = 'favorites';
+
 export function useFavorites(userId, { watching, watchlist } = {}) {
-  const [favorites, setFavorites] = useState([]);
-  const [loading,   setLoading]   = useState(true);
+  // The first render draws from the copy kept on the device, when there is
+  // one (deviceSnapshot.js). The load below still runs at once and replaces
+  // it; `loading` is only true when there is no copy.
+  const [favorites, setFavorites] = useState(() => readSnapshot(userId, SNAPSHOT) ?? []);
+  const [loading,   setLoading]   = useState(() => !readSnapshot(userId, SNAPSHOT));
+  // The account whose rows came from the server, and the one whose device
+  // copy the state above started from.
+  const loadedFor = useRef(null);
+  const shownFor = useRef(readSnapshot(userId, SNAPSHOT) ? userId : null);
 
   const load = useCallback(async () => {
     if (!userId) { setLoading(false); return; }
+    if (loadedFor.current !== userId && shownFor.current !== userId) {
+      // The account arrived after the first render: show its device copy now.
+      const copy = readSnapshot(userId, SNAPSHOT);
+      if (copy) { setFavorites(copy); setLoading(false); }
+      shownFor.current = userId;
+    }
     try {
       // Paged: one request stops at 1,000 rows with no error. `id` breaks ties
       // (created_at can repeat after an import) so pages never overlap.
@@ -42,10 +58,13 @@ export function useFavorites(userId, { watching, watchlist } = {}) {
         .order('id')
         .range(from, to));
       setFavorites(rows);
+      loadedFor.current = userId;
     } catch (error) {
       // As before, a failed load shows no favourites rather than a stale or
       // partial set (a partial one would read as "these are all of them").
       reportLoadFailure(FAILED_LOADS.FAVOURITES, error);
+      // Not loaded any more: the empty set below must not replace the device copy.
+      loadedFor.current = null;
       setFavorites([]);
     }
     setLoading(false);
@@ -54,6 +73,11 @@ export function useFavorites(userId, { watching, watchlist } = {}) {
   // eslint-disable-next-line react-hooks/set-state-in-effect -- loading is delegated to the stable loader callback
   useEffect(() => { load(); }, [load]);
   useEffect(() => on(FAVOURITES_CHANGED_EVENT, load), [load]);
+
+  // Keep the device copy in step with the server's rows and every change since.
+  useEffect(() => {
+    if (userId && loadedFor.current === userId) writeSnapshot(userId, SNAPSHOT, favorites);
+  }, [userId, favorites]);
 
   const isFavorite = useCallback(
     (tmdbId, ref) => hasTitle(favorites, tmdbId, ref),

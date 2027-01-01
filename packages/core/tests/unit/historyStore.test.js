@@ -340,3 +340,91 @@ test('nothing is read on becoming visible when nobody is reading, or before the 
   empty.store.appBecameVisible();
   assert.deepEqual(empty.store.getSnapshot('u1'), { entries: [], loading: true, loadError: false });
 });
+
+/* ── The copy kept on the device ── */
+
+/** A device that remembers each user's rows between opens. */
+function device(initial = {}) {
+  const copies = new Map(Object.entries(initial));
+  return {
+    copies,
+    readCached: (userId) => copies.get(userId) ?? null,
+    writeCached: (userId, entries) => { copies.set(userId, entries); },
+  };
+}
+
+test('a reader draws from the device copy at once, and the server read still runs and replaces it', async () => {
+  const server = fakeServer({ ann: [{ id: 2 }, { id: 1 }] });
+  server.hold = true;
+  const phone = device({ ann: [{ id: 1 }] });
+  const store = createHistoryStore({ fetchAll: server.fetchAll, ...phone });
+
+  // The first render, before anything has been asked of the server.
+  assert.deepEqual(store.getSnapshot('ann'), { entries: [{ id: 1 }], loading: false, loadError: false });
+  const r = reader(store, 'ann');
+  const loaded = store.ensureLoaded('ann');
+  assert.equal(server.reads, 1, 'a copy is never taken for loaded');
+  assert.equal(store.getSnapshot('ann').loading, false, 'nothing waits while the copy is up');
+  assert.deepEqual(r.entries, [{ id: 1 }]);
+
+  server.release();
+  await loaded;
+  assert.deepEqual(r.entries, [{ id: 2 }, { id: 1 }]);
+  assert.deepEqual(phone.copies.get('ann'), [{ id: 2 }, { id: 1 }], 'the device copy follows the server');
+  r.stop();
+});
+
+test('with no device copy the first read is still a wait', async () => {
+  const server = fakeServer({ ann: [{ id: 1 }] });
+  server.hold = true;
+  const store = createHistoryStore({ fetchAll: server.fetchAll, ...device() });
+  assert.equal(store.getSnapshot('ann').loading, true);
+  const loaded = store.ensureLoaded('ann');
+  assert.equal(store.getSnapshot('ann').loading, true);
+  server.release();
+  await loaded;
+  assert.equal(store.getSnapshot('ann').loading, false);
+});
+
+test('one account is never shown another account\'s device copy', () => {
+  const store = createHistoryStore({ fetchAll: fakeServer().fetchAll, ...device({ ann: [{ id: 1 }] }) });
+  assert.deepEqual(store.getSnapshot('bob').entries, []);
+  assert.equal(store.getSnapshot('bob').loading, true);
+});
+
+test('a local write reaches the device copy once the server rows are in, and not before', async () => {
+  const server = fakeServer({ ann: [{ id: 1 }] });
+  server.hold = true;
+  const phone = device({ ann: [{ id: 1 }] });
+  const store = createHistoryStore({ fetchAll: server.fetchAll, ...phone });
+  const r = reader(store, 'ann');
+  const loaded = store.ensureLoaded('ann');
+
+  // Patched while only the copy is up: shown, but the copy on the device is
+  // not rewritten from rows the server has not confirmed.
+  store.mutate('ann', (rows) => [{ id: 2 }, ...rows]);
+  assert.deepEqual(r.entries, [{ id: 2 }, { id: 1 }]);
+  assert.deepEqual(phone.copies.get('ann'), [{ id: 1 }]);
+
+  server.set('ann', [{ id: 2 }, { id: 1 }]);
+  server.release();
+  await tick();
+  server.release();
+  await loaded;
+  store.mutate('ann', (rows) => rows.filter((row) => row.id !== 1));
+  assert.deepEqual(phone.copies.get('ann'), [{ id: 2 }]);
+  r.stop();
+});
+
+test('a failed first read leaves the device copy on screen and untouched', async () => {
+  const server = fakeServer({ ann: [] });
+  server.failNext = true;
+  const phone = device({ ann: [{ id: 1 }] });
+  const store = createHistoryStore({ fetchAll: server.fetchAll, onLoadError: () => {}, ...phone });
+  const r = reader(store, 'ann');
+  await store.ensureLoaded('ann');
+  assert.deepEqual(r.entries, [{ id: 1 }]);
+  assert.equal(store.getSnapshot('ann').loadError, true);
+  assert.deepEqual(phone.copies.get('ann'), [{ id: 1 }]);
+  r.stop();
+});

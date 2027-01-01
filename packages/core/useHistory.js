@@ -9,6 +9,7 @@ import { createHistoryStore } from './historyStore.js';
 import { isAppVisible, onAppVisibilityChange } from './appVisibility.js';
 import { reportActionFailure, reportLoadFailure, historyFailureAction, FAILED_ACTIONS, FAILED_LOADS } from './actionFailures.js';
 import { registerUndo, removalConfirmed, UNDO_ACTIONS } from './undo.js';
+import { readSnapshot, writeSnapshot } from './deviceSnapshot.js';
 
 // Moved to events.js, alongside the bus. Re-exported so existing import sites
 // keep resolving.
@@ -41,6 +42,10 @@ async function fetchAllHistory(userId) {
 // once, and a write made through one instance shows in all of them.
 const historyStore = createHistoryStore({
   fetchAll: fetchAllHistory,
+  // The rows as this device last saw them, so History, Home and every "have I
+  // watched this" draw at once on the next open (deviceSnapshot.js).
+  readCached: (userId) => readSnapshot(userId, 'history'),
+  writeCached: (userId, entries) => writeSnapshot(userId, 'history', entries),
   onLoadError: (e) => {
     console.error('[useHistory] load failed', e);
     reportLoadFailure(FAILED_LOADS.HISTORY, e);

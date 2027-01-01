@@ -1,3 +1,4 @@
+import { clearSnapshots } from '@plot/core/deviceSnapshot.js';
 import { readStorage, writeStorage, removeStorage } from './storage.js';
 
 /**
@@ -40,6 +41,13 @@ export function cacheOnboardingComplete(userId) {
   });
 }
 
+/**
+ * The session is gone (signed out, expired, or the account was deleted).
+ * Everything this browser kept about the account goes with it: the profile
+ * above and the copy of their library (core deviceSnapshot.js), so the next
+ * person to use this browser finds nothing of theirs.
+ */
 export function clearCachedSession() {
   removeStorage(PROFILE_CACHE_KEY);
+  void clearSnapshots();
 }

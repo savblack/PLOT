@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
 import { forgetMediaLibrary, loadMediaLibrary, loadMediaLibraryShared } from './mediaLibrary.js';
 import { MEDIA_CATALOG_ENABLED } from './features.js';
+import { readSnapshot, writeSnapshot } from './deviceSnapshot.js';
+
+const SNAPSHOT = 'mediaLibrary';
 
 const NO_ROWS = Object.freeze([]);
 
@@ -32,6 +35,8 @@ export function useMediaLibrary({ enabled = true, signedIn = false, userId = nul
     if (!active) return undefined;
     let live = true;
     (userId ? loadMediaLibraryShared(userId) : loadMediaLibrary()).then(({ rows, error }) => {
+      // A good answer becomes the copy the next open draws from (deviceSnapshot.js).
+      if (!error && userId) writeSnapshot(userId, SNAPSHOT, rows);
       if (live) setAnswer({ attempt, rows, error });
     });
     return () => { live = false; };
@@ -39,10 +44,12 @@ export function useMediaLibrary({ enabled = true, signedIn = false, userId = nul
 
   if (!active) return { rows: NO_ROWS, error: null, loading: false, active: false, reload };
   const current = answer?.attempt === attempt;
+  // Before the first answer, the rows this device last saw stand in for it.
+  const copy = answer || !userId ? null : readSnapshot(userId, SNAPSHOT);
   return {
-    rows: answer?.rows ?? NO_ROWS,
+    rows: answer?.rows ?? copy ?? NO_ROWS,
     error: current ? answer.error : null,
-    loading: !current,
+    loading: !current && !copy,
     active: true,
     reload,
   };

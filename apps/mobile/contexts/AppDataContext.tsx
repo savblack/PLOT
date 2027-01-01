@@ -70,7 +70,11 @@ interface AppData {
 
 const AppDataContext = createContext<AppData | null>(null);
 
-export function AppDataProvider({ children }: { children: ReactNode }) {
+export function AppDataProvider({ children, initialUser = null }: {
+  children: ReactNode;
+  /** The session's user, when the root layout already has it (useCurrentUser). */
+  initialUser?: { id: string } | null;
+}) {
   const [active, setActive] = useState(AppState.currentState === 'active');
   const [sessionActivityAt, setSessionActivityAt] = useState(0);
   useEffect(() => {
@@ -81,7 +85,7 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
     });
     return () => subscription.remove();
   }, []);
-  const { userId, user, profile, refreshProfile } = useCurrentUser();
+  const { userId, user, profile, refreshProfile } = useCurrentUser(initialUser);
   // The account whose sessions are counted: none until its profile has loaded.
   const sessionUserId = profile?.id === userId ? userId : null;
   const sessionTimezone = profile?.timezone;
