@@ -1,6 +1,6 @@
 # Handoff: move the iPhone app to Expo SDK 58
 
-Status: active (Claude, bb thread thr_htbged7tdn). Last updated 2027-01-01 18:30 AEDT.
+Status: paused (Claude, bb thread thr_htbged7tdn). Last updated 2027-01-01 18:50 AEDT.
 
 ## In everyday words
 
@@ -48,13 +48,24 @@ typecheck, lint and a local Release build passing.
   memory and only passes outside the agent sandbox).
 - `npx expo-doctor`: 19 of 20. The one failure is the deliberate
   `disableHierarchicalLookup` in `metro.config.js`, there before this branch.
-- Pending: local Release build on a simulator ("Plot SDK58 check", iOS 27.0),
-  then driving the app per `docs/qa/mobile-device-smoke.md`.
+- Passed: local Release build for the simulator with Xcode 27.2
+  (`expo prebuild --clean`, then `xcodebuild -configuration Release -sdk
+  iphonesimulator`, `BUILD SUCCEEDED`, JavaScript bundle included). Built from
+  a temporary copy on the LaCie drive because the internal disk had about 2 GB
+  free; the copy and its simulator are deleted.
+- Seen on screen: the built app installed on an iPhone 17 Pro simulator
+  (iOS 27.0), opened to the Create your account screen with the wordmark,
+  fonts and the poster wall loaded from the network. No crash in the log.
+- Not done: signing in and driving the screens in
+  `docs/qa/mobile-device-smoke.md`. A Release build has no Metro debugger to
+  press controls through, and the disk had no room for a development build.
+  Nothing past the first screen has been seen on SDK 58.
 
 ## Next action
 
-Finish the local Release build, fix whatever it finds, drive the main screens
-in the simulator, then open a draft pull request.
+Drive the signed-in app on SDK 58 (tabs, a title page, search, a share card,
+the calendar and data exports, a trailer, the sign-up check) before merging.
+Then delete this file in the last push and mark the pull request ready.
 
 ## Approvals
 
