@@ -6,7 +6,7 @@ import ShareCardStageB from '../stageB/ShareCardStageB';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   View, Text, Pressable, ScrollView, StyleSheet,
-  useWindowDimensions, type View as RNView,
+  useWindowDimensions, type ViewInstance,
 } from 'react-native';
 import AppModal from '../AppModal';
 import { TextInput } from '../TextInput';
@@ -65,7 +65,7 @@ function LiveShareCardSheet({
   const [format, setFormat] = useState<'post' | 'story'>('post');
   const [busy, setBusy] = useState<'share' | 'save' | null>(null);
   const [status, setStatus] = useState<string | null>(null);
-  const shotRef = useRef<RNView>(null);
+  const shotRef = useRef<ViewInstance>(null);
   const opened = useRef(false);
 
   const card = cards[Math.min(index, Math.max(cards.length - 1, 0))];

@@ -7,7 +7,7 @@
  * file only draws them, so every card on the page looks like its neighbours.
  */
 import { ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Animated, Dimensions, Image, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Animated, Dimensions, Image, ScrollView, StyleSheet, Text, TouchableOpacity, View, type ViewInstance } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { HOME_STAGE_B } from '@plot/core/copy/homeStageB.js';
 import { NEWS } from '@plot/core/copy/news.js';
@@ -293,7 +293,7 @@ export function NewsShelf({ posts, title = NEWS.title, sub = NEWS.sub, scrollY, 
 }) {
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
-  const shelfRef = useRef<View>(null);
+  const shelfRef = useRef<ViewInstance>(null);
   const seen = useRef(false);
   const onSeenRef = useRef(onSeen);
   useEffect(() => { onSeenRef.current = onSeen; }, [onSeen]);

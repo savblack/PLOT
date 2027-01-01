@@ -4,7 +4,7 @@
 // scroll), while a finger is on it, and for people who ask for reduced motion
 // (it then never runs). Dots to tap through are there for more than one card.
 import { Children, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { AccessibilityInfo, AppState, ScrollView, StyleSheet, TouchableOpacity, View, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
+import { AccessibilityInfo, AppState, ScrollView, StyleSheet, TouchableOpacity, View, type NativeScrollEvent, type NativeSyntheticEvent, type ScrollViewInstance } from 'react-native';
 import { DISCOVER_VIEW } from '@plot/core/copy/discoverView.js';
 import { Palette, spacing } from '../lib/tokens';
 import { useTheme } from '../contexts/ThemeContext';
@@ -27,7 +27,7 @@ export default function PicksCarousel({ children, cardWidth, inView = true }: {
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const slides = Children.toArray(children);
   const step = cardWidth + spacing.md;
-  const scrollRef = useRef<ScrollView>(null);
+  const scrollRef = useRef<ScrollViewInstance>(null);
   const [index, setIndex] = useState(0);
   const [appActive, setAppActive] = useState(AppState.currentState === 'active');
   const [dragging, setDragging] = useState(false);

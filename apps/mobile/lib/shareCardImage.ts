@@ -3,10 +3,10 @@
 // the system share sheet. Saving uses the photo library. Neither call is made
 // until the button is pressed, so a binary that predates these native modules
 // still opens History.
-import { Platform, Share, type View } from 'react-native';
+import { Platform, Share, type ViewInstance } from 'react-native';
 import type { RefObject } from 'react';
 
-export async function captureShareCard(ref: RefObject<View | null>): Promise<string> {
+export async function captureShareCard(ref: RefObject<ViewInstance | null>): Promise<string> {
   const { captureRef } = await import('react-native-view-shot');
   return captureRef(ref, { format: 'png', quality: 1, result: 'tmpfile' });
 }

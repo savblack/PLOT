@@ -49,14 +49,6 @@
         }
       ],
       [
-        "expo-build-properties",
-        {
-          "ios": {
-            "enableSceneSupport": true
-          }
-        }
-      ],
-      [
         "expo-alternate-app-icons",
         [
           {
@@ -88,7 +80,8 @@
             "ios": "./assets/alternate-icons/WordmarkSage.png"
           }
         ]
-      ]
+      ],
+      "expo-web-browser"
     ],
     "extra": {
       "router": {},
