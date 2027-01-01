@@ -52,6 +52,29 @@ is a place that breaks if Staging moves or goes away.
 - Cloud agents: `docs/ops/cloud-agent-environment.md` has the Staging URL and Worker URL.
 - Keys are `sb_publishable_*`; legacy anon JWTs are off. See `docs/ops/supabase-key-rotation.md`.
 
+## When the app loads forever against Staging
+
+On 31 December 2026 the local web app and the iPhone simulator sat on their loading
+screens for about 50 minutes (from before 11:39 UTC until 12:28 UTC). What the project's
+logs showed:
+
+- Every request to `/rest/v1/` (the data API, PostgREST) answered 504. Sign-in
+  (`/auth/v1/`) kept answering 200.
+- The database was healthy the whole time: its scheduled job kept running,
+  checkpoints completed, and direct connections through the pooler worked (a migration
+  applied at 12:06 UTC).
+- PostgREST wrote no log line at all until the restart. It was stuck, not refusing.
+- Ending the database's connections at 11:47 UTC did not free it. Restarting the project
+  from the dashboard did: PostgREST started at 12:28 UTC and requests answered 200.
+
+So the sign of this failure is "sign-in works, data does not, and the database itself is
+fine", and the fix is a project restart (Settings, General, Restart project). Savannah's
+yes is needed first. It takes about three minutes and drops anything in flight.
+
+What started it is not known. Staging keeps 24 hours of logs, and by the time anyone
+looked the start was already gone. If it happens again, read the `postgrest_logs` and
+`edge_logs` sources for the hour before the first 504 on the same day.
+
 ## Docs that assume Staging exists
 
 `README.md` ("Local Setup", "Staging"), `docs/ops/migrations.md`,
