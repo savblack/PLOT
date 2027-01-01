@@ -17,6 +17,7 @@ import { PUBLIC_PROFILE_PAGE } from './publicProfilePage.js';
 import { CATALOG_SEARCH, SEARCH_PALETTE } from './searchPalette.js';
 import { TONIGHT_PICKER } from './tonightPicker.js';
 import { TRIAL_STAGE_B } from './trialStageB.js';
+import { FREE_PLAN } from './freePlan.js';
 import { titleCount } from '../listCollections.js';
 
 const DECADES = {
@@ -30,8 +31,8 @@ const RATINGS = { any: TONIGHT_PICKER.anyAnswer, '4up': '4 stars and up', 5: '5 
 
 export const LIBRARY_STAGE_B = {
   kindsLabel: FOR_YOU.mediaLabel,
-  // The chips. Books holds audiobooks and Anime holds manga (LIBRARY_MEDIA_KINDS).
-  kinds: { ...ONBOARDING_FLOW.pick5.tabs, book: MEDIA_LIBRARY.kinds.book, game: MEDIA_LIBRARY.kinds.game },
+  // The chips. Books holds audiobooks and the anime chip holds manga (LIBRARY_MEDIA_KINDS).
+  kinds: { ...ONBOARDING_FLOW.pick5.tabs, anime: FREE_PLAN.names.anime, book: MEDIA_LIBRARY.kinds.book, game: MEDIA_LIBRARY.kinds.game },
   // On a cover and under a title: "Movie", "Audiobook", "Manga".
   kindNames: { ...ONBOARDING_FLOW.pick5.kinds, ...CATALOG_SEARCH.kind },
   // The quiet tag on a kind their free plan has made read-only.

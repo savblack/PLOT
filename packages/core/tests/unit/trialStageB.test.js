@@ -81,6 +81,8 @@ test('copy: every stage has words, in the prices Premium is sold at', () => {
     assert.match(line, /\$3 a month/);
   }
   assert.equal(TRIAL_STAGE_B.choice.keeps(FREE_PLAN.names.screen), 'Stay free keeps Movies and TV.');
+  assert.match(N.start.body, /movies and TV, books, games, or anime and manga/);
+  assert.match(N.tomorrow.body, /movies and TV, books, games, or anime and manga/);
   // No em dashes in anything a person reads.
   assert.doesNotMatch(JSON.stringify(TRIAL_STAGE_B, (_key, value) => (typeof value === 'function' ? value('x') : value)), /—/);
 });

@@ -20,7 +20,8 @@ const joinTitles = (titles) => (titles.length <= 1
   : `${titles.slice(0, -1).join(', ')} and ${titles[titles.length - 1]}`);
 
 // The plural of each kind, for "Trending in Movies this week" and "Fewer movies".
-const KIND_PLURAL = { ...ONBOARDING_FLOW.pick5.tabs, book: MEDIA_LIBRARY.kinds.book, game: MEDIA_LIBRARY.kinds.game };
+// The anime chip holds manga too (forYou.js FOR_YOU_FILTERS), so it uses the free-plan name.
+const KIND_PLURAL = { ...ONBOARDING_FLOW.pick5.tabs, anime: FREE_PLAN.names.anime, book: MEDIA_LIBRARY.kinds.book, game: MEDIA_LIBRARY.kinds.game };
 // "Because you played Hades": what someone did with the seed, by its kind.
 const DID = { game: 'played', anime: 'watched', manga: 'read' };
 

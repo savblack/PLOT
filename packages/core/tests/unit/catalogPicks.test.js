@@ -96,7 +96,7 @@ test('catalogCards: an honest reason for each, and nothing owned, hidden, coverl
   assert.equal(reasonText(cards[1].reason, FOR_YOU.why), 'You finished a book by Author 31. This is another of theirs.');
   assert.equal(FOR_YOU.reason.author(cards[1].reason.name), 'More by Author 31');
   assert.equal(FOR_YOU.reason.adapted(cards[2].reason.title), 'Because you watched F3: read the book');
-  assert.equal(FOR_YOU.reason.popular(cards[3].reason.kind), 'Popular in Anime this week');
+  assert.equal(FOR_YOU.reason.popular(cards[3].reason.kind), 'Popular in Anime and manga this week');
   assert.ok(cards.every(c => c.catalog && c.item.poster_path === null));
   assert.ok(isPersonalPick(cards[0]) && !isPersonalPick(cards[3]));
 });
@@ -185,6 +185,7 @@ test('Books and Games are For You chips, and the Anime chip holds both kinds of 
   assert.deepEqual(filterForYou(cards, 'anime').map(c => c.key), ['tv:-7', 'media:a']);
   assert.deepEqual(filterForYou(cards, 'book').map(c => c.key), ['media:b']);
   assert.equal(FOR_YOU.filters.book, 'Books');
+  assert.equal(FOR_YOU.filters.anime, 'Anime and manga');
   assert.equal(FOR_YOU.wantFor('game'), 'Want to play');
   assert.equal(FOR_YOU.doneFor('book'), 'Read');
 });

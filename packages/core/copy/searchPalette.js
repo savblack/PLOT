@@ -68,10 +68,10 @@ export const SEARCH_PALETTE = {
 // MEDIA_CATALOG_ENABLED is on). The save button names the status with the word
 // for the kind: see STATUS_LABELS in mediaCatalog.js.
 export const CATALOG_SEARCH = {
-  heading: 'Books, games and anime',
+  heading: 'Books, games, anime and manga',
   saved: 'Saved',
   saving: 'Saving',
   saveFailed: "Couldn't save. Try again.",
-  searchFailed: "Couldn't search books, games and anime right now.",
+  searchFailed: "Couldn't search books, games, anime and manga right now.",
   kind: { book: 'Book', audiobook: 'Audiobook', game: 'Game', anime: 'Anime', manga: 'Manga' },
 };
