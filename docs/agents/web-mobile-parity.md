@@ -197,8 +197,8 @@ no hint, count, limit card or Premium line. When it has nothing, it draws
 nothing.
 
 `searchMatchesPlacement(text, titles)` in the same file is the whole "should
-the matches show" rule, and it has no React in it so the iPhone Search screen
-can use it later:
+the matches show" rule, and it has no React in it, so both Search screens use
+it (the iPhone one since 1 Jan 2027, see below):
 
 - The rules must have set two or more things, or one with no word left over,
   and at least one of them must say what is wanted (a mood, a length, a
@@ -209,6 +209,45 @@ can use it later:
 - If a title found by name holds every word typed, the results by name stay
   first and the matches go under them. If none does, the matches go first and
   the results by name follow under "By name".
+
+**The iPhone Search screen draws the same matches (1 Jan 2027).**
+`components/stageB/SearchStageB.tsx` calls `useSearchMatches` and
+`searchMatchesView` exactly as web does: same placement, same chip counts,
+same "Titles named …" link and "By name" heading, a sideways row of cards
+under "Matches". Savannah asked for it with Apple Intelligence reading the
+sentence, and no separate button or screen. So on a phone whose model is
+available (`modules/plot-language-model` `getLanguageModelStatus`), the hook
+also gets `askModel`:
+
+- The model is asked only about three words or more that the rules could not
+  read in full, and only when its answer could change something
+  (`searchMatchesAsksModel`): no mood found, or too little read to show.
+  "Something short and funny for a school night" is drawn from the rules at
+  once.
+- It is asked once per text, after the same 700 ms pause, for up to 5 seconds
+  (`SEARCH_MATCHES_MODEL_MS`, `readSearchMatchesWithModel`). Missing, failing,
+  slow or an answer that is not a mood all read as no mood, and the rules'
+  reading stands. The results by name never wait for it.
+- Its mood is used where the rules found none, and it can lift a sentence the
+  rules read too little of ("a cozy show to fall asleep"), but never under or
+  past a title found by name. When it lifts one, the left-over words are not
+  also looked up as subjects (`searchMatchesLiftedByModel`).
+- Nothing is counted, limited, kept or sold. It is not Describe search and
+  does not call `record_search_request`. `search_match_opened` carries
+  `used_model`.
+- **Run in the iOS simulator against Staging (1 Jan 2027)**, iPhone 17 Pro on
+  iOS 27.0, the dev-client build of 26 Dec with the JavaScript served from the
+  branch, a new Free test account, AXe typing. The simulator reported the
+  model as `available` and it answered in 2 to 3.5 seconds (4.4 the first
+  time). Seen: "80s horror on Netflix" (matches first, link, opened list with
+  "By name"), "something short and funny for a school night", "funny movies
+  from the 90s" (rules only), "a cozy show to fall asleep" (the model said
+  "moving": TV dramas), "the walking dead" (the model said no mood: titles
+  only), a match opening its title page, and a model answer past the time
+  limit (the first try, at a 3-second limit) leaving the rules' reading on
+  screen. **Not run**: a real iPhone, a
+  phone without Apple Intelligence (that path is the web path, rules only),
+  Dark, VoiceOver.
 
 The iPhone bar goes through `@plot/core/useDescribeSearch.js` and
 `describeSearch.js`: the sentence is read with the rules below (and the phone's

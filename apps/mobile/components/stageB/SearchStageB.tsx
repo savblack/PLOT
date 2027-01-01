@@ -10,13 +10,20 @@
  * Nothing typed: "Trending now" and "Browse by media". Typing: the results,
  * with a count on each kind chip. It is a tab, so there is no back chevron.
  *
+ * When what is typed reads as a request ("80s horror on Netflix"), up to five
+ * titles that fit are drawn under "Matches", placed and counted by the same
+ * rules as web (core searchMatches.js: useSearchMatches, searchMatchesView).
+ * On a phone with Apple Intelligence the phone's own model also reads the
+ * sentence; it is never counted, limited or sold, and whatever goes wrong
+ * with it the free rules' reading stands.
+ *
  * Where it departs from web, because this is a phone: a row has no "..." menu
  * (the frame has none; the Want to watch button saves and removes, and the
  * title's own panel marks it watched), a person opens their page rather than
  * a panel, and the field does not take focus on arrival, so the keyboard does
  * not cover the tab's first view.
  */
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Image, ScrollView, StyleSheet, Text, TouchableOpacity, useWindowDimensions, View } from 'react-native';
 import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -29,6 +36,8 @@ import {
   type SearchKindFilter, type SearchRow,
 } from '@plot/core/searchStageB.js';
 import { useSearchTrending } from '@plot/core/useSearchStageB.js';
+import { searchMatchesView, useSearchMatches } from '@plot/core/searchMatches.js';
+import { DEFAULT_REGION } from '@plot/core/regions.js';
 import { pickKind } from '@plot/core/onboardingPick5.js';
 import { catalogResultCard } from '@plot/core/mediaShelves.js';
 import { useGenres } from '@plot/core/useGenres.js';
@@ -37,6 +46,7 @@ import { useUserArtwork } from '@plot/core/useUserArtwork.js';
 import { titleForView } from '@plot/core/navigation.js';
 import { PUBLIC_PROFILES_ENABLED, TALENT_PAGES_ENABLED } from '@plot/core/features.js';
 import { SEARCH_STAGE_B } from '@plot/core/copy/searchStageB.js';
+import { fillForm, getLanguageModelStatus } from '../../modules/plot-language-model';
 import { tmdb } from '../../lib/tmdb';
 import { TAB_BAR_CLEARANCE } from '../../lib/tabBar';
 import { useAccessibilityTextSize } from '../../lib/a11y';
@@ -60,6 +70,7 @@ const CHIP_LABELS: Record<Chip, string> = S.kinds;
 const CHIPS = SEARCH_MEDIA_KINDS as readonly Chip[];
 const BROWSE_KINDS = CHIPS.filter((id): id is BrowseKind => id !== 'all');
 const RAIL_COUNT = 8;
+const MATCH_COUNT = 5;
 const CARD_W = 160;
 const NO_ROWS: never[] = [];
 
@@ -84,7 +95,7 @@ export default function SearchStageB() {
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const { open: openPanel } = useMediaPanel();
-  const { userId, watchlist, watching, history, screenReadOnly } = useAppData();
+  const { userId, profile, watchlist, watching, history, screenReadOnly } = useAppData();
   const { genres } = useGenres();
   const art = useUserArtwork();
   const [query, setQuery] = useState('');
@@ -115,6 +126,42 @@ export default function SearchStageB() {
   }), [items, watchlist, watching, history]);
   const counts: Record<Chip, number> = useMemo(() => countSearchKinds(rows), [rows]);
   const shown = useMemo(() => filterSearchRows(rows, kind), [rows, kind]);
+
+  // Whether the phone's own model (Apple Intelligence) can read the sentence.
+  // Until it says, and wherever it cannot, the free rules read it alone.
+  const [modelReady, setModelReady] = useState(false);
+  useEffect(() => {
+    let alive = true;
+    getLanguageModelStatus().then(status => { if (alive) setModelReady(status === 'available'); }).catch(() => {});
+    return () => { alive = false; };
+  }, []);
+  // The names the search found, for the "is this a title or a request" rule.
+  const names = useMemo(() => items.map(item => item.data?.title || item.data?.name || null), [items]);
+  const fits = useSearchMatches({
+    query,
+    titles: names,
+    settled: searched && !loading,
+    enabled: !!userId,
+    askModel: modelReady ? fillForm : null,
+    userId,
+    watchlistItems: watchlist.items,
+    watchlistReady: !watchlist.loading,
+    streamingProviders: profile?.streaming_providers,
+    region: profile?.region || DEFAULT_REGION,
+  });
+  const matches = typing && fits.placement !== 'none' ? fits : null;
+  const lead = !!matches && matches.placement === 'lead';
+  // Shown, or on its way and going first: the "No matches" line stays out of it.
+  const answered = !!matches && (matches.loading ? lead : matches.items.length > 0);
+  // "Titles named …" opened, for this text only: new words close it again.
+  const typed = query.trim();
+  const [byNameFor, setByNameFor] = useState<string | null>(null);
+  const view = searchMatchesView(
+    matches && { placement: matches.placement, loading: matches.loading, items: matches.items },
+    { byName: counts, byNameOpen: byNameFor === typed, kindOf: pickKind },
+  );
+  const chipCounts = view.counts as Record<Chip, number> | null;
+  const byNameLink = view.matchesFirst && counts.all > 0;
 
   const textFor = (row: SearchRow): RowText => {
     const data = row.item;
@@ -171,7 +218,7 @@ export default function SearchStageB() {
     }
   };
 
-  const showCounts = typing && searched;
+  const showCounts = typing && searched && chipCounts !== null;
   const railItems: Title[] = all ? trending.items : trending.items.slice(0, RAIL_COUNT);
   // "See all" lays the same cards out two across, and the tiles sit two across too.
   const half = Math.floor((width - spacing.lg * 2 - spacing.md) / 2);
@@ -189,6 +236,37 @@ export default function SearchStageB() {
       styles={styles}
       colors={colors}
     />
+  );
+
+  // The matches, filtered by the kind chip. Still loading is drawn only where
+  // the block goes first, so nothing under the results appears and then goes away.
+  const matchItems: Title[] = !matches ? NO_ROWS : kind === 'all' ? matches.items : matches.items.filter((item: Title) => pickKind(item) === kind);
+  const waiting = !!matches && matches.loading && lead;
+  const block = !matches || (!waiting && matchItems.length === 0) ? null : (
+    <View style={styles.section} accessibilityLabel={S.matches}>
+      <Text style={styles.sectionTitle} accessibilityRole="header">{S.matches}</Text>
+      {waiting ? (
+        <View style={styles.skeletonRail} accessible accessibilityRole="progressbar" accessibilityLabel={S.loading}>
+          {Array.from({ length: MATCH_COUNT }, (_, i) => <View key={i} style={[styles.cover, { width: CARD_W }]} />)}
+        </View>
+      ) : (
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" style={styles.bleed} contentContainerStyle={styles.rail}>
+          {matchItems.map(item => (
+            <TrendingCard
+              key={`${item.media_type}-${item.id}`}
+              item={item}
+              kind={KIND_NAMES[pickKind(item) as Kind]}
+              width={CARD_W}
+              saved={watchlist.isInList(item.id)}
+              onOpen={() => { fits.open(item); openTitle(item); }}
+              onToggleSave={screenReadOnly ? undefined : () => { void toggleSave(item); }}
+              styles={styles}
+              colors={colors}
+            />
+          ))}
+        </ScrollView>
+      )}
+    </View>
   );
 
   return (
@@ -224,7 +302,7 @@ export default function SearchStageB() {
               accessibilityState={{ selected: on }}
             >
               <Text style={[styles.chipText, showCounts && styles.chipTextSmall, on && styles.chipTextOn]} numberOfLines={1}>
-                {showCounts ? S.kindCount(CHIP_LABELS[id], counts[id]) : CHIP_LABELS[id]}
+                {showCounts && chipCounts ? S.kindCount(CHIP_LABELS[id], chipCounts[id]) : CHIP_LABELS[id]}
               </Text>
             </TouchableOpacity>
           );
@@ -307,28 +385,47 @@ export default function SearchStageB() {
             </View>
           </View>
         </>
-      ) : shown.length > 0 ? (
-        <View style={styles.list} accessibilityLabel={S.results}>
-          {shown.map(row => (
-            <ResultRow
-              key={row.key}
-              row={row}
-              text={textFor(row)}
-              busy={busyKey === row.key}
-              onOpen={() => (row.type === 'title' ? openTitle(row.item) : openOther(row))}
-              onToggleSave={screenReadOnly ? undefined : () => { void toggleSave(row.item, row.key); }}
-              styles={styles}
-              colors={colors}
-            />
-          ))}
-        </View>
-      ) : loading || !searched ? (
-        <Text style={styles.noteText} accessibilityLiveRegion="polite">{S.loading}</Text>
       ) : (
-        <View style={styles.empty} accessibilityLiveRegion="polite">
-          <Text style={styles.emptyTitle}>{counts.all > 0 ? S.noneOfKind : S.noResults}</Text>
-          {counts.all === 0 ? <Text style={styles.emptyBody}>{S.noResultsBody}</Text> : null}
-        </View>
+        <>
+          {lead && block}
+          {byNameLink ? (
+            <TouchableOpacity
+              style={[styles.seeAll, styles.byNameLink]}
+              onPress={() => setByNameFor(view.byNameHidden ? typed : null)}
+              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+              accessibilityRole="button"
+              accessibilityState={{ expanded: !view.byNameHidden }}
+            >
+              <Text style={[styles.seeAllText, styles.linkShrink]} numberOfLines={1}>{S.titlesNamed(typed)}</Text>
+              <Icon name="chevronRight" size={16} color={colors.textSecondary} />
+            </TouchableOpacity>
+          ) : null}
+          {view.byNameHidden || (answered && shown.length === 0) ? null : shown.length > 0 ? (
+            <View style={styles.list} accessibilityLabel={S.results}>
+              {lead ? <Text style={styles.sectionTitle} accessibilityRole="header">{S.byName}</Text> : null}
+              {shown.map(row => (
+                <ResultRow
+                  key={row.key}
+                  row={row}
+                  text={textFor(row)}
+                  busy={busyKey === row.key}
+                  onOpen={() => (row.type === 'title' ? openTitle(row.item) : openOther(row))}
+                  onToggleSave={screenReadOnly ? undefined : () => { void toggleSave(row.item, row.key); }}
+                  styles={styles}
+                  colors={colors}
+                />
+              ))}
+            </View>
+          ) : loading || !searched ? (
+            <Text style={styles.noteText} accessibilityLiveRegion="polite">{S.loading}</Text>
+          ) : (
+            <View style={styles.empty} accessibilityLiveRegion="polite">
+              <Text style={styles.emptyTitle}>{counts.all > 0 ? S.noneOfKind : S.noResults}</Text>
+              {counts.all === 0 ? <Text style={styles.emptyBody}>{S.noResultsBody}</Text> : null}
+            </View>
+          )}
+          {!lead && block}
+        </>
       )}
     </ScrollView>
   );
@@ -498,6 +595,8 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
 
   note: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   noteText: { flexShrink: 1, fontFamily: fontFamily.sans, fontSize: fontSize.md, lineHeight: 22, color: colors.textSecondary },
+  linkShrink: { flexShrink: 1 },
+  byNameLink: { alignSelf: 'flex-start', maxWidth: '100%' },
   link: { fontFamily: fontFamily.sansBold, fontSize: fontSize.md, lineHeight: 22, color: colors.accentText },
   empty: { alignItems: 'center', gap: 4, paddingVertical: 48 },
   emptyTitle: { fontFamily: fontFamily.sansBold, fontSize: fontSize.md, lineHeight: 22, color: colors.textPrimary, textAlign: 'center' },

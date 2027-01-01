@@ -608,17 +608,20 @@ ids. Free accounts get 5 Describe searches a day on iPhone, counted
 on the account. `rerun` is no longer sent: it marked a search picked from the web app's list of past searches. `premium_gate_hit` with `feature: tonight_picker` stopped on
 22 Dec 2026 with the Decide page; older events only.
 
-### Matches in web Search (`search_match_opened`)
+### Matches in Search (`search_match_opened`)
 
 Since 22 Dec 2026 the web Search page also draws up to five titles that fit
-when what was typed reads as a request (`packages/core/searchMatches.js`). It
+when what was typed reads as a request (`packages/core/searchMatches.js`), and
+since 1 Jan 2027 the iPhone Search screen does too. On an iPhone with Apple
+Intelligence the phone's own model also reads the sentence; it runs on the
+phone, so nothing extra is sent or counted. It
 is part of ordinary search and is not Describe search: nothing is counted on
 the account, and none of the `tonight_*` events fire for it. The search itself
 is still `search_performed`, once, as for any text.
 
 | Event | When | Props |
 |---|---|---|
-| `search_match_opened` | A title was opened from the "Matches" block on the Search page. Fired from core (`useSearchMatches().open`) through the `onSearchMatchOpened` seam. Web only for now: the iPhone Search screen does not draw the block | `tmdb_id`, `media_type`, `position` (1-based), `result_count` (how many matches were showing). Never the words typed |
+| `search_match_opened` | A title was opened from the "Matches" block on the Search page, web or iPhone. Fired from core (`useSearchMatches().open`) through the `onSearchMatchOpened` seam | `tmdb_id`, `media_type`, `position` (1-based), `result_count` (how many matches were showing), `used_model` (true when the iPhone's own model answered with a mood for that search; always false on web). Never the words typed |
 
 There is no event for the block being shown. A draw that fails is
 `load_failed` with `resource: tonight_picks`, as for any picker draw, and the

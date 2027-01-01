@@ -142,9 +142,9 @@
  *   not the genre ids themselves.
  * @property {() => void} [onRecentSearchOpened]
  * @property {() => void} [onRecentSearchesCleared]
- * @property {(payload: { tmdb_id: number, media_type: string, position?: number, result_count: number }) => void} [onSearchMatchOpened]
+ * @property {(payload: { tmdb_id: number, media_type: string, position?: number, result_count: number, used_model: boolean }) => void} [onSearchMatchOpened]
  *   Analytics seam — a title was opened from the matches Search draws when
- *   the text reads as a request (searchMatches.js). Never the words typed.
+ *   the text reads as a request (searchMatches.js). `used_model`: the phone's model answered with a mood for it (iPhone only). Never the words typed.
  * @property {(payload: { tmdb_id: number | null, season: number, episode: number, position: number, result_count: number, query_length: number, total_seasons: number }) => void} [onEpisodeSearch]
  *   Analytics seam — fired from useEpisodeSearch when a person opens an
  *   episode they found by title. Carries the query's length, never its text.

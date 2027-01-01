@@ -126,6 +126,8 @@ configure({
   onLoadFailed: (payload) => track(EVENTS.LOAD_FAILED, payload),
   onRecentSearchOpened: () => track(EVENTS.RECENT_SEARCH_OPENED, {}),
   onRecentSearchesCleared: () => track(EVENTS.RECENT_SEARCHES_CLEARED, {}),
+  // A title opened from the Matches in Search (core searchMatches.js). Never the words typed.
+  onSearchMatchOpened: (payload) => track(EVENTS.SEARCH_MATCH_OPENED, payload),
   onEpisodeSearch: (payload) => track(EVENTS.EPISODE_SEARCH_RESULT_OPENED, payload),
   onAwardsShown: (payload) => track(EVENTS.TITLE_AWARDS_SHOWN, payload),
   // The Tonight picker: one seam, five names, same shape as onWatchProgress.

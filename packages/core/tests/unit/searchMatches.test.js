@@ -1,6 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { comparableTitle, searchMatchesPlacement, searchMatchesView } from '../../searchMatches.js';
+import {
+  comparableTitle, readSearchMatchesWithModel, searchMatchesAsksModel, searchMatchesLiftedByModel, searchMatchesPlacement, searchMatchesView,
+} from '../../searchMatches.js';
+import { PICKER_MOOD_INSTRUCTIONS } from '../../pickerFromText.js';
 import { pickKind } from '../../onboardingPick5.js';
 
 // What a search by name really returns for a sentence: titles that share a
@@ -140,4 +143,99 @@ test('a title search, or no matches, keeps the results by name and their counts'
     assert.equal(view.byNameHidden, false);
     assert.equal(view.counts, byName);
   }
+});
+
+// ── The iPhone's own model ──────────────────────────────────────────────────
+
+test('the model is asked only about three words or more that the rules could not read in full', () => {
+  // Words left over and no mood found: its mood would be used.
+  assert.equal(searchMatchesAsksModel('a cozy show to fall asleep to'), true);
+  assert.equal(searchMatchesAsksModel('an 80s movie for a school night'), true);
+  // A mood found, but too little read to show: it may lift it.
+  assert.equal(searchMatchesAsksModel('something tense for a rainy sunday'), true);
+  // Read well enough, with a mood: its answer would change nothing, so the rules draw at once.
+  assert.equal(searchMatchesAsksModel('something short and funny for a school night'), false);
+  // Read in full by the rules: nothing left for the model.
+  assert.equal(searchMatchesAsksModel('80s horror on Netflix'), false);
+  assert.equal(searchMatchesAsksModel('a movie for date night'), false);
+  // Short: almost always a name being typed.
+  assert.equal(searchMatchesAsksModel('inception'), false);
+  assert.equal(searchMatchesAsksModel('the office'), false);
+  assert.equal(searchMatchesAsksModel(''), false);
+  assert.equal(searchMatchesAsksModel(null), false);
+});
+
+test('a mood from the model lifts a sentence the rules read too little of', () => {
+  assert.equal(searchMatchesPlacement('a cozy show to fall asleep to', JUNK), 'none');
+  assert.equal(searchMatchesPlacement('a cozy show to fall asleep to', JUNK, { modelMoods: ['funny'] }), 'lead');
+  assert.equal(searchMatchesPlacement('something tense for a rainy sunday', [], { modelMoods: ['gripping'] }), 'lead');
+  // No mood from the model: the rules' answer stands.
+  assert.equal(searchMatchesPlacement('a cozy show to fall asleep to', JUNK, { modelMoods: [] }), 'none');
+});
+
+test('a reading that needed the model never goes under a title, or past one', () => {
+  // A name half typed, which the model calls scary: titles hold the words, so nothing extra.
+  assert.equal(searchMatchesPlacement('the walking dead', ['The Walking Dead', 'Fear the Walking Dead'], { modelMoods: ['scary'] }), 'none');
+  assert.equal(searchMatchesPlacement('the walking', ['The Walking Dead'], { modelMoods: ['scary'] }), 'none');
+  // The title exactly: still only the title.
+  assert.equal(searchMatchesPlacement('Scary Movie', ['Scary Movie'], { modelMoods: ['scary'] }), 'none');
+});
+
+test('lifted by the model: only when the rules alone would not show it and the model found a mood', () => {
+  assert.equal(searchMatchesLiftedByModel('a cozy show to fall asleep to', ['funny']), true);
+  assert.equal(searchMatchesLiftedByModel('something tense for a rainy sunday', ['gripping']), true);
+  assert.equal(searchMatchesLiftedByModel('a cozy show to fall asleep to', []), false);
+  assert.equal(searchMatchesLiftedByModel('a cozy show to fall asleep to'), false);
+  // The rules read these well enough on their own: their subjects stand.
+  assert.equal(searchMatchesLiftedByModel('a scary show about high school', ['scary']), false);
+  assert.equal(searchMatchesLiftedByModel('an 80s movie for a school night', ['funny']), false);
+  assert.equal(searchMatchesLiftedByModel('', ['funny']), false);
+});
+
+test('the model never takes away what the rules read', () => {
+  assert.equal(searchMatchesPlacement('80s horror on Netflix', EIGHTIES_NAMED, { modelMoods: [] }), 'lead');
+  assert.equal(searchMatchesPlacement('horror', ['The Rocky Horror Picture Show'], { modelMoods: ['scary'] }), 'below');
+});
+
+test('the model is asked the mood question and its mood is kept', async () => {
+  let asked = null;
+  const reply = '{"describesMood":true,"mood":"funny"}';
+  const read = await readSearchMatchesWithModel('  a cozy show to fall asleep to ', async (instructions, prompt, fields) => {
+    asked = { instructions, prompt, fields: fields.map(field => field.name) };
+    return reply;
+  });
+  assert.deepEqual(read, { outcome: 'answered', moods: ['funny'], reply });
+  assert.deepEqual(asked, { instructions: PICKER_MOOD_INSTRUCTIONS, prompt: 'a cozy show to fall asleep to', fields: ['describesMood', 'mood'] });
+});
+
+test('no mood, an answer that is not a mood, or a failing model reads as nothing', async () => {
+  const none = await readSearchMatchesWithModel('what is the weather today', async () => ({ describesMood: false, mood: 'none' }));
+  assert.deepEqual(none, { outcome: 'no_mood', moods: [], reply: null });
+  const junk = await readSearchMatchesWithModel('a cozy show to fall asleep to', async () => '{"describesMood":true,"mood":"Watch Barbie"}');
+  assert.deepEqual(junk, { outcome: 'no_mood', moods: [], reply: null });
+  const garbled = await readSearchMatchesWithModel('a cozy show to fall asleep to', async () => 'not json');
+  assert.deepEqual(garbled, { outcome: 'no_mood', moods: [], reply: null });
+  const failed = await readSearchMatchesWithModel('a cozy show to fall asleep to', async () => { throw new Error('ERR_MODEL_FAILED'); });
+  assert.deepEqual(failed, { outcome: 'failed', moods: [], reply: null });
+  // Throwing before it even returns a promise.
+  const threw = await readSearchMatchesWithModel('a cozy show to fall asleep to', () => { throw new Error('ERR_MODEL_UNAVAILABLE'); });
+  assert.deepEqual(threw, { outcome: 'failed', moods: [], reply: null });
+});
+
+test('a model that is too slow is not waited for, and its late answer is dropped', async () => {
+  let finish;
+  const started = Date.now();
+  const read = await readSearchMatchesWithModel('a cozy show to fall asleep to', () => new Promise((resolve, reject) => { finish = { resolve, reject }; }), { timeoutMs: 20 });
+  assert.deepEqual(read, { outcome: 'timeout', moods: [], reply: null });
+  assert.ok(Date.now() - started < 1000);
+  // A late failure is not an unhandled rejection.
+  finish.reject(new Error('late'));
+  await new Promise(resolve => setTimeout(resolve, 5));
+});
+
+test('no model, or nothing typed: the model is not asked', async () => {
+  assert.deepEqual(await readSearchMatchesWithModel('a cozy show to fall asleep to', null), { outcome: 'skipped', moods: [], reply: null });
+  let called = false;
+  assert.deepEqual(await readSearchMatchesWithModel('   ', async () => { called = true; }), { outcome: 'skipped', moods: [], reply: null });
+  assert.equal(called, false);
 });
