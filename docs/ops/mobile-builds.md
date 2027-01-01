@@ -43,6 +43,18 @@ match when a build is picked for App Review, which is a manual step anyway (see
 version that is not higher than one already released on the App Store; release-please
 only ever raises it, so that cannot happen here.
 
+**The store build uses Xcode 27.2, pinned in `apps/mobile/eas.json`**
+(`build.production.ios.image`, since 2027-01-01). Left unset, EAS picks the
+image from the Expo SDK, and SDK 57 gets Xcode 26.6 with the iOS 26.5 SDK.
+Apple accepted build 24 of 1.11.0 that way but warned (ITMS-90725) that from
+April 2027 an upload must be built with the iOS 27 SDK. 27.2 is the Xcode on
+the Mac that makes the local Release builds, so it is the one the app is
+already known to compile under; it needs `ios.enableSceneSupport`, which is
+on. Image names are listed at
+https://docs.expo.dev/build-reference/infrastructure/. When the app moves to
+Expo SDK 58 or later, whose default is already Xcode 27, remove the pin
+rather than leave it to go stale.
+
 Manual runs (Actions ▸ "Mobile — iOS store build" ▸ Run workflow) have two
 extra boxes: untick **submit** to build without sending, or fill **build_id**
 with an existing EAS build id to send that build without building again (it
