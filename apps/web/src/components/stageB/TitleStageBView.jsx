@@ -11,6 +11,7 @@
 import { useState } from 'react';
 import { TITLE_STAGE_B } from '@plot/core/copy/titleStageB.js';
 import { REVIEW_MAX, STAR_COUNT, ratingFromPointer, starFillPercent } from '@plot/core/ratings.js';
+import { alsoAsFolds, alsoAsShown } from '@plot/core/mediaItemPage.js';
 import Icon from '../Icon.jsx';
 import KebabMenu from '../KebabMenu.jsx';
 import ReadOnlyLine from '../ReadOnlyLine.jsx';
@@ -339,11 +340,21 @@ function Episodes({ episodes }) {
 
 /* The same story in another format (a book, an audiobook, a game). Shown only when there is one. */
 function AlsoAs({ alsoAs }) {
+  // A much-filmed book has a dozen links: the first few, then "See all" (alsoAsShown in core).
+  const [all, setAll] = useState(false);
   return (
     <section className="tb-section tb-also" aria-labelledby="tb-also-title">
-      <h2 id="tb-also-title" className="tb-h2">{T.alsoAs}</h2>
+      <div className="tb-section-head">
+        <h2 id="tb-also-title" className="tb-h2">{T.alsoAs}</h2>
+        {alsoAsFolds(alsoAs.links) && (
+          <button type="button" className="tb-see-all" onClick={() => setAll(v => !v)} aria-expanded={all}>
+            <span>{all ? T.showLess : T.seeAll}</span>
+            <Icon name="chevronRight" size={16} />
+          </button>
+        )}
+      </div>
       <ul className="tb-also-list">
-        {alsoAs.links.map(link => (
+        {alsoAsShown(alsoAs.links, all).map(link => (
           <li key={link.key}>
             <button type="button" className="tb-also-link" onClick={() => alsoAs.onOpen(link)}>
               <span className="tb-also-title">{link.title}</span>

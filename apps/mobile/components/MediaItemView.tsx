@@ -16,7 +16,7 @@ import { reportAlsoAsOpen } from '@plot/core/mediaLibrary.js';
 import { useFreePlan } from '@plot/core/useFreePlan.js';
 import { canTrack, typeGroupFor } from '@plot/core/freeType.js';
 import { isPremiumProfile } from '@plot/core/premium.js';
-import { alsoAsInCatalog, alsoAsLabel, itemFacts, itemNoteState, parseProgressInput, progressInput, progressText, ratingFromTen, ratingToTen } from '@plot/core/mediaItemPage.js';
+import { alsoAsFolds, alsoAsInCatalog, alsoAsLabel, alsoAsShown, itemFacts, itemNoteState, parseProgressInput, progressInput, progressText, ratingFromTen, ratingToTen } from '@plot/core/mediaItemPage.js';
 import { MEDIA_STATUSES, statusLabel } from '@plot/core/mediaCatalog.js';
 import { MEDIA_CATALOG_ENABLED } from '@plot/core/features.js';
 import { LIBRARY_TAB_PARAM } from '@plot/core/navigation.js';
@@ -100,6 +100,7 @@ export default function MediaItemView({ itemId }: { itemId: string }) {
   // The note being written, or null while the sheet is shut. It is the row's own
   // `note`, which only its owner can read, so it is worded as the private note is.
   const [noteDraft, setNoteDraft] = useState<string | null>(null);
+  const [allLinks, setAllLinks] = useState(false);
 
   if (!MEDIA_CATALOG_ENABLED) return <Redirect href={'/(app)/my-lists' as Href} />;
 
@@ -216,8 +217,14 @@ export default function MediaItemView({ itemId }: { itemId: string }) {
 
         {page.links.length > 0 && (
           <View style={styles.section}>
-            <Text style={styles.heading} accessibilityRole="header">{MEDIA_ITEM.alsoAsHeading}</Text>
-            {(page.links as AlsoAsLink[]).map((link) => (
+            <View style={styles.headingRow}>
+              <Text style={styles.heading} accessibilityRole="header">{MEDIA_ITEM.alsoAsHeading}</Text>
+              {/* A much-filmed book has a dozen links: the first few, then "See all" (alsoAsShown in core). */}
+              {alsoAsFolds(page.links) ? (
+                <TextLink quiet label={allLinks ? MEDIA_ITEM.alsoAsShowLess : MEDIA_ITEM.alsoAsSeeAll} onPress={() => setAllLinks(v => !v)} />
+              ) : null}
+            </View>
+            {(alsoAsShown(page.links, allLinks) as AlsoAsLink[]).map((link) => (
               <Pressable
                 key={`${link.kind}:${link.id ?? link.tmdbId}`}
                 style={styles.link}
@@ -291,6 +298,7 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
   noteHint: { marginTop: spacing.sm },
   section: { marginTop: spacing.xxl, paddingTop: spacing.lg, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border, gap: spacing.sm },
   heading: { fontFamily: fontFamily.displaySemi, fontSize: fontSize.lg, color: colors.textPrimary },
+  headingRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.md },
   description: { fontFamily: fontFamily.sans, fontSize: fontSize.md, lineHeight: 22, color: colors.textPrimary },
   link: { paddingVertical: spacing.md, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border },
   linkTitle: { fontFamily: fontFamily.sansBold, fontSize: fontSize.md, color: colors.textPrimary },

@@ -2,6 +2,9 @@
 // Hidden while MEDIA_CATALOG_ENABLED is off. The status words (Reading, Want
 // to play) are STATUS_LABELS in ../mediaCatalog.js, and the single-item names
 // (Book, Audiobook, Game, Anime, Manga) are CATALOG_SEARCH.kind.
+import { MEDIA } from './media.js';
+import { SEARCH_STAGE_B } from './searchStageB.js';
+
 export const MEDIA_ITEM = {
   back: 'Back to Library',
   notFoundTitle: "We couldn't find that one",
@@ -66,5 +69,7 @@ export const MEDIA_ITEM = {
   ratingClear: 'Clear rating',
 
   alsoAsHeading: 'Also as',
+  alsoAsSeeAll: MEDIA.seeAll,
+  alsoAsShowLess: SEARCH_STAGE_B.showLess,
   alsoAsKind: { movie: 'Movie', tv: 'TV show' },
 };

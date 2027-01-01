@@ -11,6 +11,7 @@ import type { TitleCastMember, TitleDetailRow, TitleEpisodeRow, TitleKind, Title
 import { titleWriting } from '@plot/core/titleStageB.js';
 import type { SignupLink } from '@plot/core/signupLinks.js';
 import { TITLE_STAGE_B } from '@plot/core/copy/titleStageB.js';
+import { alsoAsFolds, alsoAsShown } from '@plot/core/mediaItemPage.js';
 import { PEOPLE as P } from '@plot/core/copy/people.js';
 import { Palette, alpha, fontFamily, fontSize, palettes, radii, spacing } from '../../lib/tokens';
 import { GlassRoundButton } from '../GlassSurface';
@@ -508,12 +509,22 @@ export function Episodes({ episodes, styles, colors }: Common & { episodes: Epis
 export type AlsoAsRow = { key: string; title: string; label: string };
 
 /** The same story in another format (a book, an audiobook, a game). Drawn only when there is one. */
-export function AlsoAs<Row extends AlsoAsRow>({ links, onOpen, styles }: Pick<Common, 'styles'> & { links: Row[]; onOpen: (link: Row) => void }) {
+export function AlsoAs<Row extends AlsoAsRow>({ links, onOpen, styles, colors }: Common & { links: Row[]; onOpen: (link: Row) => void }) {
+  // A much-filmed book has a dozen links: the first few, then "See all" (alsoAsShown in core).
+  const [all, setAll] = useState(false);
   return (
     <View style={styles.section}>
-      <Text style={styles.h2} accessibilityRole="header">{T.alsoAs}</Text>
+      <View style={styles.sectionHead}>
+        <Text style={styles.h2} accessibilityRole="header">{T.alsoAs}</Text>
+        {alsoAsFolds(links) ? (
+          <TouchableOpacity style={styles.seeAll} onPress={() => setAll(v => !v)} hitSlop={HIT} accessibilityRole="button" accessibilityState={{ expanded: all }}>
+            <Text style={styles.seeAllText} numberOfLines={1}>{all ? T.showLess : T.seeAll}</Text>
+            <Icon name="chevronRight" size={16} color={colors.textSecondary} />
+          </TouchableOpacity>
+        ) : null}
+      </View>
       <View>
-        {links.map(link => (
+        {(alsoAsShown(links, all) as Row[]).map(link => (
           <TouchableOpacity key={link.key} style={styles.alsoRow} activeOpacity={0.7} onPress={() => onOpen(link)} accessibilityRole="button" accessibilityLabel={`${link.title}, ${link.label}`}>
             <Text style={styles.alsoTitle}>{link.title}</Text>
             <Text style={styles.small}>{link.label}</Text>

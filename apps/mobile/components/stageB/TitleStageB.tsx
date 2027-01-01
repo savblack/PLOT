@@ -659,6 +659,7 @@ function TitlePage({ itemId, itemType, onClose, styles }: Props & { styles: Styl
             {alsoAs.length > 0 ? (
               <AlsoAs
                 links={alsoAs}
+                colors={colors}
                 // A book's or game's page is a screen of its own: close this one and go to it.
                 // Another movie or show made from the same book opens like a More like this title.
                 onOpen={(link) => {

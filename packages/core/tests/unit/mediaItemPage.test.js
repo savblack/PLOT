@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { alsoAsInCatalog, alsoAsLabel, descriptionText, formatLength, itemFacts, itemNoteState, parseProgress, ratingFromTen, ratingToTen } from '../../mediaItemPage.js';
+import { ALSO_AS_SHORT, alsoAsFolds, alsoAsInCatalog, alsoAsLabel, alsoAsShown, descriptionText, formatLength, itemFacts, itemNoteState, parseProgress, ratingFromTen, ratingToTen } from '../../mediaItemPage.js';
 import { mediaItemPath } from '../../navigation.js';
 
 // Inline rows stand in for catalog items; nothing here names a real title.
@@ -191,4 +191,18 @@ test('alsoAsInCatalog: a book, audiobook or game with an id opens its own page; 
   assert.equal(alsoAsInCatalog({ kind: 'tv', id: 'item-3' }), false);
   assert.equal(alsoAsInCatalog({ kind: 'game' }), false);
   assert.equal(alsoAsInCatalog(null), false);
+});
+
+test('a long Also as list shows its first few links until See all is opened', () => {
+  const list = (n) => Array.from({ length: n }, (_, i) => ({ kind: 'movie', tmdbId: i + 1 }));
+  // Up to one over the short count is drawn whole: no button for a single row.
+  for (const n of [0, 1, ALSO_AS_SHORT, ALSO_AS_SHORT + 1]) {
+    assert.equal(alsoAsFolds(list(n)), false);
+    assert.equal(alsoAsShown(list(n), false).length, n);
+  }
+  const long = list(ALSO_AS_SHORT + 2);
+  assert.equal(alsoAsFolds(long), true);
+  assert.deepEqual(alsoAsShown(long, false), long.slice(0, ALSO_AS_SHORT));
+  assert.equal(alsoAsShown(long, true), long);
+  assert.equal(alsoAsFolds(undefined), false);
 });
