@@ -93,6 +93,9 @@ const ANILIST: Record<number, Row> = {
 };
 const ANIME_SHOW = { id: 61, name: 'A Test Manga', first_air_date: '2014-04-01', poster_path: null, genres: [{ id: 16 }] };
 
+// What Wikidata holds under one novel's entry, which also carries its sequel's Open Library id (OL2W).
+const SCREEN_OF_BOOK = [{ title: v('A Test Story'), movie: v('11'), first: v('2001-03-01T00:00:00Z'), workNames: v('A Test Story|Historia testowa') }];
+
 function standIn(input: string | URL | Request, init?: RequestInit): Promise<Response> {
   const url = new URL(typeof input === 'string' ? input : input instanceof URL ? input.href : input.url);
   if (url.hostname === 'graphql.anilist.co') {
@@ -102,7 +105,8 @@ function standIn(input: string | URL | Request, init?: RequestInit): Promise<Res
   if (url.hostname === 'query.wikidata.org') {
     const query = url.searchParams.get('query') ?? '';
     let bindings: Row[] = [];
-    if (query.includes('"11"')) bindings = query.includes('?workNames') ? BOOK_ROWS : query.includes('?adapt != ?x') ? OTHER_ROWS : [];
+    if (/wdt:P648 "OL(2|9)W"/.test(query)) bindings = query.includes('?adapt wdt:P144 ?work') ? SCREEN_OF_BOOK : [];
+    else if (query.includes('"11"')) bindings = query.includes('?workNames') ? BOOK_ROWS : query.includes('?adapt != ?x') ? OTHER_ROWS : [];
     // Both seasons are seasons of the one show.
     else if (query.includes('VALUES ?anilist')) bindings = [{ anilist: v('51'), tv: v('61'), own: v('false') }, { anilist: v('52'), tv: v('61'), own: v('false') }];
     else if (query.includes('"61"') && query.includes('SELECT DISTINCT ?anilist')) bindings = [{ anilist: v('51') }, { anilist: v('52') }, { anilist: v('59') }];
@@ -189,3 +193,20 @@ Deno.test('a movie links the book Open Library agrees on (followed to its new id
     assertEquals(tables.media_also_as.map((row) => [row.subject, row.links.length, row.version]), [['tmdb:movie:11', 2, 1]]);
   });
 });
+
+Deno.test('a book gets the movies of the Wikidata entry that has its name, and a sequel whose id sits on that entry gets none', async () => {
+  await withStandIns(async () => {
+    const { admin, tables } = memoryAdmin();
+    tables.media_items.push(
+      { id: '00000000-0000-4000-8000-0000000000b1', kind: 'book', source: 'openlibrary', source_id: 'OL9W', title: 'A Test Story', creators: [] },
+      { id: '00000000-0000-4000-8000-0000000000b2', kind: 'book', source: 'openlibrary', source_id: 'OL2W', title: 'A Test Story Returns', creators: [] },
+    );
+    const sources = { tmdbKey: 'test-key', igdb: null };
+    const novel = await alsoAs(admin, { kind: 'book', id: '00000000-0000-4000-8000-0000000000b1' }, () => Promise.resolve(true), sources);
+    // deno-lint-ignore no-explicit-any
+    assertEquals(novel.links.map((link: any) => [link.kind, link.title, link.year]), [['movie', 'A Test Story', 2001]]);
+    const sequel = await alsoAs(admin, { kind: 'book', id: '00000000-0000-4000-8000-0000000000b2' }, () => Promise.resolve(true), sources);
+    assertEquals(sequel, { links: [], failed: [] });
+  });
+});
+

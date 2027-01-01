@@ -158,8 +158,13 @@ async function wikidata(query: string): Promise<any[]> {
 // P648 Open Library ID, P144 based on, P179 part of the series, P4947 TMDB
 // movie ID, P4983 TMDB TV series ID, P577 publication date, P580 start time.
 // `olid` and `tmdbId` are checked by the callers before they are put in.
-const screenQuery = (olid: string) => `SELECT ?adapt (SAMPLE(?label) AS ?title) (SAMPLE(?m) AS ?movie) (SAMPLE(?t) AS ?tv) (MIN(?date) AS ?first) WHERE {
+// `workNames` is every name Wikidata has for the book that carries the id, so
+// the catalog's own title for that id can be checked against it.
+const WORK_NAMES = (work: string) => `OPTIONAL { { ${work} rdfs:label ?wn } UNION { ${work} skos:altLabel ?wn FILTER(LANG(?wn) = "en") } UNION { ${work} wdt:P1476 ?wn } }`;
+
+const screenQuery = (olid: string) => `SELECT ?adapt (SAMPLE(?label) AS ?title) (SAMPLE(?m) AS ?movie) (SAMPLE(?t) AS ?tv) (MIN(?date) AS ?first) (GROUP_CONCAT(DISTINCT STR(?wn); separator="|") AS ?workNames) WHERE {
   ?work wdt:P648 "${olid}".
+  ${WORK_NAMES('?work')}
   { ?adapt wdt:P144 ?work } UNION { ?work wdt:P179 ?series. ?adapt wdt:P144 ?series }
   OPTIONAL { ?adapt wdt:P4947 ?m } OPTIONAL { ?adapt wdt:P4983 ?t }
   FILTER(BOUND(?m) || BOUND(?t))
@@ -202,8 +207,9 @@ const GAME_NAMES = `OPTIONAL { ?game rdfs:label ?label FILTER(LANG(?label) IN ("
   OPTIONAL { ?game skos:altLabel ?alias FILTER(LANG(?alias) = "en") }
   OPTIONAL { ?game wdt:P577 ?date }`;
 
-const gamesOfBookQuery = (olid: string) => `SELECT ?game (SAMPLE(?label) AS ?title) (GROUP_CONCAT(DISTINCT ?alias; separator="|") AS ?aliases) (SAMPLE(?slug) AS ?igdb) (MIN(?date) AS ?first) WHERE {
+const gamesOfBookQuery = (olid: string) => `SELECT ?game (SAMPLE(?label) AS ?title) (GROUP_CONCAT(DISTINCT ?alias; separator="|") AS ?aliases) (SAMPLE(?slug) AS ?igdb) (MIN(?date) AS ?first) (GROUP_CONCAT(DISTINCT STR(?wn); separator="|") AS ?workNames) WHERE {
   ?x wdt:P648 "${olid}".
+  ${WORK_NAMES('?x')}
   { ?game wdt:P144 ?x } UNION { ?x wdt:P144 ?game } UNION { ?x wdt:P179 ?series. ?game wdt:P144 ?series }
   ?game wdt:P5794 ?slug.
   ${GAME_NAMES}
@@ -486,12 +492,20 @@ async function gamesOrNull(igdb: Igdb, find: (igdb: NonNullable<Igdb>) => Promis
   }
 }
 
-/** A book's movies and shows (newest first), then the games made from it. */
+/**
+ * A book's movies and shows (newest first), then the games made from it.
+ * `title` is the catalog's title for the book, which is Open Library's: the
+ * Wikidata entry carrying this Open Library id counts only when that is one
+ * of its names. Wikidata's entry for a novel has carried its sequel's id,
+ * which would give the sequel the novel's movies.
+ */
 // deno-lint-ignore no-explicit-any
-async function linksOfBook(admin: any, olid: string, tmdbKey: string, igdb: Igdb): Promise<Found> {
+async function linksOfBook(admin: any, olid: string, title: string, tmdbKey: string, igdb: Igdb): Promise<Found> {
+  // deno-lint-ignore no-explicit-any
+  const ofThisBook = (rows: any[]) => rows.filter((row: any) => sameGameName(String(row?.workNames?.value ?? '').split('|'), title));
   const [screens, games] = await Promise.all([
-    wikidata(screenQuery(olid)).then((rows) => confirmedScreens(wikidataScreenClaims(rows), tmdbKey)),
-    gamesOrNull(igdb, async (asked) => gameLinks(admin, asked, wikidataGameClaims(await wikidata(gamesOfBookQuery(olid))))),
+    wikidata(screenQuery(olid)).then((rows) => confirmedScreens(wikidataScreenClaims(ofThisBook(rows)), tmdbKey)),
+    gamesOrNull(igdb, async (asked) => gameLinks(admin, asked, wikidataGameClaims(ofThisBook(await wikidata(gamesOfBookQuery(olid)))))),
   ]);
   return { links: [...screens, ...(games ?? [])], games: games !== null };
 }
@@ -630,10 +644,11 @@ async function storedLinks(admin: any, subject: AlsoAsSubject, admit: () => Prom
   const igdb = sources.igdb ?? null;
   let key: string;
   let olid = '';
+  let bookTitle = '';
   let igdbId = '';
   let anilist: { kind: 'anime' | 'manga'; id: number } | null = null;
   if (subject.kind === 'book') {
-    const { data: item, error } = await admin.from('media_items').select('source, source_id').eq('id', subject.id).maybeSingle();
+    const { data: item, error } = await admin.from('media_items').select('source, source_id, title').eq('id', subject.id).maybeSingle();
     if (error) {
       reportError('catalog-search', '[catalog-search] also-as item read failed', error.message);
       return { links: [], failed: ['catalog'] };
@@ -641,6 +656,7 @@ async function storedLinks(admin: any, subject: AlsoAsSubject, admit: () => Prom
     if (!item) return { links: [], failed: [], notFound: true };
     if (item.source === 'openlibrary' && OPENLIBRARY_WORK_ID.test(item.source_id)) {
       olid = item.source_id;
+      bookTitle = String(item.title ?? '');
       key = `openlibrary:${olid}`;
     } else if (item.source === 'igdb' && /^\d{1,12}$/.test(item.source_id)) {
       igdbId = item.source_id;
@@ -680,7 +696,7 @@ async function storedLinks(admin: any, subject: AlsoAsSubject, admit: () => Prom
   try {
     if (anilist) found = await linksOfAnilist(admin, anilist.kind, anilist.id, tmdbKey);
     else if (igdbId) found = await linksOfGame(admin, igdbId, tmdbKey, igdb!);
-    else if (subject.kind === 'book') found = await linksOfBook(admin, olid, tmdbKey, igdb);
+    else if (subject.kind === 'book') found = await linksOfBook(admin, olid, bookTitle, tmdbKey, igdb);
     else found = await linksOfScreen(admin, subject.kind, subject.tmdbId, tmdbKey, igdb);
   } catch (reason) {
     reportError('catalog-search', '[catalog-search] also-as lookup failed', String(reason));
