@@ -1,13 +1,12 @@
 import { useState } from 'react';
 import { expect, userEvent, within } from 'storybook/test';
-import StateStageB, { StateStageBSkeleton } from '../components/stageB/StateStageB.jsx';
+import StateStageB from '../components/stageB/StateStageB.jsx';
 import { STATE_STAGE_B } from '@plot/core/copy/stateStageB.js';
 import { HOME_STAGE_B } from '@plot/core/copy/homeStageB.js';
 import { figma } from './figma.js';
 
-// The one empty and error layout every Stage B screen shares, and the two
-// loading skeletons. The words come from the screen that
-// shows the state; these use Home's.
+// The one empty and error layout every Stage B screen shares. The words come
+// from the screen that shows the state; these use Home's.
 const E = HOME_STAGE_B.states.empty;
 
 function Preview({ kind = 'empty', ...props }) {
@@ -31,8 +30,6 @@ export const Empty = { render: () => <Preview title={E.title} body={E.body} acti
 // An error with no words of its own says the shared ones.
 export const LoadError = { render: () => <Preview kind="error" /> };
 export const TitleOnly = { render: () => <Preview title={E.title} body={null} action={null} /> };
-export const LoadingRows = { render: () => frame(<StateStageBSkeleton kind="rows" label={HOME_STAGE_B.states.loading} />) };
-export const LoadingShelves = { render: () => frame(<StateStageBSkeleton kind="shelves" label={HOME_STAGE_B.states.loading} />) };
 
 /* ── Interaction tests ── */
 export const EmptyHasOneButton = {
@@ -70,13 +67,5 @@ export const NoButtonWithoutSomethingToDo = {
     const canvas = within(canvasElement);
     await expect(canvas.getByRole('heading', { name: E.title })).toBeVisible();
     await expect(canvas.queryByRole('button')).toBeNull();
-  },
-};
-
-export const LoadingIsNamedForScreenReaders = {
-  ...LoadingRows,
-  tags: ['interaction-test'],
-  play: async ({ canvasElement }) => {
-    await expect(within(canvasElement).getByRole('status', { name: HOME_STAGE_B.states.loading })).toBeInTheDocument();
   },
 };

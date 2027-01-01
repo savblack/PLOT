@@ -18,7 +18,7 @@ import { COMMON } from '@plot/core/copy/common.js';
 import BackLink from './BackLink.jsx';
 import Chip, { Tag } from './Chip.jsx';
 import EmptyState from './EmptyState.jsx';
-import LoadingSpinner from './LoadingSpinner.jsx';
+import Waiting from './Waiting.jsx';
 import NoteDialog from './NoteDialog.jsx';
 import ReadOnlyLine from './ReadOnlyLine.jsx';
 import StarIcon from './StarIcon.jsx';
@@ -263,7 +263,7 @@ export default function MediaItemPage() {
   const { access } = useFreePlan({ userId: user?.id, isPremium: profile ? isPremiumProfile(profile) : null });
 
   if (!page.active) return null;
-  if (page.loading) return <LoadingSpinner />;
+  if (page.loading) return <Waiting />;
   if (page.error) {
     return (
       <EmptyState

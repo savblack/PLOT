@@ -23,7 +23,7 @@ import { PUBLIC_PROFILES_ENABLED } from '@plot/core/features.js';
 import { STAGE_B_ENABLED } from '../../../../lib/stageB';
 import PublicProfileStageB from '../../../../components/stageB/PublicProfileStageB';
 import EditProfileModal from '../../../../components/EditProfileModal';
-import Loader from '../../../../components/Loader';
+import Waiting from '../../../../components/Waiting';
 import { SOCIAL_LINKS } from '@plot/core/profileFields.js';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
@@ -124,7 +124,7 @@ function ProfileScreenBody({ usernameOverride }: { usernameOverride?: string } =
         {!found ? (
           <View style={styles.emptyWrap}>
             {loading ? (
-              <Loader fill={false} />
+              <Waiting fill={false} />
             ) : (
               <>
                 <EmptyState title={PROFILE_PRIVACY.notPublicTitle} body={PROFILE_PRIVACY.notPublicBody(String(username).replace(/^@/, ''))} />
@@ -343,7 +343,7 @@ function FollowListModal({
   }, [kind, targetId]);
 
   return users === null
-    ? <Loader fill={false} />
+    ? <Waiting fill={false} />
     : <UserList users={users} viewerId={viewerId} onNavigate={onClose} empty={kind === 'followers' ? PUBLIC_PROFILE_PAGE.noFollowersYet : PUBLIC_PROFILE_PAGE.notFollowingAnyoneYet} />;
 }
 

@@ -11,7 +11,7 @@ import { CUSTOM_LOOKS_ENABLED } from '@plot/core/features.js';
 import { ARTWORK } from '@plot/core/copy/artwork.js';
 import { TITLE_STAGE_B } from '@plot/core/copy/titleStageB.js';
 import { tmdb } from '@plot/core/tmdb.js';
-import LoadingSpinner from '../components/LoadingSpinner.jsx';
+import Waiting from '../components/Waiting.jsx';
 import EmptyState from '../components/EmptyState.jsx';
 import { TalentWork } from '../components/TalentCredits.jsx';
 import { PersonFollow } from '../components/PeopleFollow.jsx';
@@ -54,7 +54,7 @@ function TalentPageContent({ personId }) {
   // from in the app, or Home when the page was opened directly.
   const back = () => { if (location.key !== 'default') navigate(-1); else navigate('/home'); };
 
-  if (!person && !error) return <div className="tp-page tp-page--loading"><LoadingSpinner /></div>;
+  if (!person && !error) return <div className="tp-page tp-page--loading"><Waiting /></div>;
   if (error) return (
     <div className="tp-page">
       <EmptyState title="Couldn’t load talent" body="Check your connection and try again." action={<button className="btn btn-secondary btn-sm" type="button" onClick={() => navigate(-1)}>Go back</button>} />

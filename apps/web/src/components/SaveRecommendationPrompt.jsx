@@ -4,7 +4,7 @@ import { COMMON } from '../copy/common.js';
 import { tmdb } from '@plot/core/tmdb.js';
 import { useEffect, useState } from 'react';
 import { posterUrl } from '../utils/images.js';
-import Spinner from './Spinner.jsx';
+import Waiting from './Waiting.jsx';
 import ResponsiveDialog from './ResponsiveDialog.jsx';
 import { useStableClose } from '../hooks/useDialogClose.js';
 import './SaveRecommendationPrompt.css';
@@ -53,7 +53,7 @@ export default function SaveRecommendationPrompt({ itemId, itemType, source, wat
   return (
     <ResponsiveDialog title={SHARING.savePromptTitle(title)} onClose={close}>
       <div className="save-prompt">
-        {loading ? <div className="save-prompt-loading"><Spinner /></div> : (
+        {loading ? <Waiting className="save-prompt-loading" /> : (
           <div className="save-prompt-content">
             {poster ? <img className="save-prompt-poster" src={poster} alt="" /> : <div className="save-prompt-poster save-prompt-poster-empty" />}
             <div className="save-prompt-copy">

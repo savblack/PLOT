@@ -16,7 +16,7 @@ import {
   guideSeasons,
   isSeriesComplete,
 } from '@plot/core/watchingProgress.js';
-import LoadingSpinner from './LoadingSpinner.jsx';
+import Waiting from './Waiting.jsx';
 import EpisodeRatingsEntry from './EpisodeRatingsSheet.jsx';
 import Spinner from './Spinner.jsx';
 import { MEDIA } from '../copy/media.js';
@@ -431,7 +431,7 @@ export function EpisodeGuide({ tvId, currentProgress, details, timezone, onSerie
       )}
 
       {epLoading || sparse.loading || specials.loading ? (
-        <LoadingSpinner />
+        <Waiting />
       ) : episodes.length === 0 ? (
         <div style={{ padding: '1rem 0', fontSize: '0.8rem', color: 'var(--text-muted)' }}>
           {epError ? MEDIA_PANEL.episodesLoadError : MEDIA_PANEL.noEpisodesAvailable}

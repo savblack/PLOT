@@ -19,7 +19,7 @@ import { useStableClose } from '../hooks/useDialogClose.js';
 import { safeImageSrc } from '../utils/safeImageSrc.js';
 import ListCover from '../components/ListCover.jsx';
 import { SaveButton, FavoriteButton } from '../components/TitleActions.jsx';
-import PlotLoader from '@plot/ui/PlotLoader.jsx';
+import Waiting from '../components/Waiting.jsx';
 import { COMMON } from '../copy/common.js';
 import { MODERATION } from '../copy/moderation.js';
 import { MEDIA } from '../copy/media.js';
@@ -525,7 +525,7 @@ export function ProfileSectionPage({ section }) {
       <div className="pp-section-heading pp-section-page-head">
         <div><BackLink to={`/u/${username}`} label={name || `@${username}`} /><h1 className="pp-section-title">{title}</h1></div>
       </div>
-      {busy ? <div style={{ display: 'flex', justifyContent: 'center', padding: '2rem' }}><PlotLoader /></div>
+      {busy ? <Waiting className="loading-state" style={{ minHeight: 120 }} />
         : locked ? <p className="pp-sparse-line">{PROFILE_PRIVACY.lockedSubPage}</p>
         : !profile ? <p className="pp-sparse-line">{PUBLIC_PROFILE_PAGE.noPublicTitles}</p>
         : result.error ? <div role="alert" className="pp-sparse"><p>{COMMON.genericError}</p><button className="btn btn-secondary btn-sm" onClick={() => setRetry(value => value + 1)}>{PUBLIC_PROFILE_PAGE.retry}</button></div>

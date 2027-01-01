@@ -29,7 +29,7 @@ import { track } from '../lib/analytics.js';
 import { writeStorage } from '../utils/storage.js';
 import { posterUrl, profileUrl } from '../utils/images.js';
 import { useTopLists } from '../hooks/useTopLists.js';
-import LoadingSpinner from './LoadingSpinner.jsx';
+import Waiting from './Waiting.jsx';
 import Avatar from './Avatar.jsx';
 import ShareCardSheet from './ShareCardSheet.jsx';
 import ImportSourceIcon from './ImportSourceIcon.jsx';
@@ -540,7 +540,7 @@ export default function InsightsView() {
   }, [loading, user, entries.length, premium]);
 
   if (!user) return null;
-  if (loading) return <LoadingSpinner />;
+  if (loading) return <Waiting />;
   return (
     <InsightsPage
       entries={entries}

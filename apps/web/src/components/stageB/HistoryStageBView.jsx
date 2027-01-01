@@ -13,6 +13,7 @@ import { HISTORY_KINDS, HISTORY_MONTHS_STEP, historyStarFills } from '@plot/core
 import { ratingToStars } from '@plot/core/ratings.js';
 import { posterUrl } from '../../utils/images.js';
 import Icon from '../Icon.jsx';
+import Waiting from '../Waiting.jsx';
 import { MEDIA } from '@plot/core/copy/media.js';
 import './HistoryStageB.css';
 
@@ -93,12 +94,7 @@ export default function HistoryStageBView({
       </div>
 
       {loading ? (
-        <div className="hs-month" role="status" aria-label={H.loading}>
-          <span className="hs-skeleton hs-skeleton--heading" />
-          <ul className="hs-card">
-            {Array.from({ length: 4 }, (_, i) => <li key={i}><span className="hs-row hs-row--skeleton"><span className="hs-thumb" /><span className="hs-skeleton" /></span></li>)}
-          </ul>
-        </div>
+        <Waiting className="loading-state" label={H.loading} />
       ) : months.length === 0 ? (
         !hasAny && emptyNudge ? emptyNudge : (
           <div className="hs-empty" role="status">

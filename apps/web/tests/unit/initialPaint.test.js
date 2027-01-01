@@ -9,19 +9,29 @@ const rootRoute = readFileSync(new URL('../../src/pages/RootRoute.jsx', import.m
 const protectedRoute = readFileSync(new URL('../../src/components/ProtectedRoute.jsx', import.meta.url), 'utf8');
 
 test('the initial document paints before React starts', () => {
-  const criticalStyles = html.indexOf('<style data-critical="app-boot-loader">');
-  const loader = html.indexOf('<div class="app-boot-loader" data-initial-app-loader>');
+  const criticalStyles = html.indexOf('<style data-critical="first-paint">');
+  const marker = html.indexOf('<div class="app-boot-loader" data-initial-app-loader aria-busy="true"></div>');
   const entry = html.indexOf('<script type="module" async src="/src/main.jsx"></script>');
 
-  assert.ok(criticalStyles >= 0, 'the initial loader should have inline critical styles');
-  assert.ok(loader > criticalStyles, 'the initial loader should appear after its critical styles');
-  assert.ok(entry > loader, 'content should be present before the React entry module');
-  // The wordmark is outlines (the l joins the o), drawn inline so it paints before any font loads.
-  assert.match(html, /class="initial-wordmark" role="img" aria-label="Loading Plot"><svg [^>]*viewBox="52 -681 1568 871"/);
+  assert.ok(criticalStyles >= 0, 'the theme background should be inline critical styles');
+  // boot/startup-guard.js looks for this marker to tell that React never mounted.
+  assert.ok(marker > criticalStyles, 'the startup marker should appear after the critical styles');
+  assert.ok(entry > marker, 'the marker should be present before the React entry module');
   assert.match(main, /import\('\.\/router\.jsx'\)/, 'the route graph should load after the initial paint');
   assert.doesNotMatch(main, /import router from ['"]\.\/router\.jsx['"]/, 'the route graph must not be render-blocking');
   assert.match(main, /import\('\.\/index\.css'\)/, 'global CSS should load after the initial paint');
   assert.doesNotMatch(main, /^import ['"]\.\/index\.css['"];?$/m, 'global CSS must not be render-blocking');
+});
+
+test('no loading screen is drawn, before React or after', () => {
+  // Plot shows its background and then the page (Savannah, 1 Jan 2027). The
+  // document carries no wordmark, and the gates every visit passes through
+  // (the route fallback, the sign-in check, the app shell) draw no loader.
+  assert.doesNotMatch(html, /initial-wordmark|Loading Plot/);
+  const app = readFileSync(new URL('../../src/App.jsx', import.meta.url), 'utf8');
+  for (const [name, source] of Object.entries({ router, rootRoute, protectedRoute, app })) {
+    assert.doesNotMatch(source, /PlotLoader|Spinner/, `${name} should not draw a loader`);
+  }
 });
 
 test('public auth routes do not eagerly load the authenticated app shell', () => {

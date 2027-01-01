@@ -35,6 +35,7 @@ import { useAppData } from '../../contexts/AppDataContext';
 import { useMediaPanel } from '../../contexts/MediaPanelContext';
 import Icon from '../Icon';
 import { IconChevronLeft } from '../icons';
+import Waiting from '../Waiting';
 
 const H = HISTORY_STAGE_B;
 const KINDS = HISTORY_KINDS as readonly HistoryKind[];
@@ -109,17 +110,7 @@ export default function HistoryStageB({ embedded = false }: { embedded?: boolean
       </ScrollView>
 
       {loading ? (
-        <View style={styles.month} accessible accessibilityRole="progressbar" accessibilityLabel={H.loading}>
-          <View style={[styles.skeleton, styles.skeletonHeading]} />
-          <View style={styles.card}>
-            {Array.from({ length: 4 }, (_, i) => (
-              <View key={i} style={styles.row}>
-                <View style={styles.thumb} />
-                <View style={[styles.skeleton, styles.skeletonLine]} />
-              </View>
-            ))}
-          </View>
-        </View>
+        <Waiting fill={false} label={H.loading} />
       ) : months.length === 0 ? (
         <View style={styles.empty} accessibilityLiveRegion="polite">
           <Text style={styles.emptyTitle}>{empty.title}</Text>
@@ -232,7 +223,4 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
   emptyTitle: { fontFamily: fontFamily.sansBold, fontSize: fontSize.md, lineHeight: 22, color: colors.textPrimary, textAlign: 'center' },
   emptyBody: { fontFamily: fontFamily.sans, fontSize: fontSize.md, lineHeight: 22, color: colors.textSecondary, textAlign: 'center' },
 
-  skeleton: { borderRadius: 7, backgroundColor: colors.surfaceSunken },
-  skeletonHeading: { width: 180, height: 24 },
-  skeletonLine: { flex: 1, height: 14 },
 });

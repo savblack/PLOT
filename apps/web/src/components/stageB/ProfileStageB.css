@@ -75,10 +75,6 @@
 
 /* ── States ── */
 .pf-empty { margin: 0; padding: 48px 0; text-align: center; font-size: 15px; line-height: 22px; color: var(--text-secondary); }
-.pf-loading { display: flex; align-items: center; gap: 16px; padding-top: 60px; }
-.pf-loading-line { width: 160px; height: 28px; border-radius: var(--radius-badge); background: var(--surface-raised); }
-.pf-loading > * { animation: pf-pulse 1.4s ease-in-out infinite; }
-@keyframes pf-pulse { 50% { opacity: 0.6; } }
 
 @media (min-width: 1024px) {
   .pf-page { padding-top: 32px; gap: 24px; }
@@ -102,6 +98,4 @@
   .pf-tag { display: block; }
   .pf-save { display: grid; }
   .pf-listcard-covers { margin-bottom: 6px; }
-  .pf-loading { padding-top: 0; }
 }
-@media (prefers-reduced-motion: reduce) { .pf-loading > * { animation: none; } }

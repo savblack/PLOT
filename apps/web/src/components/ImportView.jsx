@@ -21,7 +21,7 @@ import {
   resolveImportEntries, readExistingHistory, buildImportRows, writeImportDocument, resolveImportMatch, reviewImportDuplicates,
   createImportReporter, importEntryFromParam, IMPORT_FAILURE_REASONS,
 } from '@plot/core/importPipeline.js';
-import LoadingSpinner from './LoadingSpinner.jsx';
+import Waiting from './Waiting.jsx';
 import { MEDIA } from '../copy/media.js';
 import { IMPORT_VIEW } from '../copy/importView.js';
 import { SETTINGS_VIEW } from '../copy/settingsView.js';
@@ -825,7 +825,7 @@ function AccountImportView() {
       {/* ── Step 3: Resolving ── */}
       {step === 3 && (
         <div style={{ textAlign: 'center', padding: '2rem 0' }}>
-          <LoadingSpinner />
+          <Waiting />
           <div style={{ fontWeight: 600, color: 'var(--text-primary)', marginTop: '1.25rem' }}>
             Matching titles…
           </div>

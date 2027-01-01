@@ -13,7 +13,7 @@ import { COMMON } from '@plot/core/copy/common.js';
 import { backdropUrl, posterUrl, palettes, Palette, fontFamily, fontSize, spacing, radii } from '../lib/tokens';
 import { useTheme } from '../contexts/ThemeContext';
 import RetryButton from './RetryButton';
-import Loader from './Loader';
+import Waiting from './Waiting';
 import CollectionFilms, { CollectionRun, useCollectionProgress } from './CollectionFilms';
 
 const PANEL_H = Dimensions.get('window').height * 0.92;
@@ -79,7 +79,7 @@ export default function CollectionPanel({ collectionId, onClose }: { collectionI
 
           <View style={styles.body}>
             {loading ? (
-              <Loader />
+              <Waiting />
             ) : error || !stub ? (
               <View style={{ alignItems: 'center', paddingVertical: spacing.xxl }}>
                 <Text style={styles.errorText}>{MEDIA_PANEL.couldNotLoadCollection}</Text>

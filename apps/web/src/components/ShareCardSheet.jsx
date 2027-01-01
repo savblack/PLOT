@@ -7,7 +7,7 @@ import { SHARE_CARDS as T } from '../copy/shareCards.js';
 import { IconChevronLeft, IconChevronRight } from './navIcons.jsx';
 import ShareCard from './ShareCard.jsx';
 import { useApp } from '../hooks/useApp.js';
-import Spinner from './Spinner.jsx';
+import Waiting from './Waiting.jsx';
 import Segmented from './Segmented.jsx';
 import ResponsiveDialog from './ResponsiveDialog.jsx';
 import { useFocusCancel, useStableClose } from '../hooks/useDialogClose.js';
@@ -212,10 +212,7 @@ export default function ShareCardSheet({ cards, preset, profile, source, loading
 
         <div className="scs-stage" ref={stageRef}>
           {!card && (
-            <div className="scs-loading" role="status" aria-live="polite">
-              <Spinner size="md" ariaHidden />
-              <span>{T.loadingCards}</span>
-            </div>
+            <Waiting className="scs-loading" label={T.loadingCards} />
           )}
           {card && cards.length > 1 && (
             <button type="button" className="scs-arrow scs-arrow--prev" aria-label={T.previousCard} disabled={index === 0} onClick={() => setIndex(i => i - 1)}><IconChevronLeft /></button>

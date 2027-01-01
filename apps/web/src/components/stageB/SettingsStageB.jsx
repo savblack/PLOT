@@ -28,7 +28,7 @@ import { readStorage } from '../../utils/storage.js';
 import { usePremium } from '../../hooks/usePremium.js';
 import { loadSettingsView } from '../../routeChunks.js';
 import TrialStageBChoiceView from './TrialStageBChoiceView.jsx';
-import LoadingSpinner from '../LoadingSpinner.jsx';
+import Waiting from '../Waiting.jsx';
 import DeleteAccountStageB from './DeleteAccountStageB.jsx';
 import ImportsStageB from './ImportsStageB.jsx';
 import PaywallStageB from './PaywallStageB.jsx';
@@ -166,7 +166,7 @@ export default function SettingsStageB() {
           </>
         ) : null}
         imports={mode === 'imports' ? <ImportsStageB userId={userId} /> : null}
-        live={mode === 'live' ? <Suspense fallback={<LoadingSpinner />}><SettingsView /></Suspense> : null}
+        live={mode === 'live' ? <Suspense fallback={<Waiting />}><SettingsView /></Suspense> : null}
         error={mode === 'live' ? null : premium.error}
       />
       {changingTrack && track && (

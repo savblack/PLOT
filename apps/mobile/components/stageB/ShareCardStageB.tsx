@@ -36,7 +36,7 @@ import BottomSheet, { SheetActions } from '../BottomSheet';
 import Button, { TextLink } from '../Button';
 import Icon from '../Icon';
 import { IconChevronLeft, IconChevronRight } from '../icons';
-import Loader from '../Loader';
+import Waiting from '../Waiting';
 import ShareCardView, { type ShareCardModel } from '../share/ShareCardView';
 
 const S = PROFILE_STAGE_B.sheet;
@@ -191,9 +191,8 @@ export default function ShareCardStageB({ cards, preset, profile, source, loadin
             ) : null}
           </View>
         ) : (
-          <View style={styles.loading} accessible accessibilityRole="progressbar" accessibilityLabel={S.loading}>
-            <Loader fill={false} style={styles.loader} />
-            <Text style={styles.loadingText}>{loading ? S.loading : S.failed}</Text>
+          <View style={styles.loading}>
+            {loading ? <Waiting fill={false} label={S.loading} /> : <Text style={styles.loadingText}>{S.failed}</Text>}
           </View>
         )}
       </View>
@@ -253,7 +252,6 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
   lockTitle: { fontFamily: fontFamily.displaySemi, fontSize: 18, lineHeight: 24, letterSpacing: -0.18, color: colors.textPrimary, textAlign: 'center' },
   lockLine: { maxWidth: 260, fontFamily: fontFamily.sans, fontSize: fontSize.sm, lineHeight: 18, color: colors.textSecondary, textAlign: 'center' },
   loading: { alignItems: 'center', gap: spacing.md, paddingVertical: spacing.xl * 2 },
-  loader: { paddingVertical: 0 },
   loadingText: { fontFamily: fontFamily.sans, fontSize: fontSize.sm, lineHeight: 18, color: colors.textSecondary },
   // ── Under the buttons ──
   save: { alignSelf: 'center' },

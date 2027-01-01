@@ -5,7 +5,7 @@ import { useUserArtwork } from '@plot/core/useUserArtwork.js';
 import { profileUrl } from '../utils/images.js';
 import { dedupedScreenCredits, personWorkCredits, shortBiography } from '../utils/talentCredits.js';
 import { MEDIA_PANEL } from '../copy/mediaPanel.js';
-import LoadingSpinner from './LoadingSpinner.jsx';
+import Waiting from './Waiting.jsx';
 import CustomizeArtwork from './ArtworkSheet.jsx';
 import { TalentWork } from './TalentCredits.jsx';
 import { PersonFollow } from './PeopleFollow.jsx';
@@ -17,7 +17,7 @@ import { PersonFollow } from './PeopleFollow.jsx';
 export default function TalentPanelView({ person, credits, error, onOpenTitle }) {
   const art = useUserArtwork();
   if (!person && !error) {
-    return <div style={{ padding: '2rem 0', textAlign: 'center' }}><LoadingSpinner /></div>;
+    return <div style={{ padding: '2rem 0', textAlign: 'center' }}><Waiting /></div>;
   }
   if (error) {
     return (

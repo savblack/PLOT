@@ -1,6 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
 import { Navigate, useLocation } from 'react-router-dom';
-import PlotLoader from '@plot/ui/PlotLoader.jsx';
 import {
   cachedProfileSkipsOnboardingGate,
   ONBOARDING_GATE_UNDECIDED,
@@ -33,7 +32,7 @@ function initialGate(skip) {
   return { profileDecided: true, onboardingComplete: true, decidedUserId: cached?.userId ?? null };
 }
 
-function Gate({ children, skip, publicPrefixes = [], quiet = false }) {
+function Gate({ children, skip, publicPrefixes = [] }) {
   const location = useLocation();
   // This gate sits above App.jsx, so its own loading state blocks App from
   // ever mounting. A cached profile that is already finished may render the
@@ -124,13 +123,8 @@ function Gate({ children, skip, publicPrefixes = [], quiet = false }) {
   });
 
   if (decision === 'loading') {
-    // `quiet` routes (onboarding) show only the background while auth resolves.
-    if (quiet) return <div className="app-boot-loader" aria-busy="true" />;
-    return (
-      <div className="app-boot-loader">
-        <PlotLoader />
-      </div>
-    );
+    // Only the background while auth resolves: Plot draws no loading screen.
+    return <div className="app-boot-loader" aria-busy="true" />;
   }
 
   // Some routes (e.g. public profiles) render inside the app shell but must stay

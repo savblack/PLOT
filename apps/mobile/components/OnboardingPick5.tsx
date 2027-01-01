@@ -60,13 +60,8 @@ const CONTENT_W = Math.min(Dimensions.get('window').width, 420) - spacing.lg * 2
 const TILE_W = (CONTENT_W - GUTTER * (COLUMNS - 1)) / COLUMNS;
 // Skip and Continue ride a glass bar at the foot; the list ends clear of it.
 const BAR_H = 68;
-// Placeholder tiles while a tab loads: two rows in the grid's own shape.
-const SKELETON: Array<{ id: number }> = Array.from({ length: COLUMNS * 2 }, (_, i) => ({ id: -1 - i }));
 // The reliability gate times the first screenful: two rows.
 const TIMED_TILES = COLUMNS * 2;
-
-type Tile = PickedTitle | { id: number };
-const isSkeleton = (item: Tile) => typeof item.id === 'number' && item.id < 0 && !('media_type' in item);
 
 export default function OnboardingPick5() {
   const router = useRouter();
@@ -168,7 +163,9 @@ export default function OnboardingPick5() {
 
   const failed = titles.searchFailed || titles.loadFailed;
   const waiting = titles.loading || (titles.hasQuery && titles.searching && titles.items.length === 0);
-  const data: Tile[] = waiting ? SKELETON : titles.items;
+  // Nothing is drawn while titles load or a search runs: the grid fills in
+  // when they arrive.
+  const data = waiting ? [] : titles.items;
 
   const header = (
     <View>
@@ -240,17 +237,7 @@ export default function OnboardingPick5() {
     </View>
   );
 
-  const renderTile = ({ item }: { item: Tile }) => {
-    if (isSkeleton(item)) {
-      return (
-        <View style={styles.tile} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-          <View style={[styles.cover, styles.skeleton]} />
-          <View style={[styles.skeletonLine, styles.skeleton]} />
-          <View style={[styles.action, styles.skeleton, styles.skeletonPill]} />
-        </View>
-      );
-    }
-    const title = item as PickedTitle;
+  const renderTile = ({ item: title }: { item: PickedTitle }) => {
     const status: PickStatus | null = pickStatus(picks, title);
     const label = title.title || title.name || F.untitled;
     const kindId = pickTileKind(title);
@@ -303,7 +290,7 @@ export default function OnboardingPick5() {
     <View style={[styles.screen, { paddingTop: insets.top }]}>
       <FlatList
         data={data}
-        keyExtractor={(item) => (isSkeleton(item) ? String(item.id) : pickKey(item))}
+        keyExtractor={pickKey}
         numColumns={COLUMNS}
         renderItem={renderTile}
         // An element, not a component: a component would remount on every
@@ -318,11 +305,6 @@ export default function OnboardingPick5() {
         contentContainerStyle={[styles.list, { paddingBottom: BAR_H + insets.bottom + spacing.xl }]}
         onEndReached={titles.hasMore ? titles.loadMore : undefined}
         onEndReachedThreshold={0.8}
-        ListFooterComponent={titles.loadingMore ? (
-          <View style={styles.row}>
-            {SKELETON.slice(0, COLUMNS).map(item => <View key={item.id}>{renderTile({ item })}</View>)}
-          </View>
-        ) : null}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       />
@@ -401,9 +383,6 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
   actionText: { fontFamily: fontFamily.sansMedium, fontSize: fontSize.sm, lineHeight: 18, color: colors.textSecondary },
   actionTextOn: { color: colors.onAccentFill },
 
-  skeleton: { backgroundColor: colors.surfaceRaised, borderColor: 'transparent' },
-  skeletonLine: { width: '70%', height: 14, borderRadius: radii.pill, marginBottom: 4 },
-  skeletonPill: { borderWidth: 0 },
 
   bar: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingTop: spacing.md, paddingHorizontal: spacing.lg, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border, gap: spacing.sm },
   barRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.md },

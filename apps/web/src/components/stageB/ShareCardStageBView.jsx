@@ -13,7 +13,7 @@ import Icon from '../Icon.jsx';
 import { IconChevronLeft } from '../navIcons.jsx';
 import ResponsiveDialog from '../ResponsiveDialog.jsx';
 import Segmented from '../Segmented.jsx';
-import Spinner from '../Spinner.jsx';
+import Waiting from '../Waiting.jsx';
 import './ShareCardStageB.css';
 
 const S = PROFILE_STAGE_B.sheet;
@@ -64,10 +64,7 @@ export default function ShareCardStageBView({
 
         <div className="shb-stage" ref={stageRef}>
           {loading || count === 0 ? (
-            <div className="shb-loading" role="status" aria-live="polite">
-              <Spinner size="md" ariaHidden />
-              <span>{S.loading}</span>
-            </div>
+            <Waiting className="shb-loading" label={S.loading} />
           ) : (
             <div className={`shb-preview${locked ? ' shb-preview--locked' : ''}`} style={previewSize}>
               {preview}

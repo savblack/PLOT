@@ -5,7 +5,6 @@ import { readPremiumEntitlement, withEntitlement } from '@plot/core/billing.js';
 import { Slot, useRouter, useSegments } from 'expo-router';
 import { useFonts } from 'expo-font';
 import { StatusBar } from 'expo-status-bar';
-import PlotLoader from '@plot/ui/PlotLoader';
 import ErrorBoundary from '../components/ErrorBoundary';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import * as Linking from 'expo-linking';
@@ -99,9 +98,7 @@ function AuthGuard({ session, onboardingComplete }: {
     <View style={{ flex: 1 }}>
       <Slot />
       {cover ? (
-        <View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}>
-          <PlotLoader backgroundColor={colors.bg} color={colors.textPrimary} />
-        </View>
+        <View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: colors.bg }} />
       ) : null}
     </View>
   );
@@ -149,7 +146,7 @@ function ThemedStatusBar() {
   return <StatusBar style={resolved === 'dark' ? 'light' : 'dark'} />;
 }
 
-// Pre-font placeholder: just the themed background, no wordmark.
+// While the app starts: just the themed background.
 function ThemedBlank() {
   const { colors } = useTheme();
   return <View style={{ flex: 1, backgroundColor: colors.bg }} />;
@@ -173,7 +170,6 @@ export default function RootLayout() {
 }
 
 function RootInner() {
-  const { colors } = useTheme();
   const [session,            setSession]            = useState<Session | null>(null);
   const [onboardingComplete, setOnboardingComplete] = useState<boolean | null>(null);
   const [profileReady,       setProfileReady]       = useState(false);
@@ -363,14 +359,11 @@ function RootInner() {
     return () => sub.remove();
   }, []);
 
-  // The wordmark loader needs Gabarito — before the fonts are in it
-  // would render in the system fallback with mangled spacing. Blank until then.
-  if (!fontsLoaded) return <ThemedBlank />;
-  // Signed in but the profile row has not loaded: deciding now would treat
-  // them as new. Signed out skips this and goes to the auth screen.
-  if (!authReady || (session && !profileReady)) {
-    return <PlotLoader backgroundColor={colors.bg} color={colors.textPrimary} />;
-  }
+  // Just the themed background until the fonts are in and the account is
+  // known: Plot draws no loading screen. Signed in but the profile row has not
+  // loaded: deciding now would treat them as new. Signed out skips this and
+  // goes to the auth screen.
+  if (!fontsLoaded || !authReady || (session && !profileReady)) return <ThemedBlank />;
 
   return (
     <SafeAreaProvider>

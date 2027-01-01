@@ -57,6 +57,7 @@ import { useAppData } from '../../contexts/AppDataContext';
 import { useMediaPanel } from '../../contexts/MediaPanelContext';
 import Icon from '../Icon';
 import SearchField from '../SearchField';
+import Waiting from '../Waiting';
 
 const S = SEARCH_STAGE_B;
 type Kind = 'movie' | 'tv' | 'anime';
@@ -70,7 +71,6 @@ const CHIP_LABELS: Record<Chip, string> = S.kinds;
 const CHIPS = SEARCH_MEDIA_KINDS as readonly Chip[];
 const BROWSE_KINDS = CHIPS.filter((id): id is BrowseKind => id !== 'all');
 const RAIL_COUNT = 8;
-const MATCH_COUNT = 5;
 const CARD_W = 160;
 const NO_ROWS: never[] = [];
 
@@ -246,9 +246,7 @@ export default function SearchStageB() {
     <View style={styles.section} accessibilityLabel={S.matches}>
       <Text style={styles.sectionTitle} accessibilityRole="header">{S.matches}</Text>
       {waiting ? (
-        <View style={styles.skeletonRail} accessible accessibilityRole="progressbar" accessibilityLabel={S.loading}>
-          {Array.from({ length: MATCH_COUNT }, (_, i) => <View key={i} style={[styles.cover, { width: CARD_W }]} />)}
-        </View>
+        <Waiting fill={false} label={S.loading} />
       ) : (
         <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" style={styles.bleed} contentContainerStyle={styles.rail}>
           {matchItems.map(item => (
@@ -343,9 +341,7 @@ export default function SearchStageB() {
               ) : null}
             </View>
             {trending.loading ? (
-              <View style={styles.skeletonRail} accessible accessibilityRole="progressbar" accessibilityLabel={S.loading}>
-                {[0, 1, 2].map(i => <View key={i} style={[styles.cover, { width: CARD_W }]} />)}
-              </View>
+              <Waiting fill={false} label={S.loading} />
             ) : trending.failed ? (
               <View style={styles.note}>
                 <Text style={styles.noteText}>{S.trendingError}</Text>
@@ -554,7 +550,6 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
 
   // ── Trending now ──
   rail: { paddingHorizontal: spacing.lg, gap: spacing.md },
-  skeletonRail: { flexDirection: 'row', gap: spacing.md, overflow: 'hidden' },
   grid: { flexDirection: 'row', flexWrap: 'wrap', columnGap: spacing.md, rowGap: spacing.lg },
   cover: { aspectRatio: 2 / 3, borderRadius: radii.md, overflow: 'hidden', backgroundColor: colors.surfaceSunken },
   coverTitle: { position: 'absolute', left: spacing.md, right: spacing.md, bottom: spacing.md, fontFamily: fontFamily.displaySemi, fontSize: 18, lineHeight: 24, color: colors.textPrimary },

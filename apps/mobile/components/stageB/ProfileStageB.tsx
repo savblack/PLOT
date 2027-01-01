@@ -50,7 +50,7 @@ import BottomSheet from '../BottomSheet';
 import EditProfileModal from '../EditProfileModal';
 import Icon from '../Icon';
 import { IconChevronLeft } from '../icons';
-import Loader from '../Loader';
+import Waiting from '../Waiting';
 import NavGlyph from '../NavIcons';
 import { UserList, type SocialUser } from '../UserList';
 import type { ShareCardModel } from '../share/ShareCardView';
@@ -348,7 +348,7 @@ export function FollowListSheet({ kind, targetId, viewerId, onClose }: { kind: P
   return (
     <BottomSheet visible onClose={onClose} title={kind === 'followers' ? P.followersTitle : P.followingTitle} maxHeight="75%">
       {users === null
-        ? <Loader fill={false} />
+        ? <Waiting fill={false} />
         : <UserList users={users} viewerId={viewerId} onNavigate={onClose} empty={kind === 'followers' ? P.noFollowersYet : P.notFollowingAnyoneYet} />}
     </BottomSheet>
   );

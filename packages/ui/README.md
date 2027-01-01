@@ -10,4 +10,4 @@ Shared visual components for `apps/web` and `apps/mobile`. Unlike `@plot/core` (
 
 ## Components
 
-- `PlotLoader` — wordmark loader. Web: inline `<span>` (CSS-animated), used inline within existing layout. Mobile: full-screen `<View>` (Animated-API), used as a screen's entire return value while loading. The two intentionally keep their existing distinct APIs (`size`/`tone` on web, `backgroundColor`/`color` on mobile) rather than being forced into one shape — the visual/behavioral contract differs enough on each platform that unifying it would add indirection without real benefit today.
+- `PlotLoader` — wordmark loader. Web only: an inline `<span>` (CSS-animated) inside a button that is working on what was just pressed. It never stands in for a page or section that is loading; neither app draws a loading screen (see "No loading screens" in `docs/design/shared-design-system.md`). The native variant was removed with the iPhone app's loading screens on 1 Jan 2027.

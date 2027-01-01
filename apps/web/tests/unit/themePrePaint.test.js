@@ -10,7 +10,7 @@ import { FAMILY_ALIASES, LEGACY_THEMES, THEME_FAMILIES, THEME_MODES, effectiveFa
 // and the retired theme ids. These tests run that script against stored values
 // and hold it to themes.js.
 const script = readFileSync(new URL('../../public/boot/theme.js', import.meta.url), 'utf8');
-// The boot loader's per-variant critical CSS still lives in index.html.
+// The first paint's per-variant background (critical CSS) lives in index.html.
 const html = readFileSync(new URL('../../index.html', import.meta.url), 'utf8');
 
 function prePaint(mode, family, systemDark = false) {
@@ -66,7 +66,7 @@ test('an unknown stored value paints the default light', () => {
   assert.deepEqual(prePaint('sepia', 'ocean'), { 'data-theme': 'light' });
 });
 
-test('the boot loader paints each variant on its own ground', () => {
+test('the first paint puts each variant on its own ground', () => {
   for (const [id, family] of Object.entries(themeFamilies)) {
     for (const mode of ['light', 'dark']) {
       const line = `[data-palette="${id}"][data-theme="${mode}"] body { background: ${family[mode].bg}; }`;

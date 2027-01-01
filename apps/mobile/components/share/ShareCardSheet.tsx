@@ -24,7 +24,7 @@ import ShareCardView, { type ShareCardModel } from './ShareCardView';
 import Button, { TextLink } from '../Button';
 import ModalHeader from '../ModalHeader';
 import { usePageSheetTop } from '../PageSheet';
-import Loader from '../Loader';
+import Waiting from '../Waiting';
 import { SheetActions } from '../BottomSheet';
 
 type ShareCardSheetProps = {
@@ -138,9 +138,8 @@ function LiveShareCardSheet({
 
         <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
           {!card && (
-            <View style={styles.loading} accessibilityRole="progressbar" accessibilityLabel={T.loadingCards}>
-              <Loader fill={false} style={styles.loader} />
-              <Text style={styles.loadingText}>{loading ? T.loadingCards : T.failed}</Text>
+            <View style={styles.loading}>
+              {loading ? <Waiting fill={false} label={T.loadingCards} /> : <Text style={styles.loadingText}>{T.failed}</Text>}
             </View>
           )}
 
@@ -281,7 +280,6 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
   formatTextOn: { color: colors.textPrimary },
   body: { paddingHorizontal: spacing.xl, paddingTop: spacing.lg, gap: spacing.lg },
   loading: { alignItems: 'center', gap: spacing.md, paddingVertical: spacing.xl * 2 },
-  loader: { paddingVertical: 0 },
   loadingText: { fontFamily: fontFamily.sans, fontSize: fontSize.sm, color: colors.textSecondary },
   stage: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.sm },
   arrow: {

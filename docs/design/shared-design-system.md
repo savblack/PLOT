@@ -359,9 +359,14 @@ variant set inline).
 - **Motion explains a state change before it decorates.** Fast interactions use
   `--transition-fast` (0.15s); larger surface transitions use `--transition` (0.3s on
   `--ease`). Nothing bounces on routine navigation.
-- **The loader** (`PlotLoader`) stays centered: a faint wordmark that fills left to
-  right, each pass in the next color (charcoal, grey, pink, grey). Use it rather than a
-  one-off spinner on branded surfaces.
+- **No loading screens** (Savannah, 1 Jan 2027). While a page, sheet or section waits
+  for its content the app draws nothing: no wordmark loader, no spinner, no grey
+  placeholder shapes. The background shows and the content appears when it is ready.
+  Use `Waiting` (`apps/web/src/components/Waiting.jsx`,
+  `apps/mobile/components/Waiting.tsx`), which holds the space and tells a screen reader
+  something is loading. The one exception is a control the person just pressed: a busy
+  button or a running import still shows it is working (`PlotLoader` at button size on
+  web, `Spinner`), because without that a press looks like it did nothing.
 - **Icons** stay monochrome and lightweight until hover, focus or active state.
 - **Buttons are compact and sized to their label, never full-width** (web and website;
   on iPhone a full-width main button in a sheet or form is normal). The one exception
@@ -396,7 +401,7 @@ Decided 22 Dec 2026: share behavior, not screens
   not port a web layout or a web control.
 - **Plot draws the content and the identity.** These stay: the lowercase plot wordmark
   (`PlotWordmark`, from `packages/core/wordmark.js`), the app icon and its alternates,
-  the `PlotLoader`, the one 2:3 poster for every media, lists, title pages, share cards,
+  the one 2:3 poster for every media, lists, title pages, share cards,
   the tokens in `tokens.js` (cream ground, charcoal ink, sage for availability), and the
   brand color on the primary action.
 - **The color rules above still apply to everything Plot draws**: the accent is earned
@@ -479,7 +484,7 @@ uses `--accent`, one pink on both apps) and otherwise reserved for interaction a
   The agreed picture is the frame "FINAL / Media display (decided 6 Dec 2026)" in the
   Plot design system Figma file; the older shape and ticket concepts there are marked
   "NOT USED". Do not re-propose a shape per media.
-- **Shared building blocks:** `PlotLogo` for the wordmark, `PlotLoader` for loading, and
+- **Shared building blocks:** `PlotLogo` for the wordmark, `PlotLoader` for a busy button, and
   the same button families, input treatments, chips, legal-page layouts and quiet
   empty-state tone on the web app and the website.
 

@@ -44,10 +44,6 @@
 .hs-empty-title { margin: 0; font-size: 15px; font-weight: 600; line-height: 22px; }
 .hs-empty-body { margin: 0; max-width: 44ch; font-size: 15px; line-height: 22px; color: var(--text-secondary); }
 
-.hs-skeleton { display: block; flex: 1; height: 14px; border-radius: 7px; background: var(--surface-sunken); animation: hs-pulse 1.4s ease-in-out infinite; }
-.hs-skeleton--heading { flex: none; width: 180px; height: 24px; }
-.hs-row--skeleton { cursor: default; }
-@keyframes hs-pulse { 50% { opacity: 0.6; } }
 
 @media (min-width: 1024px) {
   .hs-page { padding-top: 16px; gap: 20px; }
@@ -60,4 +56,3 @@
   .hs-stars { gap: 4px; }
   .hs-stars svg { width: 20px; height: 20px; }
 }
-@media (prefers-reduced-motion: reduce) { .hs-skeleton { animation: none; } }

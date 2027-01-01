@@ -1,6 +1,5 @@
 import { useState, useEffect } from 'react';
 import { Navigate } from 'react-router-dom';
-import PlotLoader from '@plot/ui/PlotLoader.jsx';
 import { isPreviewDeployment } from '../utils/previewDeployment.js';
 import { loadSupabase } from '../utils/loadSupabase.js';
 
@@ -30,9 +29,5 @@ export default function RootRoute() {
   if (!loading && isPreview) return <Navigate to="/login" replace />;
 
   // Loading, or logged out and about to leave for the marketing site.
-  return (
-    <div style={{ height: '100dvh', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-      <PlotLoader />
-    </div>
-  );
+  return <div className="app-boot-loader" aria-busy="true" />;
 }

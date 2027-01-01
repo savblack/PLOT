@@ -57,7 +57,7 @@ import { APP_SHELL } from '@plot/core/copy/appShell.js';
 import ResponsiveDialog from './ResponsiveDialog.jsx';
 import DialogActions from './DialogActions.jsx';
 import ConfirmModal from './ConfirmModal.jsx';
-import PlotLoader from '@plot/ui/PlotLoader.jsx';
+import Waiting from './Waiting.jsx';
 import WatchlistVisibilitySetting from './WatchlistVisibilitySetting.jsx';
 import { createImportReporter, IMPORT_ENTRY_POINTS } from '@plot/core/importPipeline.js';
 import { LETTERBOXD_IMPORT_ABANDON } from '@plot/core/letterboxdImportPrompt.js';
@@ -412,7 +412,7 @@ function ProviderPicker({ title, hint, region, selected, onSave, onClose, limit 
         primary={{ label: saving ? COMMON.saving : COMMON.save, onClick: handleSave, disabled: loading }} />}
     >
       {loading ? (
-        <div className="loading-state"><PlotLoader size="sm" /></div>
+        <Waiting className="loading-state" />
       ) : (
         <div style={{ padding: '1rem' }}>
           {hint && (
@@ -499,7 +499,7 @@ function GenrePicker({ selected, onSave, onClose }) {
           be indistinguishable from "still fetching", so a failed load left
           this sheet spinning forever with no way to recover. */}
       {loading ? (
-        <div className="loading-state"><PlotLoader size="sm" /></div>
+        <Waiting className="loading-state" />
       ) : error ? (
         <div style={{ padding: '2rem 1rem', textAlign: 'center' }}>
           <p style={{ margin: '0 0 1rem', fontSize: '0.85rem', color: 'var(--text-secondary)' }}>

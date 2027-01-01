@@ -6,6 +6,7 @@
 // matches are new since the last visit, and a chevron to its own page.
 import { SMART_LIST_STAGE_B } from '@plot/core/copy/smartListStageB.js';
 import Icon from '../Icon.jsx';
+import Waiting from '../Waiting.jsx';
 import './SmartListStageB.css';
 
 const S = SMART_LIST_STAGE_B;
@@ -33,9 +34,7 @@ export default function SmartListStageBView({ cards, loading, onNew, newRef, onO
       <p className="sl-intro">{S.intro}</p>
 
       {loading ? (
-        <ul className="sl-rows" role="status" aria-label={S.loading}>
-          {Array.from({ length: 3 }, (_, i) => <li key={i} role="presentation" className="sl-row sl-row--skeleton"><span className="sl-skeleton" /></li>)}
-        </ul>
+        <Waiting className="loading-state" label={S.loading} />
       ) : cards.length === 0 ? (
         <div className="sl-empty" role="status">
           <p className="sl-empty-title">{S.empty.title}</p>

@@ -9,7 +9,7 @@ import { IconCheck } from '../../components/icons';
 import SearchField from '../../components/SearchField';
 import Button from '../../components/Button';
 import Chip, { ChipRow } from '../../components/Chip';
-import Loader from '../../components/Loader';
+import Waiting from '../../components/Waiting';
 import ListRow from '../../components/ListRow';
 import { usePeopleFeed, usePeopleFollows } from '@plot/core/usePeopleFollows.js';
 import { feedItems, filterFeedByType, groupByDate, groupByPerson } from '@plot/core/peopleFeed.js';
@@ -257,7 +257,7 @@ function YourPeopleScreenBody() {
         </View>
 
         <View style={{ marginTop: spacing.lg }}>
-          {busy && sections.length === 0 && <Loader fill={false} />}
+          {busy && sections.length === 0 && <Waiting fill={false} />}
           {!busy && people.follows.length === 0 && (
             <EmptyNote>{P.page.empty}</EmptyNote>
           )}

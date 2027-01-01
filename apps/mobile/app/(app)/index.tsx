@@ -7,8 +7,8 @@
  * (@plot/core/forYou.js); its route now opens For You.
  */
 import { useEffect, useState, useCallback, useMemo, useRef, type ReactNode } from 'react';
-import PlotLoader from '@plot/ui/PlotLoader';
 import ErrorState from '../../components/ErrorState';
+import Waiting from '../../components/Waiting';
 import ScreenHeaderBar from '../../components/ScreenHeaderBar';
 import { TAB_BAR_CLEARANCE } from '../../lib/tabBar';
 import { useMediaPanel } from '../../contexts/MediaPanelContext';
@@ -739,7 +739,7 @@ function DiscoverScreen() {
     [watchlist],
   );
 
-  if (loading) return <PlotLoader backgroundColor={colors.bg} color={colors.textPrimary} />;
+  if (loading) return <Waiting style={{ backgroundColor: colors.bg }} />;
   if (error) return <ErrorState onRetry={() => setRetryKey(k => k + 1)} />;
 
   const HEADER_H = insets.top + 56;

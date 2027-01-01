@@ -3719,14 +3719,15 @@ a.btn { text-decoration: none; }
   min-height: 200px;
 }
 
-/* .page-loader / .app-boot-loader moved to packages/ui/PlotLoader.css —
-   LoadingSpinner (which uses .page-loader) is the Suspense fallback shown
-   while this file's own lazy-loaded chunk (App.jsx) is still downloading, so
-   its positioning can't live here or it flashes unstyled at the top-left
-   first. */
+/* Where content is on its way the app draws nothing (components/Waiting.jsx).
+   .page-loader holds a page's height so the footer does not jump up and back;
+   .app-boot-loader covers the screen in the background colour while the
+   account is checked. Neither has anything inside it. */
+.page-loader { min-height: calc(100dvh - var(--header-h) - var(--bottom-inset) - 4.5rem); }
+.app-boot-loader { position: fixed; inset: 0; z-index: 1000; background: var(--bg); }
 
-/* Small circular loader — inline/small-component loading (buttons, rows,
-   inline sections). PlotLoader (the wordmark) is reserved for full pages. */
+/* Small circular loader: a control that is working on what was just pressed
+   (a button, a row's check). Never stands in for content that is loading. */
 .spinner {
   display: inline-block;
   border-radius: 50%;
@@ -4085,20 +4086,7 @@ a.btn { text-decoration: none; }
    The rendering is DOM-specific; state selection and copy live in core so a
    native treatment can consume the same product decisions. */
 .home-layout { align-items: flex-start; padding: 0 var(--gut) 3rem; }
-.home-personal-skeleton { position: relative; overflow: hidden; display: block; border-radius: 5px; background: var(--surface-sunken); }
-.home-personal-skeleton::after { content: ''; position: absolute; inset: 0; transform: translateX(-100%); background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--surface) 68%, transparent), transparent); animation: home-personal-shimmer 1.7s infinite; }
-@keyframes home-personal-shimmer { to { transform: translateX(100%); } }
-@media (prefers-reduced-motion: reduce) { .home-personal-skeleton::after { animation: none; } }
 /* My Lists loading (ListsLoading.jsx): the side card and a poster grid. */
-.lists-loading { display: flex; align-items: flex-start; gap: 72px; padding: 24px 0; }
-.lists-loading-side { display: none; flex-direction: column; gap: 12px; width: 264px; flex-shrink: 0; padding: 16px 14px; border-radius: var(--radius-md); background: var(--surface); border: 1px solid var(--border); box-sizing: border-box; }
-.lists-loading-grid { flex: 1; min-width: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(136px, 1fr)); gap: 20px 14px; }
-.lists-loading-card { display: flex; flex-direction: column; gap: 8px; }
-.lists-loading-poster { aspect-ratio: 2 / 3; border-radius: var(--radius-md); }
-.lists-loading-line { height: 10px; width: 70%; }
-.lists-loading-line--title { height: 13px; width: 45%; margin-bottom: 4px; }
-@media (min-width: 1024px) { .lists-loading-side { display: flex; } }
-@media (max-width: 599px) { .lists-loading { padding: 16px var(--gut); } .lists-loading-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px 10px; } }
 /* The Type and Genre filter is a card wherever it sits in a side column.
    SideFilters draws the card itself, so Home, Your people, New Releases,
    Calendar, My Lists, History and list pages share this one rule and cannot

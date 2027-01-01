@@ -16,7 +16,7 @@
 import { useState, useEffect, useMemo } from 'react';
 import { View, Text, ScrollView, TouchableOpacity, StyleSheet } from 'react-native';
 import PageSheet from './PageSheet';
-import { Spinner } from './Loader';
+import { Spinner } from './Waiting';
 import { TextInput } from './TextInput';
 import { IconCheck } from './icons';
 import { Avatar } from './Avatar';

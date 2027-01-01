@@ -2,7 +2,7 @@ import { Suspense, lazy } from 'react';
 import { createBrowserRouter, Navigate, Outlet, useLocation } from 'react-router-dom';
 import ErrorBoundary from './components/ErrorBoundary.jsx';
 import RouteErrorBoundary from './components/RouteErrorBoundary.jsx';
-import LoadingSpinner from './components/LoadingSpinner.jsx';
+import Waiting from './components/Waiting.jsx';
 import { SHOW_PRICING_PAGE } from './launchFeatures.js';
 import {
   BROWSE_ENABLED, CUSTOM_LOOKS_ENABLED, FOLLOWS_ENABLED, INSIGHTS_ENABLED,
@@ -67,7 +67,7 @@ const TalentPage        = lazy(() => import('./pages/TalentPage.jsx'));
 const PlansPage         = lazy(() => import('./pages/PlansPage.jsx'));
 const BrowsePage        = lazy(() => import('./pages/BrowsePage.jsx'));
 
-const wrap = (el) => <Suspense fallback={<LoadingSpinner />}>{el}</Suspense>;
+const wrap = (el) => <Suspense fallback={<Waiting />}>{el}</Suspense>;
 // A page behind a switch in @plot/core/features.js: while the switch is off an
 // old link or bookmark lands on Home (signed out, on sign-in first), never on a
 // 404 or a blank page.
@@ -127,7 +127,7 @@ const router = createBrowserRouter([
   {
     path: '/onboarding',
     element: quietWrap(
-      <ProtectedRoute skipOnboardingCheck quiet>
+      <ProtectedRoute skipOnboardingCheck>
         <ErrorBoundary><OnboardingFlow /></ErrorBoundary>
       </ProtectedRoute>
     ),

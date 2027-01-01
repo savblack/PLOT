@@ -98,8 +98,6 @@
 .sb-card-meta { margin: 0; font-size: 13px; line-height: 18px; color: var(--text-secondary); }
 /* Books or Games picked with nothing typed: they have no trending list. */
 .sb-find-prompt { margin: 0; font-size: 15px; line-height: 22px; color: var(--text-secondary); }
-.sb-card--skeleton .sb-cover { cursor: default; background: var(--surface-raised); animation: sb-pulse 1.4s ease-in-out infinite; }
-@keyframes sb-pulse { 50% { opacity: 0.6; } }
 
 /* ── Results ── */
 .sb-results { display: flex; flex-direction: column; gap: 12px; }
@@ -167,4 +165,3 @@
   .sb-list { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 32px; }
   .sb-row { padding: 10px 12px; }
 }
-@media (prefers-reduced-motion: reduce) { .sb-card--skeleton .sb-cover { animation: none; } }

@@ -13,7 +13,7 @@ import { useUserArtwork } from '@plot/core/useUserArtwork.js';
 import { PEOPLE as P } from '@plot/core/copy/people.js';
 import { COMMON } from '@plot/core/copy/common.js';
 import Button from '../../components/Button';
-import Loader from '../../components/Loader';
+import Waiting from '../../components/Waiting';
 import { IconChevronLeft } from '../../components/icons';
 import { useAppData } from '../../contexts/AppDataContext';
 import { useTheme } from '../../contexts/ThemeContext';
@@ -66,7 +66,7 @@ function PeopleYouFollowScreen() {
       </View>
       {lapsed ? <Text style={styles.note}>{P.followList.lapsed}</Text> : null}
       {people.loading ? (
-        <Loader />
+        <Waiting />
       ) : people.failed ? (
         <View style={styles.state}>
           <Text style={styles.note}>{P.followList.loadFailed}</Text>

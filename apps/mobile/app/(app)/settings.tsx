@@ -28,7 +28,7 @@ import PageSheet from '../../components/PageSheet';
 import Button, { TextLink } from '../../components/Button';
 import SearchField from '../../components/SearchField';
 import Chip, { ChipRow } from '../../components/Chip';
-import Loader from '../../components/Loader';
+import Waiting from '../../components/Waiting';
 import Toggle from '../../components/Toggle';
 import { useDialog } from '../../components/Dialog';
 import { useFocusEffect, useLocalSearchParams, usePathname, useRouter, type Href } from 'expo-router';
@@ -653,7 +653,7 @@ function ProviderModal({
           <SearchField value={search} onChangeText={setSearch} placeholder="Search…" />
         </View>
         {loading ? (
-          <Loader />
+          <Waiting />
         ) : (
           <ScrollView contentContainerStyle={styles.providerGrid}>
             {visible.map((p: any) => {
@@ -777,7 +777,7 @@ function GenreModal({ selected, onSave, onClose }: { selected: string[]; onSave:
   return (
     <PageSheet title={SETTINGS_VIEW.integrations.genresLabel} onClose={onClose} onSave={save} canSave={!loading && !loadError} changed={dirty}>
         {loading ? (
-          <Loader />
+          <Waiting />
         ) : loadError ? (
           <View style={styles.genreErrorWrap}>
             <Text style={styles.genreErrorText}>{SETTINGS_VIEW.genres.loadError}</Text>

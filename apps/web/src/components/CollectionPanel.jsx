@@ -5,7 +5,7 @@ import { backdropUrl, posterUrl } from '../utils/images.js';
 import { tmdb } from '@plot/core/tmdb.js';
 import { collectionPartYear, orderedCollectionParts } from '@plot/core/collections.js';
 import { MEDIA_PANEL } from '../copy/mediaPanel.js';
-import LoadingSpinner from './LoadingSpinner.jsx';
+import Waiting from './Waiting.jsx';
 import CollectionFilms from './CollectionFilms.jsx';
 import CollectionRun from './CollectionRun.jsx';
 import { useCollectionProgress } from '../hooks/useCollectionProgress.js';
@@ -76,7 +76,7 @@ export default function CollectionPanel({ collectionId, closing, onClose }) {
         </div>
 
         {loading ? (
-          <div className="panel-body"><LoadingSpinner /></div>
+          <div className="panel-body"><Waiting /></div>
         ) : loadError || !stub ? (
           <div className="panel-body" style={{ textAlign: 'center', paddingTop: '2rem' }}>
             <div style={{ fontSize: '0.85rem', color: 'var(--text-muted)', marginBottom: '1rem' }}>

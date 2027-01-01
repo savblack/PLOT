@@ -16,7 +16,7 @@ import { tmdb } from '../lib/tmdb';
 import BottomSheet from './BottomSheet';
 import { TextLink } from './Button';
 import { useDialog } from './Dialog';
-import Loader from './Loader';
+import Waiting from './Waiting';
 import { PREMIUM_SETTINGS_PATH } from '../lib/premium';
 import { backdropUrl, fontFamily, fontSize, logoUrl, Palette, posterUrl, profileUrl, radii, spacing } from '../lib/tokens';
 import { EmptyNote } from './EmptyState';
@@ -134,7 +134,7 @@ function CustomizeArtworkButton({
       />
       <BottomSheet visible={open} onClose={() => setOpen(false)} title={ARTWORK.customize} maxHeight="82%" closeLabel={COMMON.done}>
             {art.error ? <Text style={styles.note} accessibilityRole="alert">{art.error}</Text> : null}
-            {loading ? <Loader /> : failed ? (
+            {loading ? <Waiting /> : failed ? (
               <Text style={styles.note} accessibilityRole="alert">{ARTWORK.couldNotLoad}</Text>
             ) : (
               <>

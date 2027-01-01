@@ -10,7 +10,6 @@ import { TextInput } from '../TextInput';
 import { useRouter, type Href } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { IconChevronLeft } from '../icons';
-import PlotLoader from '@plot/ui/PlotLoader';
 import { useSmartList } from '@plot/core/useSmartList.js';
 import { useSmartListSeen } from '@plot/core/useSmartListSeen.js';
 import { isFinishedStatus, listWatchStatus } from '@plot/core/listWatchStatus.js';
@@ -43,7 +42,7 @@ import SmartListDialog from './SmartListDialog';
 import SmartListRules from './SmartListRules';
 import Button, { TextLink } from '../Button';
 import Toggle from '../Toggle';
-import Loader from '../Loader';
+import Waiting from '../Waiting';
 import { useDialog } from '../Dialog';
 import {
   asCatalog, asMatches, asRules, asSmartRow,
@@ -131,7 +130,7 @@ export default function SmartListView({ listId }: { listId: string }) {
     setUpgrade(true);
   };
 
-  if (customLists.loading) return <PlotLoader backgroundColor={colors.bg} color={colors.textPrimary} />;
+  if (customLists.loading) return <Waiting style={{ backgroundColor: colors.bg }} />;
   if (!list || !rules) {
     return (
       <View style={[styles.screen, { paddingTop: insets.top }]}>
@@ -312,7 +311,7 @@ function Matches({
   onOpen: (item: SmartMatch) => void;
 }) {
   const art = useUserArtwork();
-  if (smart.loading) return <Loader fill={false} />;
+  if (smart.loading) return <Waiting fill={false} />;
   if (smart.error) {
     return (
       <View style={styles.locked}>

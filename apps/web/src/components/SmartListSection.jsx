@@ -18,6 +18,7 @@ import { DEFAULT_REGION } from '@plot/core/regions.js';
 import { SMART_LISTS } from '@plot/core/copy/smartLists.js';
 import { CUSTOM_LISTS } from '@plot/core/copy/customLists.js';
 import PlotLoader from '@plot/ui/PlotLoader.jsx';
+import Waiting from './Waiting.jsx';
 import { COMMON } from '../copy/common.js';
 import { MEDIA } from '../copy/media.js';
 import { favoriteWords } from '../utils/spelling.js';
@@ -175,7 +176,7 @@ export function SmartListSection({ list, customLists, historyEntries, historyRea
   if (!rules) {
     body = <Empty>{SMART_LISTS.loadFailed}</Empty>;
   } else if (smart.loading) {
-    body = <div className="loading-state" style={{ minHeight: 120 }}><PlotLoader size="sm" /></div>;
+    body = <Waiting className="loading-state" style={{ minHeight: 120 }} />;
   } else if (smart.error) {
     body = (
       <p className="mylists-empty">

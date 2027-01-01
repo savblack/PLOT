@@ -79,8 +79,6 @@
   background: var(--image-ink);
   color: var(--image-text-primary);
 }
-.fy-card--skeleton { animation: fy-pulse 1.4s ease-in-out infinite; }
-@keyframes fy-pulse { 50% { opacity: 0.72; } }
 .fy-card-art { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .fy-card-scrim {
   position: absolute;
@@ -239,10 +237,6 @@
 .fy-page--bare .fy-heading { position: static; width: auto; height: auto; clip-path: none; margin: 0; font-family: var(--font-display); font-weight: 700; font-size: 30px; line-height: 34px; letter-spacing: -0.025em; }
 .fy-page--bare .fy-stage { align-items: center; }
 .fy-page--bare .fy-card { width: min(400px, 100%); margin-top: 16px; border-radius: 28px; height: min(640px, calc(100dvh - var(--header-h, 56px) - var(--tabbar-h, 88px) - 120px)); }
-.fy-card--skeleton { background: var(--surface-raised); gap: 8px; padding: 16px; align-items: flex-start; }
-.fy-card--skeleton span { display: block; height: 14px; width: 30%; border-radius: 8px; background: var(--border); }
-.fy-card--skeleton span:nth-child(2) { height: 24px; width: 60%; }
-.fy-card--skeleton span:nth-child(3) { width: 45%; }
 
 /* ── Why this pick, Your taste so far, Coming up ── */
 .fy-info { display: none; }
@@ -323,4 +317,3 @@
   .fy-page--bare { display: flex; align-items: stretch; padding: 16px 0 48px; }
   .fy-page--bare .fy-message { padding-top: 200px; }
 }
-@media (prefers-reduced-motion: reduce) { .fy-card--skeleton { animation: none; } }

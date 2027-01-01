@@ -13,7 +13,7 @@ import { useApp } from '../hooks/useApp.js';
 import { profileUrl } from '../utils/images.js';
 import { useUserArtwork } from '@plot/core/useUserArtwork.js';
 import Icon from '../components/Icon.jsx';
-import LoadingSpinner from '../components/LoadingSpinner.jsx';
+import Waiting from '../components/Waiting.jsx';
 import './TalentPage.css';
 import './PeopleYouFollow.css';
 
@@ -39,7 +39,7 @@ export function PeopleYouFollowView({ people, loading, failed, lapsed, busyId, f
       </div>
       {lapsed && <p className="pyf-note">{P.followList.lapsed}</p>}
       {loading ? (
-        <div className="pyf-state"><LoadingSpinner /></div>
+        <div className="pyf-state"><Waiting /></div>
       ) : failed ? (
         <div className="pyf-state">
           <p className="pyf-note">{P.followList.loadFailed}</p>

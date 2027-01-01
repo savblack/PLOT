@@ -41,7 +41,6 @@ import EpisodeAlertsPrompt from './components/EpisodeAlertsPrompt.jsx';
 import StreakToast from './components/StreakToast.jsx';
 import { FollowToastHost } from './components/PeopleFollow.jsx';
 import ShareCardHost from './components/ShareCardHost.jsx';
-import PlotLoader from '@plot/ui/PlotLoader.jsx';
 import { pathForView, viewFromPath } from './navigation.js';
 import { readStorage, writeStorage } from './utils/storage.js';
 import { readCachedSession, writeCachedSession, clearCachedSession } from './utils/sessionCache.js';
@@ -555,11 +554,7 @@ export default function App() {
   ]);
 
   if (loading) {
-    return (
-      <div className="app-boot-loader">
-        <PlotLoader />
-      </div>
-    );
+    return <div className="app-boot-loader" aria-busy="true" />;
   }
 
   return (

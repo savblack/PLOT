@@ -13,7 +13,7 @@ import SearchField from './SearchField';
 import ListRow from './ListRow';
 import SubTab from './SubTab';
 import PageSheet from './PageSheet';
-import Loader from './Loader';
+import Waiting from './Waiting';
 import { tmdb } from '../lib/tmdb';
 import { posterUrl, Palette, fontFamily, fontSize, spacing } from '../lib/tokens';
 import { useTheme } from '../contexts/ThemeContext';
@@ -73,7 +73,7 @@ export default function SearchPickModal({
           onChangeText={setQuery}
         />
 
-        {loading && <Loader fill={false} />}
+        {loading && <Waiting fill={false} />}
         <ScrollView style={{ flex: 1 }}>
           {rows.map((item: any) => (
             <View key={item.id || item.tmdb_id} style={styles.modalRow}>
