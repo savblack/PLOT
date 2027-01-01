@@ -72,11 +72,16 @@ const TMDB: Record<string, Row> = {
   'movie/22': { id: 22, title: 'Unrelated', release_date: '1980-01-01' },
 };
 
+// What Wikidata holds under one novel's entry, which also carries its sequel's Open Library id (OL2W).
+const SCREEN_OF_BOOK = [{ title: v('A Test Story'), movie: v('11'), first: v('2001-03-01T00:00:00Z'), workNames: v('A Test Story|Historia testowa') }];
+
 function standIn(input: string | URL | Request): Promise<Response> {
   const url = new URL(typeof input === 'string' ? input : input instanceof URL ? input.href : input.url);
   if (url.hostname === 'query.wikidata.org') {
     const query = url.searchParams.get('query') ?? '';
-    const bindings = query.includes('?workNames') ? BOOK_ROWS : query.includes('?adapt != ?x') ? OTHER_ROWS : [];
+    const ofBook = /wdt:P648 "OL(2|9)W"/.test(query);
+    const bindings = ofBook ? (query.includes('?adapt wdt:P144 ?work') ? SCREEN_OF_BOOK : [])
+      : query.includes('?workNames') ? BOOK_ROWS : query.includes('?adapt != ?x') ? OTHER_ROWS : [];
     return Promise.resolve(json({ results: { bindings } }));
   }
   if (url.hostname === 'api.themoviedb.org') {
@@ -119,3 +124,27 @@ Deno.test('a movie links the book Open Library agrees on (followed to its new id
     Deno.env.get = realEnv;
   }
 });
+
+Deno.test('a book gets the movies of the Wikidata entry that has its name, and a sequel whose id sits on that entry gets none', async () => {
+  const real = globalThis.fetch;
+  globalThis.fetch = standIn as typeof fetch;
+  const realEnv = Deno.env.get;
+  Deno.env.get = () => undefined;
+  try {
+    const { admin, tables } = memoryAdmin();
+    tables.media_items.push(
+      { id: '00000000-0000-4000-8000-0000000000b1', kind: 'book', source: 'openlibrary', source_id: 'OL9W', title: 'A Test Story', creators: [] },
+      { id: '00000000-0000-4000-8000-0000000000b2', kind: 'book', source: 'openlibrary', source_id: 'OL2W', title: 'A Test Story Returns', creators: [] },
+    );
+    const sources = { tmdbKey: 'test-key', igdb: null };
+    const novel = await alsoAs(admin, { kind: 'book', id: '00000000-0000-4000-8000-0000000000b1' }, () => Promise.resolve(true), sources);
+    // deno-lint-ignore no-explicit-any
+    assertEquals(novel.links.map((link: any) => [link.kind, link.title, link.year]), [['movie', 'A Test Story', 2001]]);
+    const sequel = await alsoAs(admin, { kind: 'book', id: '00000000-0000-4000-8000-0000000000b2' }, () => Promise.resolve(true), sources);
+    assertEquals(sequel, { links: [], failed: [] });
+  } finally {
+    globalThis.fetch = real;
+    Deno.env.get = realEnv;
+  }
+});
+
