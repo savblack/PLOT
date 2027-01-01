@@ -628,3 +628,48 @@ test('sameWorkOtherFormat links a book to its audiobook by title and a shared au
   assert.equal(sameWorkOtherFormat({ kind: 'book', title: 'T' }, { kind: 'audiobook', title: 'T' }), false);
   assert.equal(sameWorkOtherFormat(null, audio), false);
 });
+
+test('wikidataOtherScreenClaims keeps other versions only when the page is the title Wikidata described', async () => {
+  const { wikidataOtherScreenClaims } = await import('../../mediaCatalog.js');
+  // Made-up rows; the numbers stand in for ids and are never sent anywhere.
+  const v = (value) => ({ value });
+  const page = { subject: v('A Test Film'), released: v('2001-05-01T00:00:00Z') };
+  const rows = [
+    { ...page, title: v('A Test Series'), tv: v('21'), first: v('2020-01-01T00:00:00Z') },
+    { ...page, title: v('A Test Film'), movie: v('22'), first: v('1970-01-01T00:00:00Z') },
+    // The page itself is never one of its own links.
+    { ...page, title: v('A Test Film'), movie: v('11'), first: v('2001-05-01T00:00:00Z') },
+  ];
+  const body = { id: 11, title: 'A Test Film', release_date: '2001-05-01' };
+  assert.deepEqual(wikidataOtherScreenClaims(rows, 'movie', 11, body), [
+    { kind: 'tv', tmdbId: 21, title: 'A Test Series', year: 2020 },
+    { kind: 'movie', tmdbId: 22, title: 'A Test Film', year: 1970 },
+  ]);
+  // TMDB's record for this id is another title: the Wikidata entry is not trusted, so nothing is linked.
+  assert.deepEqual(wikidataOtherScreenClaims(rows, 'movie', 11, { id: 11, title: 'Something Else', release_date: '2001-05-01' }), []);
+  assert.deepEqual(wikidataOtherScreenClaims(rows, 'movie', 11, null), []);
+  assert.deepEqual(wikidataOtherScreenClaims(null, 'movie', 11, body), []);
+});
+
+test('wikidataWorkNames gathers what Wikidata calls each work, so a wrong Open Library id can be told apart', async () => {
+  const { wikidataWorkNames, sameGameName } = await import('../../mediaCatalog.js');
+  const v = (value) => ({ value });
+  const rows = [
+    { olid: v('OL1W'), names: v('A Test Novel|Powieść testowa|Test Novel, The') },
+    // The same work on a second row (another adaptation) adds nothing new.
+    { olid: v('OL1W'), names: v('A Test Novel') },
+    // No name: it cannot be checked, so it has no entry.
+    { olid: v('OL2W'), names: v('') },
+    { olid: v('not-an-id'), names: v('Ignored') },
+  ];
+  const names = wikidataWorkNames(rows);
+  assert.deepEqual(names, { OL1W: ['A Test Novel', 'Powieść testowa', 'Test Novel, The'] });
+  assert.equal(sameGameName(names.OL1W, 'a test novel'), true);
+  // Open Library holds a translated book under its original title.
+  assert.equal(sameGameName(names.OL1W, 'Powieść Testowa'), true);
+  // Open Library's title for the id is the sequel's: not this work.
+  assert.equal(sameGameName(names.OL1W, 'A Test Novel Returns'), false);
+  assert.equal(sameGameName(names.OL2W, 'Anything'), false);
+  assert.deepEqual(wikidataWorkNames([{ olid: v('OL3W'), workNames: v('Another|Other Name') }], 'workNames'), { OL3W: ['Another', 'Other Name'] });
+  assert.deepEqual(wikidataWorkNames(null), {});
+});

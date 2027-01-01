@@ -133,7 +133,8 @@ export async function loadCatalogItem(id) {
  * the catalog holds both. An audiobook also gets its book's movies and shows,
  * and a movie or show the audiobooks of its books. Games are linked both
  * ways: a game to what it is based on and what was made from it, and a book,
- * movie or show to its games. Worked out by the catalog-search function
+ * movie or show to its games. A movie or show also links to the other movies
+ * and shows made from the same book (a remake, a miniseries). Worked out by the catalog-search function
  * (Wikidata's "based on" links, each confirmed with TMDB, IGDB or Open
  * Library; the other format by title and author) and stored there, so asking
  * again is cheap. Anime and manga have no links yet.

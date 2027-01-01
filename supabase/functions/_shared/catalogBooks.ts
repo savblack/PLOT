@@ -374,9 +374,9 @@ export async function cacheItems(admin: any, items: Item[], caller: string): Pro
 /**
  * The works for these Open Library work ids, in one request. Used for "Also
  * as": the books behind a movie or show. Ids are checked because they go into
- * the query. A work Open Library no longer has is simply absent, but an
- * answer with none of them throws: that is far more likely a search that
- * failed quietly than every one of the works having gone.
+ * the query. A work Open Library's search does not return is simply absent:
+ * it may have been merged into another work, or the search may have failed
+ * quietly, and the caller tells those apart (alsoAs.ts, booksFor).
  */
 export async function lookupWorks(olids: string[]): Promise<Item[]> {
   const wanted = [...new Set(olids)].filter((o) => OPENLIBRARY_WORK_ID.test(o)).slice(0, MAX_ISBNS);
@@ -387,7 +387,6 @@ export async function lookupWorks(olids: string[]): Promise<Item[]> {
     const item: Item = normalizeOpenLibraryBook(doc);
     if (item && wanted.includes(item.sourceId)) byId.set(item.sourceId, item);
   }
-  if (!byId.size) throw new Error('openlibrary returned none of the works asked for');
   // In the order asked for.
   return wanted.map((o) => byId.get(o)).filter(Boolean);
 }

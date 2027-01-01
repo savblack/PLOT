@@ -15,9 +15,15 @@
  *   (confirmTmdbLink in packages/core/mediaCatalog.js);
  * - the other way round, the app's TMDB id is looked up in Wikidata. The
  *   entry that carries it counts only when TMDB's record for that id matches
- *   the entry (same check), so a planted id cannot attach books to a title;
+ *   the entry (same check), so a planted id cannot attach books to a title.
+ *   A movie or show also gets the other movies and shows made from the same
+ *   book (a remake, a miniseries), each checked against TMDB the same way;
  * - an Open Library id from Wikidata is only used to ask Open Library for
- *   that work, which then goes into the catalog like any search result;
+ *   that work, and the book is linked only when Open Library's title for it
+ *   is a name Wikidata has for the work, in any language (wikidataWorkNames): Wikidata's entry
+ *   for a novel has carried its sequel's id. An id Open Library has merged
+ *   into another work is followed to that work. The book then goes into the
+ *   catalog like any search result;
  * - a movie or show Plot treats as adult (adultTitleReason) is never linked
  *   to, and never gets links of its own.
  *
@@ -50,17 +56,18 @@ import { reportError } from './posthogLog.ts';
 import { adultTitleReason, tmdbKeywordNames } from './adultTitles.js';
 import { cacheItems, type Item, lookupWorks, OPENLIBRARY_WORK_ID, userAgent } from './catalogBooks.ts';
 import {
-  confirmIgdbLink, confirmTmdbLink, IGDB_SLUG, sameWorkOtherFormat, wikidataBookWorks, wikidataGameClaims,
-  wikidataGameSources, wikidataRowIsTmdbTitle, wikidataScreenClaims,
+  confirmIgdbLink, confirmTmdbLink, IGDB_SLUG, sameGameName, sameWorkOtherFormat, wikidataBookWorks, wikidataGameClaims,
+  wikidataGameSources, wikidataOtherScreenClaims, wikidataRowIsTmdbTitle, wikidataScreenClaims, wikidataWorkNames,
   // @ts-ignore generated JS bundle, no types
 } from './mediaCatalog.generated.js';
 
 const ALSO_AS_TTL_DAYS = 30;
-// What a stored answer holds. 2 added games (20261231100000): an answer
-// stored before that is worked out again, or it would lack them for a month.
-const ALSO_AS_VERSION = 2;
-// An answer below that version (stored before games, or worked out while IGDB
-// could not be asked) is kept this long, then tried again for its games.
+// What a stored answer holds. 2 added games (20261231100000) and 3 a movie's
+// or show's other screen versions: an answer stored before either is worked
+// out again, or it would lack them for a month.
+const ALSO_AS_VERSION = 3;
+// An answer below that version (stored before games or other screen versions,
+// or worked out while IGDB could not be asked) is kept this long, then tried again.
 const OLDER_ANSWER_TTL_DAYS = 1;
 const TIMEOUT_MS = 8000;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -125,14 +132,33 @@ const screenQuery = (olid: string) => `SELECT ?adapt (SAMPLE(?label) AS ?title) 
   OPTIONAL { ?adapt wdt:P577 ?date } OPTIONAL { ?adapt wdt:P580 ?date }
 } GROUP BY ?adapt LIMIT 40`;
 
-const bookQuery = (kind: 'movie' | 'tv', tmdbId: number) => `SELECT ?adapt ?work (SAMPLE(?o) AS ?olid) (MIN(?date) AS ?first) (SAMPLE(?label) AS ?title) (MIN(?shown) AS ?released) WHERE {
+// `workNames` is every name Wikidata has for the book (labels in any language,
+// English aliases, its original title), to check Open Library's title against.
+const bookQuery = (kind: 'movie' | 'tv', tmdbId: number) => `SELECT ?adapt ?work ?olid (MIN(?date) AS ?first) (SAMPLE(?label) AS ?title) (MIN(?shown) AS ?released) (GROUP_CONCAT(DISTINCT STR(?wn); separator="|") AS ?workNames) WHERE {
   ?adapt wdt:${kind === 'movie' ? 'P4947' : 'P4983'} "${tmdbId}".
   { ?adapt wdt:P144 ?work } UNION { ?adapt wdt:P144 ?series. ?work wdt:P179 ?series }
-  ?work wdt:P648 ?o. FILTER(REGEX(?o, "^OL[0-9]+W$"))
+  ?work wdt:P648 ?olid. FILTER(REGEX(?olid, "^OL[0-9]+W$"))
   OPTIONAL { ?work wdt:P577 ?date }
+  OPTIONAL { { ?work rdfs:label ?wn } UNION { ?work skos:altLabel ?wn FILTER(LANG(?wn) = "en") } UNION { ?work wdt:P1476 ?wn } }
   OPTIONAL { ?adapt rdfs:label ?label FILTER(LANG(?label) IN ("en", "mul")) }
   OPTIONAL { ?adapt wdt:P577 ?shown } OPTIONAL { ?adapt wdt:P580 ?shown }
-} GROUP BY ?adapt ?work LIMIT 60`;
+} GROUP BY ?adapt ?work ?olid LIMIT 80`;
+
+// The other movies and shows made from the very book this one was made from
+// (a remake, a miniseries). The book must be one Open Library knows, and it
+// must be the same book: sharing a series does not count. `subject` and
+// `released` describe the entry that carries the TMDB id, as below.
+const otherScreensQuery = (kind: 'movie' | 'tv', tmdbId: number) => `SELECT ?adapt (SAMPLE(?label) AS ?title) (SAMPLE(?m) AS ?movie) (SAMPLE(?t) AS ?tv) (MIN(?date) AS ?first) (SAMPLE(?xl) AS ?subject) (MIN(?shown) AS ?released) WHERE {
+  ?x wdt:${kind === 'movie' ? 'P4947' : 'P4983'} "${tmdbId}".
+  ?x wdt:P144 ?work. ?work wdt:P648 ?o. FILTER(REGEX(?o, "^OL[0-9]+W$"))
+  ?adapt wdt:P144 ?work. FILTER(?adapt != ?x)
+  OPTIONAL { ?adapt wdt:P4947 ?m } OPTIONAL { ?adapt wdt:P4983 ?t }
+  FILTER(BOUND(?m) || BOUND(?t))
+  OPTIONAL { ?adapt rdfs:label ?label FILTER(LANG(?label) IN ("en", "mul")) }
+  OPTIONAL { ?adapt wdt:P577 ?date } OPTIONAL { ?adapt wdt:P580 ?date }
+  OPTIONAL { ?x rdfs:label ?xl FILTER(LANG(?xl) IN ("en", "mul")) }
+  OPTIONAL { ?x wdt:P577 ?shown } OPTIONAL { ?x wdt:P580 ?shown }
+} GROUP BY ?adapt LIMIT 40`;
 
 // P5794 is the game's IGDB slug. Games linked to a title either way round:
 // made from it, or what it was made from. The game's English aliases come
@@ -161,7 +187,7 @@ const gamesOfScreenQuery = (kind: 'movie' | 'tv', tmdbId: number) => `SELECT ?ga
 
 // What a game is based on (each book of a series it is based on, too) and
 // what was made from it: movies, shows and Open Library works.
-const gameSourcesQuery = (slug: string) => `SELECT ?other (SAMPLE(?gl) AS ?gameTitle) (GROUP_CONCAT(DISTINCT ?ga; separator="|") AS ?gameAliases) (SAMPLE(?label) AS ?title) (SAMPLE(?m) AS ?movie) (SAMPLE(?t) AS ?tv) (SAMPLE(?o) AS ?olid) (MIN(?date) AS ?first) WHERE {
+const gameSourcesQuery = (slug: string) => `SELECT ?other (SAMPLE(?gl) AS ?gameTitle) (GROUP_CONCAT(DISTINCT ?ga; separator="|") AS ?gameAliases) (SAMPLE(?label) AS ?title) (GROUP_CONCAT(DISTINCT STR(?on); separator="|") AS ?names) (SAMPLE(?m) AS ?movie) (SAMPLE(?t) AS ?tv) (SAMPLE(?o) AS ?olid) (MIN(?date) AS ?first) WHERE {
   ?game wdt:P5794 "${slug}".
   { ?game wdt:P144 ?other } UNION { ?other wdt:P144 ?game } UNION { ?game wdt:P144 ?series. ?other wdt:P179 ?series }
   OPTIONAL { ?other wdt:P4947 ?m } OPTIONAL { ?other wdt:P4983 ?t }
@@ -170,6 +196,7 @@ const gameSourcesQuery = (slug: string) => `SELECT ?other (SAMPLE(?gl) AS ?gameT
   OPTIONAL { ?game rdfs:label ?gl FILTER(LANG(?gl) IN ("en", "mul")) }
   OPTIONAL { ?game skos:altLabel ?ga FILTER(LANG(?ga) = "en") }
   OPTIONAL { ?other rdfs:label ?label FILTER(LANG(?label) IN ("en", "mul")) }
+  OPTIONAL { ?other wdt:P648 ?held. { ?other rdfs:label ?on } UNION { ?other skos:altLabel ?on FILTER(LANG(?on) = "en") } UNION { ?other wdt:P1476 ?on } }
   OPTIONAL { ?other wdt:P577 ?date } OPTIONAL { ?other wdt:P580 ?date }
 } GROUP BY ?other LIMIT 60`;
 
@@ -204,29 +231,86 @@ async function confirmedScreens(claims: any[], tmdbKey: string) {
   return checked.filter(Boolean);
 }
 
-/** Open Library works as links to their catalog items, in the order given. */
+/**
+ * The id Open Library now uses for a work its search did not return: the work
+ * it was merged into (followed for a few hops), the id itself when it is
+ * still a work there, or null when Open Library has nothing under it.
+ */
+async function currentWorkId(olid: string): Promise<string | null> {
+  let id = olid;
+  for (let hop = 0; hop < 4; hop += 1) {
+    const res = await fetch(`https://openlibrary.org/works/${id}.json`, {
+      headers: { 'User-Agent': userAgent() }, signal: AbortSignal.timeout(TIMEOUT_MS),
+    });
+    if (res.status === 404) return null;
+    if (!res.ok) throw new Error(`openlibrary work ${res.status}`);
+    const body = await res.json();
+    if (body?.type?.key !== '/type/redirect') return body?.type?.key === '/type/work' ? id : null;
+    const to = String(body?.location ?? '').replace(/^\/works\//, '');
+    if (!OPENLIBRARY_WORK_ID.test(to) || to === id) return null;
+    id = to;
+  }
+  return null;
+}
+
 // deno-lint-ignore no-explicit-any
-async function booksFor(admin: any, olids: string[]) {
-  if (!olids.length) return [];
-  // Books the catalog already holds need no request: Open Library is the
-  // slowest source here, and a book somebody has searched for is already in.
+async function heldBooks(admin: any, olids: string[]) {
+  // deno-lint-ignore no-explicit-any
+  const byOlid = new Map<string, any>();
+  if (!olids.length) return byOlid;
   const { data: held, error } = await admin.from('media_items')
     .select('id, source_id, title, year, cover_url, creators').eq('source', 'openlibrary').in('source_id', olids);
   if (error) throw new Error(`catalog read failed: ${error.message}`);
   // deno-lint-ignore no-explicit-any
-  const byOlid = new Map<string, any>((held ?? []).map((r: any) => [r.source_id, {
-    kind: 'book', id: r.id, title: r.title, year: r.year, coverUrl: r.cover_url, creators: r.creators ?? [],
-  }]));
-  const missing = olids.filter((o: string) => !byOlid.has(o));
-  if (missing.length) {
-    const cached = await cacheItems(admin, await lookupWorks(missing), 'catalog-search');
+  for (const r of (held ?? []) as any[]) {
+    byOlid.set(r.source_id, { kind: 'book', id: r.id, title: r.title, year: r.year, coverUrl: r.cover_url, creators: r.creators ?? [] });
+  }
+  return byOlid;
+}
+
+/**
+ * Open Library works as links to their catalog items, in the order given.
+ * `names` is what Wikidata calls each work (wikidataWorkNames): a work is
+ * linked only when Open Library's title for it is one of those names.
+ */
+// deno-lint-ignore no-explicit-any
+async function booksFor(admin: any, olids: string[], names: Record<string, string[]>) {
+  if (!olids.length) return [];
+  // Books the catalog already holds need no request: Open Library is the
+  // slowest source here, and a book somebody has searched for is already in.
+  const byOlid = await heldBooks(admin, olids);
+  const keep = async (items: Item[]) => {
+    const cached = await cacheItems(admin, items, 'catalog-search');
     // Without a catalog id there is nothing to open. Fail, so it is tried again.
     if (cached.some((i: Item) => !i.id)) throw new Error('catalog write failed');
     for (const i of cached) {
       byOlid.set(i.sourceId, { kind: 'book', id: i.id, title: i.title, year: i.year, coverUrl: i.coverUrl, creators: i.creators });
     }
+  };
+  // Asked id -> the id Open Library merged it into.
+  const moved = new Map<string, string>();
+  const missing = olids.filter((o: string) => !byOlid.has(o));
+  if (missing.length) {
+    const found = await lookupWorks(missing);
+    await keep(found);
+    const lost = missing.filter((o: string) => !byOlid.has(o));
+    const now = await Promise.all(lost.map(currentWorkId));
+    // A work Open Library still has under this id, in an answer that found
+    // none of them, is a search that failed quietly. Fail, so it is tried again.
+    if (!found.length && now.some((id, index) => id === lost[index])) throw new Error('openlibrary returned none of the works asked for');
+    lost.forEach((o: string, index: number) => { const id = now[index]; if (id && id !== o) moved.set(o, id); });
+    const targets = [...new Set(moved.values())].filter((o: string) => !byOlid.has(o));
+    for (const [olid, link] of await heldBooks(admin, targets)) byOlid.set(olid, link);
+    const unseen = targets.filter((o: string) => !byOlid.has(o));
+    if (unseen.length) await keep(await lookupWorks(unseen));
   }
-  return olids.map((o: string) => byOlid.get(o)).filter(Boolean);
+  const seen = new Set<string>();
+  return olids.flatMap((o: string) => {
+    const link = byOlid.get(moved.get(o) ?? o);
+    if (!link || seen.has(link.id) || !sameGameName(names[o], link.title)) return [];
+    seen.add(link.id);
+    return [link];
+  });
 }
 
 /**
@@ -279,22 +363,25 @@ async function linksOfBook(admin: any, olid: string, tmdbKey: string, igdb: Igdb
   return { links: [...screens, ...(games ?? [])], games: games !== null };
 }
 
-/** The books behind a movie or show (oldest first), then its games. */
+/** The books behind a movie or show (oldest first), its other screen versions (newest first), then its games. */
 // deno-lint-ignore no-explicit-any
 async function linksOfScreen(admin: any, kind: 'movie' | 'tv', tmdbId: number, tmdbKey: string, igdb: Igdb): Promise<Found> {
-  const [bookRows, gameRows] = await Promise.all([
+  const [bookRows, otherRows, gameRows] = await Promise.all([
     wikidata(bookQuery(kind, tmdbId)),
+    wikidata(otherScreensQuery(kind, tmdbId)),
     gamesOrNull(igdb, () => wikidata(gamesOfScreenQuery(kind, tmdbId))),
   ]);
   if (!bookRows.length && !gameRows?.length) return { links: [], games: gameRows !== null };
   const body = await tmdbTitle(kind, tmdbId, tmdbKey);
-  const [books, games] = await Promise.all([
-    booksFor(admin, wikidataBookWorks(bookRows, kind, tmdbId, body)),
+  const [books, screens, games] = await Promise.all([
+    booksFor(admin, wikidataBookWorks(bookRows, kind, tmdbId, body), wikidataWorkNames(bookRows, 'workNames') as Record<string, string[]>),
+    // The entry carrying this TMDB id must be this title, as for its books and games.
+    confirmedScreens(wikidataOtherScreenClaims(otherRows, kind, tmdbId, body), tmdbKey),
     gameRows === null ? null : gamesOrNull(igdb, (asked) =>
       // deno-lint-ignore no-explicit-any
       gameLinks(admin, asked, wikidataGameClaims(gameRows, (row: any) => wikidataRowIsTmdbTitle(row, kind, tmdbId, body)))),
   ]);
-  return { links: [...books, ...(games ?? [])], games: games !== null };
+  return { links: [...books, ...screens, ...(games ?? [])], games: games !== null };
 }
 
 /** What a game is based on and what was made from it: books (oldest first), then movies and shows. */
@@ -303,8 +390,9 @@ async function linksOfGame(admin: any, igdbId: string, tmdbKey: string, igdb: No
   const [game] = await igdb.ask(`fields name,slug; where id = ${igdbId}; limit 1;`);
   const slug = String(game?.slug ?? '');
   if (slug.length > 120 || !IGDB_SLUG.test(slug)) return { links: [], games: true };
-  const { screens, olids } = wikidataGameSources(await wikidata(gameSourcesQuery(slug)), game.name);
-  const [books, shown] = await Promise.all([booksFor(admin, olids), confirmedScreens(screens, tmdbKey)]);
+  const rows = await wikidata(gameSourcesQuery(slug));
+  const { screens, olids } = wikidataGameSources(rows, game.name);
+  const [books, shown] = await Promise.all([booksFor(admin, olids, wikidataWorkNames(rows) as Record<string, string[]>), confirmedScreens(screens, tmdbKey)]);
   return { links: [...books, ...shown], games: true };
 }
 

@@ -423,6 +423,16 @@ function sameGameName(titles, name) {
   const wanted = matchKey(name);
   return Boolean(wanted) && (Array.isArray(titles) ? titles : []).some((t) => matchKey(t) === wanted);
 }
+function wikidataWorkNames(bindings, field = "names") {
+  const names = {};
+  for (const row of Array.isArray(bindings) ? bindings : []) {
+    const olid = String(row?.olid?.value ?? "");
+    if (!/^OL\d{1,12}W$/.test(olid)) continue;
+    const found = wikidataNames(null, row?.[field]?.value);
+    if (found.length) names[olid] = [.../* @__PURE__ */ new Set([...names[olid] ?? [], ...found])];
+  }
+  return names;
+}
 function wikidataGameClaims(bindings, accept) {
   const seen = /* @__PURE__ */ new Set();
   const claims = [];
@@ -444,6 +454,10 @@ function wikidataRowIsTmdbTitle(row, kind, tmdbId, tmdbBody) {
     title: cleanString(row?.subject?.value),
     year: yearFrom(String(row?.released?.value ?? "").slice(0, 4))
   }, tmdbBody));
+}
+function wikidataOtherScreenClaims(bindings, kind, tmdbId, tmdbBody) {
+  const rows = (Array.isArray(bindings) ? bindings : []).filter((row) => wikidataRowIsTmdbTitle(row, kind, tmdbId, tmdbBody));
+  return wikidataScreenClaims(rows).filter((claim) => !(claim.kind === kind && claim.tmdbId === tmdbId));
 }
 function confirmIgdbLink(claim, game) {
   if (!claim || !game || game.slug !== claim.slug || !sameGameName(claim.titles, game.name)) return null;
@@ -494,6 +508,8 @@ export {
   wikidataBookWorks,
   wikidataGameClaims,
   wikidataGameSources,
+  wikidataOtherScreenClaims,
   wikidataRowIsTmdbTitle,
-  wikidataScreenClaims
+  wikidataScreenClaims,
+  wikidataWorkNames
 };

@@ -299,7 +299,7 @@ export default function TitleStageB({ itemId, itemType, initialListOpen = false,
 
   // ── Also as: the books this was made from, their audiobooks, and its games ──
   const alsoAsLinks = useAlsoAs(itemType, itemId, { signedIn: Boolean(user) });
-  const alsoAs = useMemo(() => alsoAsLinks.filter(alsoAsInCatalog).map(link => ({ ...link, key: `${link.kind}:${link.id}`, label: alsoAsLabel(link) })), [alsoAsLinks]);
+  const alsoAs = useMemo(() => alsoAsLinks.map(link => ({ ...link, key: `${link.kind}:${link.id ?? link.tmdbId}`, label: alsoAsLabel(link) })), [alsoAsLinks]);
 
   // ── More like this ──
   const similar = useMemo(() => recommendationsFromDetails(details).map(rec => {
@@ -443,7 +443,12 @@ export default function TitleStageB({ itemId, itemType, initialListOpen = false,
         alsoAs={{
           links: alsoAs,
           // A book's or game's page is a page of its own: leave this one for it (App.jsx handleBrowse).
-          onOpen: (link) => { reportAlsoAsOpen(itemType, link); onBrowse?.(mediaItemPath(link.id)); },
+          // Another movie or show made from the same book opens as a title page, like More like this.
+          onOpen: (link) => {
+            reportAlsoAsOpen(itemType, link);
+            if (alsoAsInCatalog(link)) onBrowse?.(mediaItemPath(link.id));
+            else if (link.tmdbId != null && (link.kind === 'movie' || link.kind === 'tv')) openPanel(link.tmdbId, link.kind, 'also_as');
+          },
         }}
         similar={{
           items: similar,

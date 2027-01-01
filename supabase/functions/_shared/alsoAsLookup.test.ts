@@ -1,0 +1,121 @@
+// A lookup that has to ask (alsoAs.ts): which of Wikidata's books and other
+// screen versions a movie ends up with. Every source is a stand-in: `fetch`
+// is replaced, the catalog is in memory, and the ids are made up and never
+// leave this file.
+import { assertEquals } from 'jsr:@std/assert@1';
+import { alsoAs } from './alsoAs.ts';
+
+// deno-lint-ignore no-explicit-any
+type Row = Record<string, any>;
+
+function memoryAdmin() {
+  const tables: Record<string, Row[]> = { media_items: [], media_also_as: [] };
+  let next = 0;
+  const admin = {
+    from(table: string) {
+      let rows = tables[table] ??= [];
+      // deno-lint-ignore no-explicit-any
+      const q: any = {
+        select: () => q,
+        eq: (c: string, v: unknown) => { rows = rows.filter((r) => r[c] === v); return q; },
+        in: (c: string, vs: unknown[]) => { rows = rows.filter((r) => vs.includes(r[c])); return q; },
+        ilike: (c: string, v: string) => { rows = rows.filter((r) => String(r[c]).toLowerCase() === v.toLowerCase()); return q; },
+        limit: (n: number) => Promise.resolve({ data: rows.slice(0, n), error: null }),
+        maybeSingle: () => Promise.resolve({ data: rows[0] ?? null, error: null }),
+        // deno-lint-ignore no-explicit-any
+        then: (ok: any) => ok({ data: rows, error: null }),
+        upsert: (payload: Row | Row[], opts: { onConflict?: string }) => {
+          const keys = String(opts?.onConflict ?? 'id').split(',');
+          const out = (Array.isArray(payload) ? payload : [payload]).map((p) => {
+            const found = tables[table].find((r) => keys.every((k) => r[k] === p[k]));
+            if (found) return Object.assign(found, p);
+            const row = { id: `00000000-0000-4000-8000-${String(++next).padStart(12, '0')}`, ...p };
+            tables[table].push(row);
+            return row;
+          });
+          // deno-lint-ignore no-explicit-any
+          return { select: () => Promise.resolve({ data: out, error: null }), then: (ok: any) => ok({ data: out, error: null }) };
+        },
+      };
+      return q;
+    },
+  };
+  return { admin, tables };
+}
+
+const v = (value: string) => ({ value });
+const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
+
+// The movie's own Wikidata entry, as every row describes it.
+const PAGE = { title: v('A Test Story'), released: v('2001-03-01T00:00:00Z') };
+// Wikidata gives the novel three Open Library ids: the right one under an id
+// Open Library has since merged into OL9W, its sequel's, and one that is gone.
+const BOOK_ROWS = ['OL1W', 'OL2W', 'OL3W'].map((olid) => ({
+  ...PAGE, olid: v(olid), first: v('1950-01-01T00:00:00Z'), workNames: v('A Test Story|Historia testowa'),
+}));
+const OTHER_ROWS = [
+  { subject: PAGE.title, released: PAGE.released, title: v('A Test Story'), tv: v('21'), first: v('2020-01-01T00:00:00Z') },
+  // TMDB calls this id something else: not linked.
+  { subject: PAGE.title, released: PAGE.released, title: v('A Test Story'), movie: v('22'), first: v('1980-01-01T00:00:00Z') },
+];
+const DOCS: Record<string, Row> = {
+  OL2W: { key: '/works/OL2W', title: 'A Test Story Returns', first_publish_year: 1955, author_name: ['Author One'] },
+  OL9W: { key: '/works/OL9W', title: 'A Test Story', first_publish_year: 1950, author_name: ['Author One'] },
+};
+const WORKS: Record<string, Row> = {
+  OL1W: { type: { key: '/type/redirect' }, location: '/works/OL9W' },
+  OL9W: { type: { key: '/type/work' }, title: 'A Test Story' },
+};
+const TMDB: Record<string, Row> = {
+  'movie/11': { id: 11, title: 'A Test Story', release_date: '2001-03-01' },
+  'tv/21': { id: 21, name: 'A Test Story', first_air_date: '2020-02-02', poster_path: '/made-up.jpg' },
+  'movie/22': { id: 22, title: 'Unrelated', release_date: '1980-01-01' },
+};
+
+function standIn(input: string | URL | Request): Promise<Response> {
+  const url = new URL(typeof input === 'string' ? input : input instanceof URL ? input.href : input.url);
+  if (url.hostname === 'query.wikidata.org') {
+    const query = url.searchParams.get('query') ?? '';
+    const bindings = query.includes('?workNames') ? BOOK_ROWS : query.includes('?adapt != ?x') ? OTHER_ROWS : [];
+    return Promise.resolve(json({ results: { bindings } }));
+  }
+  if (url.hostname === 'api.themoviedb.org') {
+    const body = TMDB[url.pathname.replace('/3/', '')];
+    return Promise.resolve(body ? json(body) : json({}, 404));
+  }
+  if (url.hostname === 'openlibrary.org' && url.pathname === '/search.json') {
+    const q = url.searchParams.get('q') ?? '';
+    return Promise.resolve(json({ docs: Object.keys(DOCS).filter((olid) => q.includes(`"/works/${olid}"`)).map((olid) => DOCS[olid]) }));
+  }
+  if (url.hostname === 'openlibrary.org') {
+    const body = WORKS[url.pathname.replace('/works/', '').replace('.json', '')];
+    return Promise.resolve(body ? json(body) : json({}, 404));
+  }
+  return Promise.reject(new Error(`unexpected request to ${url.hostname}`));
+}
+
+Deno.test('a movie links the book Open Library agrees on (followed to its new id), not the sequel, then its other screen version', async () => {
+  const real = globalThis.fetch;
+  globalThis.fetch = standIn as typeof fetch;
+  // The contact address in the User-Agent is a function secret; this test runs without any.
+  const realEnv = Deno.env.get;
+  Deno.env.get = () => undefined;
+  try {
+    const { admin, tables } = memoryAdmin();
+    const answer = await alsoAs(admin, { kind: 'movie', tmdbId: 11, formats: true, games: true }, () => Promise.resolve(true), { tmdbKey: 'test-key', igdb: null });
+    assertEquals(answer.failed, []);
+    // deno-lint-ignore no-explicit-any
+    assertEquals(answer.links.map((link: any) => [link.kind, link.title, link.year]), [
+      ['book', 'A Test Story', 1950],
+      ['tv', 'A Test Story', 2020],
+    ]);
+    // The book is held under the id Open Library uses now.
+    const book = tables.media_items.find((row) => row.title === 'A Test Story');
+    assertEquals(book?.source_id, 'OL9W');
+    // Stored, so the next open asks nobody. IGDB is not set up here, so it is an answer without its games.
+    assertEquals(tables.media_also_as.map((row) => [row.subject, row.links.length, row.version]), [['tmdb:movie:11', 2, 1]]);
+  } finally {
+    globalThis.fetch = real;
+    Deno.env.get = realEnv;
+  }
+});
