@@ -992,6 +992,13 @@
     .dr-chip { margin-left: auto; flex-shrink: 0; padding: 5px 10px; border-radius: var(--r-pill); font-size: 0.8rem; font-weight: 600; background: var(--surface); color: var(--text-secondary); }
     .dr-chip.is-saved { background: var(--fill); color: var(--on-fill); }
 
+    /* Also as: the panel as the app draws it, rows of text with no artwork. */
+    .aa-card { max-width: 440px; }
+    .aa-viewing { display: flex; flex-direction: column; gap: 4px; padding-bottom: 16px; border-bottom: 1px solid var(--rule); }
+    .aa-viewing .hx-card-title { line-height: 1.15; }
+    .aa-label { margin: 16px 0 2px; font-size: 0.8rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-secondary); }
+    .aa-card .dr-name { white-space: normal; }
+
     /* Bring your history: a watch history filling in poster by poster, then
        the summary lands. Loops; reduced motion shows the finished state. */
     /* Narrower than the other demo cards, with full 2:3 posters, so the titles
@@ -1228,6 +1235,7 @@
     #drops    { background: var(--box-pink); }
     #import   { background: var(--box-white); }
     #lists    { background: var(--box-sage); }
+    #alsoas   { background: var(--box-white); }
     #premium  { background: var(--surface); }
     #indie    { background: var(--box-white); }
 
@@ -1237,6 +1245,7 @@
     /* The import card is the same white as its panel; sit it on sand instead,
        as the Lobby does. */
     #import .im-card { background: var(--surface); }
+    #alsoas .aa-card { background: var(--surface); }
 
     /* The indie pills used the sand surface; keep them visible on a light panel. */
     #indie .in-pills li { background: var(--surface); }
@@ -1403,6 +1412,32 @@
         <figure class="ls-card ls-card--a" data-src="romance"><div class="ls-grid"><img src="https://image.tmdb.org/t/p/w185/k3waqVXSnvCZWfJYNtdamTgTtTA.jpg" alt="" loading="lazy" decoding="async" width="185" height="231"><img src="https://image.tmdb.org/t/p/w185/H6vke7zGiuLsz4v4RPeReb9rsv.jpg" alt="" loading="lazy" decoding="async" width="185" height="231"><img src="https://image.tmdb.org/t/p/w185/tvUHVSTJV9ITON3oyHaWp7oaAc8.jpg" alt="" loading="lazy" decoding="async" width="185" height="231"><img src="https://image.tmdb.org/t/p/w185/evKz85EKouVbIr51zy5fOtpNRPg.jpg" alt="" loading="lazy" decoding="async" width="185" height="231"></div><figcaption><span><span class="ls-name">Date night</span><span class="ls-count">14 titles</span></span><span class="ls-vis">Private</span></figcaption></figure>
         <figure class="ls-card ls-card--c" data-src="horror"><div class="ls-grid"><img src="https://image.tmdb.org/t/p/w185/cpf7vsRZ0MYRQcnLWteD5jK9ymT.jpg" alt="" loading="lazy" decoding="async" width="185" height="231"><img src="https://image.tmdb.org/t/p/w185/fWPgbnt2LSqkQ6cdQc0SZN9CpLm.jpg" alt="" loading="lazy" decoding="async" width="185" height="231"><img src="https://image.tmdb.org/t/p/w185/oCoTgC3UyWGfyQ9thE10ulWR7bn.jpg" alt="" loading="lazy" decoding="async" width="185" height="231"><img src="https://image.tmdb.org/t/p/w185/7IiTTgloJzvGI1TAYymCfbfl3vT.jpg" alt="" loading="lazy" decoding="async" width="185" height="231"></div><figcaption><span><span class="ls-name">Horror night</span><span class="ls-count">9 titles</span></span><span class="ls-vis">Shared</span></figcaption></figure>
         <figure class="ls-card ls-card--b" data-src="trending"><div class="ls-grid"><img src="https://image.tmdb.org/t/p/w185/pPHpeI2X1qEd1CS1SeyrdhZ4qnT.jpg" alt="" loading="lazy" decoding="async" width="185" height="231"><img src="https://image.tmdb.org/t/p/w185/eKfVzzEazSIjJMrw9ADa2x8ksLz.jpg" alt="" loading="lazy" decoding="async" width="185" height="231"><img src="https://image.tmdb.org/t/p/w185/20i4nShZZg1g1VFHSB8xpaYM4r7.jpg" alt="" loading="lazy" decoding="async" width="185" height="231"><img src="https://image.tmdb.org/t/p/w185/AdYr4DjOgXvDUMwu6vEhZy1Rnxk.jpg" alt="" loading="lazy" decoding="async" width="185" height="231"></div><figcaption><span><span class="ls-name">This week’s must-sees</span><span class="ls-count">23 titles</span></span><span class="ls-vis">Public</span></figcaption></figure>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ── Also as ────────────────────────────────────────────────── -->
+  <!-- The card shows what the app lists on this movie's page: its book and
+       the games recorded as made from it (checked 1 Jan 2027). Rows of text,
+       as in the app, which draws no artwork here. Change the example only to
+       links the app really shows; a title that merely shares a franchise is
+       not linked. -->
+  <section id="alsoas" class="hx" aria-labelledby="alsoasHeadline">
+    <div class="hx-inner">
+      <div class="hx-copy reveal">
+        <h2 class="hx-headline" id="alsoasHeadline">The book, the movie, the game. Linked.</h2>
+        <p class="hx-body">Open a title and Plot shows the same story in its other formats. The novel behind the movie, or the game made from the show, is one tap away.</p>
+      </div>
+      <div class="hx-visual reveal" aria-hidden="true">
+        <div class="hx-card aa-card">
+          <div class="aa-viewing"><span class="dr-sub">You’re viewing</span><span class="hx-card-title">Harry Potter and the Philosopher’s Stone</span><span class="dr-kind">Movie · 2001</span></div>
+          <div class="aa-label">Also as</div>
+          <ul class="dr-rows">
+            <li class="dr-row"><span class="dr-meta"><span class="dr-name">Harry Potter and the Philosopher’s Stone</span><span class="dr-kind">Book · 1997</span></span></li>
+            <li class="dr-row"><span class="dr-meta"><span class="dr-name">LEGO Harry Potter: Years 1-4</span><span class="dr-kind">Game · 2010</span></span></li>
+            <li class="dr-row"><span class="dr-meta"><span class="dr-name">Harry Potter and the Sorcerer’s Stone</span><span class="dr-kind">Game · 2001</span></span></li>
+          </ul>
         </div>
       </div>
     </div>
