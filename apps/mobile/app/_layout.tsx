@@ -18,6 +18,7 @@ import { onboardingGuardDecision, readOnboardingUntilDecided } from '@plot/core/
 import { initAnalytics, identifyUser, resetAnalytics, setPersonProps, trackScreenView } from '../lib/analytics';
 import { screenNameFromSegments } from '../lib/screenName';
 import { hydrateSectionOpenState } from '../lib/sectionOpenState';
+import { forgetBootProfile, readBootProfile, rememberBootProfile, type CachedBootProfile } from '../lib/bootProfile';
 import { consumeTraktState, exchangeTraktCode } from '../hooks/useTraktSync';
 import { consumeSimklState, exchangeSimklCode } from '../hooks/useSimklSync';
 import { consumeMagicLink } from '../lib/magicLink';
@@ -177,6 +178,8 @@ function RootInner() {
   const activeUserIdRef = useRef<string | null>(null);
   const profileGen = useRef(0);
   const profileReadyRef = useRef(false);
+  // The finished account this phone remembers, if any (lib/bootProfile.ts).
+  const bootProfileRef = useRef<CachedBootProfile | null>(null);
 
   const [fontsLoaded] = useFonts({
     // Display face: Gabarito static cuts (RN cannot pick a weight axis from a variable font).
@@ -224,6 +227,8 @@ function RootInner() {
     // AppDataProvider applies it again on its own profile load.
     setUserTimezone(data?.timezone || null);
     setOnboardingComplete(result.onboardingComplete);
+    // So the next open of a finished account does not wait for this read.
+    bootProfileRef.current = rememberBootProfile(userId, data);
     // Keep the Premium badge on the PostHog person so any event can be segmented by it.
     if (data) {
       setPersonProps(personPropsFromProfile({
@@ -265,6 +270,8 @@ function RootInner() {
       activeUserIdRef.current = nextId;
       setSession(next);
       if (!nextId) {
+        bootProfileRef.current = null;
+        forgetBootProfile();
         resetAnalytics();
         setOnboardingComplete(null);
         profileReadyRef.current = false;
@@ -273,8 +280,19 @@ function RootInner() {
         return;
       }
       identifyUser(nextId);
-      const mode = nextId !== prevId || !profileReadyRef.current ? 'block' : 'revalidate';
-      if (mode === 'block') {
+      let mode: 'block' | 'revalidate' = nextId !== prevId || !profileReadyRef.current ? 'block' : 'revalidate';
+      const remembered = bootProfileRef.current?.userId === nextId ? bootProfileRef.current : null;
+      if (mode === 'block' && remembered) {
+        // This phone has already seen this account finish setup, and that
+        // never becomes untrue. Open the app now and re-read the row behind
+        // it, rather than holding a blank screen for the round trip.
+        if (remembered.region) setTmdbRegion(remembered.region);
+        setUserTimezone(remembered.timezone);
+        setOnboardingComplete(true);
+        profileReadyRef.current = true;
+        setProfileReady(true);
+        mode = 'revalidate';
+      } else if (mode === 'block') {
         setOnboardingComplete(null);
         profileReadyRef.current = false;
         setProfileReady(false);
@@ -285,10 +303,15 @@ function RootInner() {
       }, 0);
     };
 
-    // Initial session check
-    supabase.auth.getSession().then(({ data: { session: next } }) => {
+    // Initial session check. Both reads are from the phone's own storage, so
+    // waiting for the remembered account costs no round trip. If the auth
+    // listener below got in first, it found nothing remembered and began the
+    // blocking read; this begin() then opens the app and replaces that read.
+    Promise.all([supabase.auth.getSession(), readBootProfile()]).then(([{ data: { session: next } }, remembered]) => {
+      if (cancelled) return;
+      bootProfileRef.current = remembered;
       begin(next);
-      if (!cancelled) setAuthReady(true);
+      setAuthReady(true);
     });
 
     // Listen for auth changes

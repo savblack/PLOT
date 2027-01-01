@@ -10,7 +10,18 @@ import {
 } from '@plot/core/features.js';
 import {
   loadHomeStageB, loadLibraryStageB, loadCalendarStageB, loadSearchStageB, loadListPage,
+  preloadSignedInStart,
 } from './routeChunks.js';
+import { readCachedSession } from './utils/sessionCache.js';
+
+// A visit from a browser that is already signed in (the profile cached on this
+// device says so) is going to need the app shell and its page. Ask for them
+// now, all at once, as soon as this file runs and before React draws anything,
+// rather than one after another as the routes below reach them. A signed-out
+// visit and the public pages fetch none of it. This lives here and not in
+// main.jsx because naming these chunks there put their whole dependency lists
+// in the entry script (4.6 KB gzip, over the bundle budget).
+if (typeof window !== 'undefined' && readCachedSession()) preloadSignedInStart(window.location.pathname);
 
 // The auth entry/exit points must never fail, so they're bundled eagerly (not
 // lazy): navigating to /login, /signup or /logout is almost always a

@@ -681,18 +681,22 @@ function DiscoverScreen() {
         if (!session?.user || cancelled) return;
         const uid = session.user.id;
 
-        const { data: profileData } = await supabase
-          .from('profiles')
-          .select('region, streaming_providers, include_kids_content')
-          .eq('id', uid)
-          .maybeSingle();
-        profile = profileData;
-        if (profile?.region) setTmdbRegion(profile.region);
-        const hideKids = !(profile?.include_kids_content ?? true);
-
+        // The profile and the shelves are asked for together. The profile
+        // used to go first and everything else waited for its answer, one
+        // round trip to the database before Home asked for a single title.
+        // The region the shelves read is already set: the root layout sets
+        // it before any screen draws (app/_layout.tsx). A region changed on
+        // another device since the last open reaches these shelves one open
+        // late; setTmdbRegion below still corrects it for everything after.
+        //
         // The watchlist is no longer fetched here — useWatchlist (via
         // useAppData) owns loading it, for every surface at once.
-        const [trendingDay, trendingWeek, trendingTV, nowPlaying, upcoming, nowOnStreaming] = await Promise.all([
+        const [{ data: profileData }, trendingDay, trendingWeek, trendingTV, nowPlaying, upcoming, nowOnStreaming] = await Promise.all([
+          supabase
+            .from('profiles')
+            .select('region, streaming_providers, include_kids_content')
+            .eq('id', uid)
+            .maybeSingle(),
           tmdb.getTrending('all', 'day'),
           tmdb.getTrending('all', 'week'),
           tmdb.getTrending('tv',  'day'),
@@ -705,6 +709,9 @@ function DiscoverScreen() {
         ]);
 
         if (cancelled) return;
+        profile = profileData;
+        if (profile?.region) setTmdbRegion(profile.region);
+        const hideKids = !(profile?.include_kids_content ?? true);
 
         if (trendingDay?.results)  setTrending(excludeKidsContent(prioritiseEnglishSpeakingTitles(trendingDay.results), hideKids).slice(0, 20));
         const today = localDateStr();
