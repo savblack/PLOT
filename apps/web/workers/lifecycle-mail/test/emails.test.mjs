@@ -66,7 +66,7 @@ test('the two emails about the free plan say the same things as the pricing page
   for (const key of ['day11', 'day15']) {
     const text = textOf(emailByKey(key).body);
     assert.match(text, /\$3 a month or \$24 a year/);
-    assert.match(text, /movies and TV, books and audiobooks, or games/);
+    assert.match(text, /movies and TV, books and audiobooks, games, or anime and manga/);
     assert.match(text, /read-only/);
     assert.match(text, /once every 30 days/);
     assert.match(text, /app\.theplot\.tv/);
@@ -75,6 +75,11 @@ test('the two emails about the free plan say the same things as the pricing page
   }
   assert.match(textOf(emailByKey('day11').body), /Nothing is deleted/);
   assert.match(textOf(emailByKey('day15').body), /Nothing was deleted/);
+});
+
+test('the welcome and Premium emails name anime and manga with the other media', () => {
+  assert.match(textOf(emailByKey('welcome').body), /movies and TV, anime and manga, books and audiobooks, and games/);
+  assert.match(textOf(emailByKey('premium').body), /movies and TV, anime and manga, books and audiobooks, and games/);
 });
 
 test('the Premium welcome repeats the pricing page on cancelling and refunds', () => {

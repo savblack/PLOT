@@ -22,7 +22,7 @@ export const TRIAL_STAGE_B = {
       title: 'Premium is on for 14 days',
       // Everything in Premium opens for the 14 days (Savannah, 25 Dec 2026),
       // through @plot/core/freeType.js premiumExtrasOn.
-      body: 'Everything in Premium is unlocked, from all your media to themes, pinned shelves and unlimited lists. No card needed. After that, you choose one to keep free: movies and TV, books, games or anime.',
+      body: 'Everything in Premium is unlocked, from all your media to themes, pinned shelves and unlimited lists. No card needed. After that, you choose one to keep free: movies and TV, books, games, or anime and manga.',
     },
     days: {
       title: (days) => `${days} days of Premium left`,
@@ -30,7 +30,7 @@ export const TRIAL_STAGE_B = {
     },
     tomorrow: {
       title: 'Premium ends tomorrow',
-      body: 'Nothing gets deleted. Tomorrow you pick what stays free: movies and TV, books, games or anime. The rest become read-only unless you keep Premium.',
+      body: 'Nothing gets deleted. Tomorrow you pick what stays free: movies and TV, books, games, or anime and manga. The rest become read-only unless you keep Premium.',
     },
     today: {
       title: 'Premium ends today',

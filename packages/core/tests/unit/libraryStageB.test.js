@@ -280,7 +280,7 @@ test('the Books and Games chips, and the search box, find what is saved from the
   // Every chip has its label, and every kind its name on a cover.
   for (const id of LIBRARY_MEDIA_KINDS) assert.equal(typeof LIBRARY_STAGE_B.kinds[id], 'string', id);
   for (const kind of ['movie', 'tv', 'anime', 'book', 'audiobook', 'game', 'manga']) assert.equal(typeof LIBRARY_STAGE_B.kindNames[kind], 'string', kind);
-  assert.deepEqual([LIBRARY_STAGE_B.kinds.book, LIBRARY_STAGE_B.kinds.game, LIBRARY_STAGE_B.kindNames.audiobook], ['Books', 'Games', 'Audiobook']);
+  assert.deepEqual([LIBRARY_STAGE_B.kinds.book, LIBRARY_STAGE_B.kinds.game, LIBRARY_STAGE_B.kinds.anime, LIBRARY_STAGE_B.kindNames.audiobook, LIBRARY_STAGE_B.kindNames.anime, LIBRARY_STAGE_B.kindNames.manga], ['Books', 'Games', 'Anime and manga', 'Audiobook', 'Anime', 'Manga']);
 
   const shelves = libraryShelvesWithMedia({ watchlist: [row(-1)], history: [row(-3, { media_type: 'tv', genre_ids: [16], original_language: 'ja' })], media: MEDIA });
   const titles = (page) => [...page.watching, ...page.want, ...page.watched].map(item => item.title);

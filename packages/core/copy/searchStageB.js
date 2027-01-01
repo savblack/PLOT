@@ -13,6 +13,7 @@ import { PLANS_PAGE } from './plansPage.js';
 import { CATALOG_SEARCH, SEARCH_PALETTE } from './searchPalette.js';
 import { MEDIA_LIBRARY } from './mediaLibraryView.js';
 import { TONIGHT_PICKER } from './tonightPicker.js';
+import { FREE_PLAN } from './freePlan.js';
 
 export const SEARCH_STAGE_B = {
   createSmartList: TONIGHT_PICKER.createSmartList,
@@ -22,7 +23,8 @@ export const SEARCH_STAGE_B = {
   // Books and games are named only once they can be found (features.js).
   placeholder: MEDIA_CATALOG_ENABLED ? 'Search movies, shows, books, games' : 'Search movies and shows',
   kindsLabel: FOR_YOU.mediaLabel,
-  kinds: { ...ONBOARDING_FLOW.pick5.tabs, book: MEDIA_LIBRARY.kinds.book, game: MEDIA_LIBRARY.kinds.game },
+  // The anime chip holds manga too, the way Library groups them.
+  kinds: { ...ONBOARDING_FLOW.pick5.tabs, anime: FREE_PLAN.names.anime, book: MEDIA_LIBRARY.kinds.book, game: MEDIA_LIBRARY.kinds.game },
   kindNames: { ...ONBOARDING_FLOW.pick5.kinds, ...CATALOG_SEARCH.kind },
   // Books and Games picked with nothing typed: they have no trending list,
   // so the page says how to find one.
