@@ -41,8 +41,9 @@ export function useMediaItem(itemId, { signedIn = false, source = 'item_page' } 
         const item = catalog.item?.description ? { ...catalog.item, description: descriptionText(catalog.item.description) } : catalog.item;
         setAnswer({ key, item, detailsPending: catalog.detailsPending, error: catalog.error, row: library.row });
         // A book has its movies, shows, games and audiobook worked out; an audiobook,
-        // its book and what that has; a game, what it is based on and what was made from it.
-        if (item?.kind === 'book' || item?.kind === 'audiobook' || item?.kind === 'game') {
+        // its book and what that has; a game, what it is based on and what was made from it;
+        // a manga, its anime; an anime, its manga.
+        if (['book', 'audiobook', 'game', 'anime', 'manga'].includes(item?.kind)) {
           loadAlsoAs({ kind: item.kind, id: itemId }).then((also) => { if (live) setLinks({ key, links: also.links }); });
         }
       });

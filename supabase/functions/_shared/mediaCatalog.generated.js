@@ -479,6 +479,88 @@ function wikidataGameSources(bindings, name) {
     olids: [...years.keys()].sort((a, b) => years.get(a) - years.get(b)).slice(0, ALSO_AS_MAX)
   };
 }
+var ANILIST_ANIME_FORMATS = /* @__PURE__ */ new Set(["TV", "MOVIE", "ONA"]);
+var ANILIST_MANGA_FORMATS = /* @__PURE__ */ new Set(["MANGA", "NOVEL", "ONE_SHOT"]);
+var ANILIST_ADAPTED = /* @__PURE__ */ new Set(["ADAPTATION", "SOURCE"]);
+var ANIME_SEASON_SUFFIX = /\s+(?:season \d{1,2}|\d{1,2}(?:st|nd|rd|th) season|part \d{1,2}|cour \d{1,2}|(?:the )?final season)$/;
+var animeKey = (name) => {
+  let out = String(name ?? "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+  for (let i = 0; i < 3 && ANIME_SEASON_SUFFIX.test(out); i++) out = out.replace(ANIME_SEASON_SUFFIX, "");
+  return out.replace(/ /g, "");
+};
+function sameAnimeName(names, others) {
+  const mine = new Set((Array.isArray(names) ? names : []).map(animeKey).filter(Boolean));
+  return (Array.isArray(others) ? others : []).some((name) => mine.has(animeKey(name)));
+}
+function anilistOtherMedium(media) {
+  const isManga = media?.type === "MANGA";
+  const id = Number(media?.id);
+  if (!isManga && media?.type !== "ANIME" || !Number.isInteger(id) || id < 1) return null;
+  const wanted = isManga ? "ANIME" : "MANGA";
+  const formats = isManga ? ANILIST_ANIME_FORMATS : ANILIST_MANGA_FORMATS;
+  const seen = /* @__PURE__ */ new Set();
+  const others = [];
+  for (const edge of Array.isArray(media?.relations?.edges) ? media.relations.edges : []) {
+    const node = edge?.node;
+    if (node?.type !== wanted || !ANILIST_ADAPTED.has(edge.relationType) || !formats.has(node.format)) continue;
+    const item = normalizeAnilistMedia(node);
+    if (!item || seen.has(item.sourceId)) continue;
+    seen.add(item.sourceId);
+    others.push(item);
+  }
+  others.sort((a, b) => (a.year ?? 9999) - (b.year ?? 9999));
+  const t = media.title ?? {};
+  const names = [t.english, t.romaji, t.native].map(cleanString).filter(Boolean);
+  const mine = new Set(names.map(animeKey).filter(Boolean));
+  const namesakes = isManga ? [] : others.filter((item) => [item.title, ...item.altTitles ?? []].some((name) => mine.has(animeKey(name))));
+  return {
+    id,
+    kind: isManga ? "manga" : "anime",
+    names,
+    year: yearFrom(media.startDate?.year),
+    others: (namesakes.length ? namesakes : others).slice(0, ALSO_AS_MAX)
+  };
+}
+function confirmAnimeOnTmdb(claim, body) {
+  if (!claim || Number(body?.id) !== claim.tmdbId || body.adult) return null;
+  const movie = claim.kind === "movie";
+  const title = cleanString(movie ? body.title : body.name);
+  if (!title) return null;
+  const theirs = [title, movie ? body.original_title : body.original_name].map(animeKey).filter(Boolean);
+  const ours = (Array.isArray(claim.names) ? claim.names : []).map(animeKey).filter(Boolean);
+  if (!ours.some((name) => theirs.includes(name))) return null;
+  if (Array.isArray(body.genres) && body.genres.length && !body.genres.some((genre) => genre?.id === 16)) return null;
+  const year = yearFrom(String((movie ? body.release_date : body.first_air_date) ?? "").slice(0, 4));
+  if (claim.year != null && year != null && (movie ? Math.abs(claim.year - year) > 1 : claim.year < year - 1)) return null;
+  return { kind: claim.kind, tmdbId: claim.tmdbId, title, year, posterPath: cleanString(body.poster_path) };
+}
+function wikidataAnimeScreens(bindings) {
+  const found = {};
+  for (const row of Array.isArray(bindings) ? bindings : []) {
+    const anilist = String(row?.anilist?.value ?? "");
+    if (!/^\d{1,9}$/.test(anilist)) continue;
+    for (const kind of ["tv", "movie"]) {
+      const value = String(row?.[kind]?.value ?? "");
+      if (!/^\d{1,9}$/.test(value) || Number(value) < 1) continue;
+      const list = found[anilist] ??= [];
+      if (list.some((claim) => claim.kind === kind && claim.tmdbId === Number(value))) continue;
+      list.push({ kind, tmdbId: Number(value), own: row?.own?.value === "true" });
+    }
+  }
+  const claims = {};
+  for (const [anilist, list] of Object.entries(found)) {
+    claims[anilist] = list.sort((a, b) => Number(b.own) - Number(a.own)).slice(0, 3).map(({ kind, tmdbId }) => ({ kind, tmdbId }));
+  }
+  return claims;
+}
+function wikidataScreenAnime(bindings) {
+  const ids = /* @__PURE__ */ new Set();
+  for (const row of Array.isArray(bindings) ? bindings : []) {
+    const value = String(row?.anilist?.value ?? "");
+    if (/^\d{1,9}$/.test(value) && Number(value) > 0) ids.add(Number(value));
+  }
+  return [...ids].sort((a, b) => a - b).slice(0, ALSO_AS_MAX);
+}
 export {
   ALSO_AS_MAX,
   BOOK_GENRE_MAX,
@@ -489,7 +571,9 @@ export {
   PROGRESS_UNITS,
   STATUS_LABELS,
   anilistDescription,
+  anilistOtherMedium,
   bookGenres,
+  confirmAnimeOnTmdb,
   confirmIgdbLink,
   confirmTmdbLink,
   coverThumbUrl,
@@ -502,14 +586,17 @@ export {
   normalizeIgdbTimeToBeat,
   normalizeOpenLibraryBook,
   openLibraryWorkDescription,
+  sameAnimeName,
   sameGameName,
   sameWorkOtherFormat,
   statusLabel,
+  wikidataAnimeScreens,
   wikidataBookWorks,
   wikidataGameClaims,
   wikidataGameSources,
   wikidataOtherScreenClaims,
   wikidataRowIsTmdbTitle,
+  wikidataScreenAnime,
   wikidataScreenClaims,
   wikidataWorkNames
 };

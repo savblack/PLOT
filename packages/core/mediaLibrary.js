@@ -137,29 +137,35 @@ export async function loadCatalogItem(id) {
  * and shows made from the same book (a remake, a miniseries). Worked out by the catalog-search function
  * (Wikidata's "based on" links, each confirmed with TMDB, IGDB or Open
  * Library; the other format by title and author) and stored there, so asking
- * again is cheap. Anime and manga have no links yet.
+ * again is cheap. A manga links to its anime and an anime to its manga, by
+ * AniList's own relations; the anime opens as the TMDB title when Wikidata
+ * and TMDB agree which one it is. A movie or show that is an anime links to
+ * its manga.
  *
  * Never throws and never reports a failure: the links are an extra, and a
  * page without them is still whole. `pending` means the answer could not be
  * worked out this time, so "no links" is not yet known.
  *
- * @param {{ kind: 'book'|'audiobook'|'game', id: string } | { kind: 'movie'|'tv', tmdbId: number }} subject
- *   A book, audiobook or game by its catalog id; a movie or show by the id TMDB gave for it.
+ * @param {{ kind: 'book'|'audiobook'|'game'|'anime'|'manga', id: string } | { kind: 'movie'|'tv', tmdbId: number }} subject
+ *   A book, audiobook, game, anime or manga by its catalog id; a movie or show by the id TMDB gave for it.
  * @returns {Promise<{ links: AlsoAsLink[], pending: boolean }>}
  *
  * @typedef {import('./mediaCatalog.js').ScreenLink
- *   | { kind: 'book'|'audiobook'|'game', id: string, title: string, year: number|null, coverUrl: string|null,
+ *   | { kind: 'book'|'audiobook'|'game'|'anime'|'manga', id: string, title: string, year: number|null, coverUrl: string|null,
  *       creators: Array<{ name: string, role: string }> }} AlsoAsLink
  */
+const CATALOG_KINDS = new Set(['book', 'audiobook', 'game', 'anime', 'manga']);
+
 export async function loadAlsoAs(subject) {
   const none = { links: [], pending: false };
   if (!MEDIA_CATALOG_ENABLED || !subject) return none;
   // The function is asked by catalog id either way ("book" is its name for
-  // that). `formats` asks for the other format too, and `kinds` for game
-  // links: an app that does not send them (one released before audiobooks, or
-  // before games were linked) never gets a link it cannot draw.
-  const draws = { formats: true, kinds: ['game'] };
-  const alsoAs = subject.kind === 'book' || subject.kind === 'audiobook' || subject.kind === 'game'
+  // that). `formats` asks for the other format too, and `kinds` for game,
+  // anime and manga links: an app that does not send them (one released
+  // before audiobooks, or before those were linked) never gets a link it
+  // cannot draw.
+  const draws = { formats: true, kinds: ['game', 'anime', 'manga'] };
+  const alsoAs = CATALOG_KINDS.has(subject.kind)
     ? (subject.id ? { kind: 'book', id: subject.id, ...draws } : null)
     : ((subject.kind === 'movie' || subject.kind === 'tv') && Number.isInteger(subject.tmdbId) && subject.tmdbId > 0
       ? { kind: subject.kind, tmdbId: subject.tmdbId, ...draws } : null);
@@ -178,7 +184,7 @@ export async function loadAlsoAs(subject) {
  * Count one press of an "Also as" link (`also_as_opened`), from the page of
  * one format to another. Both apps call this as the link opens, so the two
  * count the same action once. Analytics is best-effort: it never throws.
- * @param {string|null|undefined} fromKind The page's own format: 'movie', 'tv', 'book', 'audiobook' or 'game'.
+ * @param {string|null|undefined} fromKind The page's own format: 'movie', 'tv', 'book', 'audiobook', 'game', 'anime' or 'manga'.
  * @param {{ kind?: string }|null|undefined} link The link that was pressed.
  */
 export function reportAlsoAsOpen(fromKind, link) {

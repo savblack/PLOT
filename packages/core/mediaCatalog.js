@@ -879,3 +879,155 @@ export function wikidataGameSources(bindings, name) {
     olids: [...years.keys()].sort((a, b) => years.get(a) - years.get(b)).slice(0, ALSO_AS_MAX),
   };
 }
+
+// ---- "Also as" for anime and manga ----
+
+// What counts as the same story in the other medium. An anime's OVA, special
+// or music video is not the show; a manga's anthology or side story is
+// related differently and never reaches here.
+const ANILIST_ANIME_FORMATS = new Set(['TV', 'MOVIE', 'ONA']);
+const ANILIST_MANGA_FORMATS = new Set(['MANGA', 'NOVEL', 'ONE_SHOT']);
+// AniList marks the link between a manga and its anime ADAPTATION from both sides, or SOURCE on the anime.
+const ANILIST_ADAPTED = new Set(['ADAPTATION', 'SOURCE']);
+
+// A later season is its own AniList entry ("... Season 2", "... 2nd Season",
+// "... Part 2"); TMDB has one entry for the whole show.
+const ANIME_SEASON_SUFFIX = /\s+(?:season \d{1,2}|\d{1,2}(?:st|nd|rd|th) season|part \d{1,2}|cour \d{1,2}|(?:the )?final season)$/;
+const animeKey = (name) => {
+  let out = String(name ?? '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+  for (let i = 0; i < 3 && ANIME_SEASON_SUFFIX.test(out); i++) out = out.replace(ANIME_SEASON_SUFFIX, '');
+  return out.replace(/ /g, '');
+};
+
+/**
+ * Whether two anime share a name once a trailing "Season 2" is ignored: a
+ * later season of the same show. AniList keeps each season as its own entry.
+ * @param {unknown[]} names
+ * @param {unknown[]} others
+ * @returns {boolean}
+ */
+export function sameAnimeName(names, others) {
+  const mine = new Set((Array.isArray(names) ? names : []).map(animeKey).filter(Boolean));
+  return (Array.isArray(others) ? others : []).some((name) => mine.has(animeKey(name)));
+}
+
+/**
+ * One AniList title with the same story in the other medium, from AniList's
+ * own relations: a manga's anime (TV, film or web series), or an anime's
+ * manga or light novel. These are exact relationships AniList records, not
+ * title matches. Hentai is dropped by normalizeAnilistMedia.
+ *
+ * AniList also relates an anime to one-shots and short collections a few of
+ * its episodes drew on. When a manga carries the anime's own name (a trailing
+ * "Season 2" ignored), that is the one the anime is, and only those are kept.
+ *
+ * @param {any} media An AniList Media with `id`, `type`, `title`, `startDate` and `relations.edges[].node` carrying the search fields.
+ * @returns {{ id: number, kind: 'anime'|'manga', names: string[], year: number|null, others: any[] } | null}
+ *   `others` are catalog items (oldest first, at most ALSO_AS_MAX). Null when it is not an anime or manga.
+ */
+export function anilistOtherMedium(media) {
+  const isManga = media?.type === 'MANGA';
+  const id = Number(media?.id);
+  if ((!isManga && media?.type !== 'ANIME') || !Number.isInteger(id) || id < 1) return null;
+  const wanted = isManga ? 'ANIME' : 'MANGA';
+  const formats = isManga ? ANILIST_ANIME_FORMATS : ANILIST_MANGA_FORMATS;
+  const seen = new Set();
+  const others = [];
+  for (const edge of Array.isArray(media?.relations?.edges) ? media.relations.edges : []) {
+    const node = edge?.node;
+    if (node?.type !== wanted || !ANILIST_ADAPTED.has(edge.relationType) || !formats.has(node.format)) continue;
+    const item = normalizeAnilistMedia(node);
+    if (!item || seen.has(item.sourceId)) continue;
+    seen.add(item.sourceId);
+    others.push(item);
+  }
+  others.sort((a, b) => (a.year ?? 9999) - (b.year ?? 9999));
+  const t = media.title ?? {};
+  const names = [t.english, t.romaji, t.native].map(cleanString).filter(Boolean);
+  const mine = new Set(names.map(animeKey).filter(Boolean));
+  const namesakes = isManga ? [] : others.filter((item) => [item.title, ...(item.altTitles ?? [])].some((name) => mine.has(animeKey(name))));
+  return {
+    id,
+    kind: isManga ? 'manga' : 'anime',
+    names,
+    year: yearFrom(media.startDate?.year),
+    others: (namesakes.length ? namesakes : others).slice(0, ALSO_AS_MAX),
+  };
+}
+
+/**
+ * Is TMDB's record for this id the anime AniList describes? Wikidata says
+ * which TMDB title an AniList anime is, and Wikidata is publicly editable, so
+ * the link is kept only when TMDB agrees: one of AniList's names for the
+ * anime (English, romaji or native, a trailing "Season 2" ignored) is TMDB's
+ * title or original title; TMDB files it under Animation when it lists
+ * genres; and the years fit (a show's later seasons may be any year after it
+ * began, one year earlier allowed; a film must be within a year). What comes
+ * back is TMDB's own id, title, year and poster.
+ *
+ * @param {{ kind: 'movie'|'tv', tmdbId: number, names: string[], year: number|null }} claim
+ * @param {any} body TMDB's record for that id.
+ * @returns {{ kind: 'movie'|'tv', tmdbId: number, title: string, year: number|null, posterPath: string|null } | null}
+ */
+export function confirmAnimeOnTmdb(claim, body) {
+  if (!claim || Number(body?.id) !== claim.tmdbId || body.adult) return null;
+  const movie = claim.kind === 'movie';
+  const title = cleanString(movie ? body.title : body.name);
+  if (!title) return null;
+  const theirs = [title, movie ? body.original_title : body.original_name].map(animeKey).filter(Boolean);
+  const ours = (Array.isArray(claim.names) ? claim.names : []).map(animeKey).filter(Boolean);
+  if (!ours.some((name) => theirs.includes(name))) return null;
+  if (Array.isArray(body.genres) && body.genres.length && !body.genres.some((genre) => genre?.id === 16)) return null;
+  const year = yearFrom(String((movie ? body.release_date : body.first_air_date) ?? '').slice(0, 4));
+  if (claim.year != null && year != null && (movie ? Math.abs(claim.year - year) > 1 : claim.year < year - 1)) return null;
+  return { kind: claim.kind, tmdbId: claim.tmdbId, title, year, posterPath: cleanString(body.poster_path) };
+}
+
+/**
+ * Wikidata rows saying which TMDB title each AniList anime is (`anilist`,
+ * `movie`, `tv`, and `own`: "true" when the entry that carries the AniList id
+ * carries the TMDB id itself, rather than the series it is a season of), as
+ * claims to check with confirmAnimeOnTmdb, by AniList id. The entry's own id
+ * comes first.
+ *
+ * @param {any[]} bindings
+ * @returns {Record<string, Array<{ kind: 'movie'|'tv', tmdbId: number }>>}
+ */
+export function wikidataAnimeScreens(bindings) {
+  /** @type {Record<string, Array<{ kind: 'movie'|'tv', tmdbId: number, own: boolean }>>} */
+  const found = {};
+  for (const row of Array.isArray(bindings) ? bindings : []) {
+    const anilist = String(row?.anilist?.value ?? '');
+    if (!/^\d{1,9}$/.test(anilist)) continue;
+    for (const kind of ['tv', 'movie']) {
+      const value = String(row?.[kind]?.value ?? '');
+      if (!/^\d{1,9}$/.test(value) || Number(value) < 1) continue;
+      const list = found[anilist] ??= [];
+      if (list.some((claim) => claim.kind === kind && claim.tmdbId === Number(value))) continue;
+      list.push({ kind, tmdbId: Number(value), own: row?.own?.value === 'true' });
+    }
+  }
+  /** @type {Record<string, Array<{ kind: 'movie'|'tv', tmdbId: number }>>} */
+  const claims = {};
+  for (const [anilist, list] of Object.entries(found)) {
+    claims[anilist] = list.sort((a, b) => Number(b.own) - Number(a.own)).slice(0, 3).map(({ kind, tmdbId }) => ({ kind, tmdbId }));
+  }
+  return claims;
+}
+
+/**
+ * Wikidata rows for the AniList anime a movie or show is (`anilist`), as
+ * AniList ids, lowest (usually the first season) first, at most ALSO_AS_MAX.
+ *
+ * @param {any[]} bindings
+ * @returns {number[]}
+ */
+export function wikidataScreenAnime(bindings) {
+  const ids = new Set();
+  for (const row of Array.isArray(bindings) ? bindings : []) {
+    const value = String(row?.anilist?.value ?? '');
+    if (/^\d{1,9}$/.test(value) && Number(value) > 0) ids.add(Number(value));
+  }
+  return [...ids].sort((a, b) => a - b).slice(0, ALSO_AS_MAX);
+}
+

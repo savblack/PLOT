@@ -239,16 +239,19 @@ test('loadAlsoAs asks for a book or a screen title, and for nothing it cannot na
   const bodies = stubCatalog(client, { data: { links: [{ kind: 'book' }], failed: [] }, error: null });
   assert.deepEqual(await loadAlsoAs({ kind: 'book', id: 'item-1' }), { links: [{ kind: 'book' }], pending: false });
   assert.deepEqual(await loadAlsoAs({ kind: 'movie', tmdbId: 11 }), { links: [{ kind: 'book' }], pending: false });
-  assert.deepEqual(bodies.map(([, body]) => body), [{ alsoAs: { kind: 'book', id: 'item-1', formats: true, kinds: ['game'] } }, { alsoAs: { kind: 'movie', tmdbId: 11, formats: true, kinds: ['game'] } }]);
+  assert.deepEqual(bodies.map(([, body]) => body), [{ alsoAs: { kind: 'book', id: 'item-1', formats: true, kinds: ['game', 'anime', 'manga'] } }, { alsoAs: { kind: 'movie', tmdbId: 11, formats: true, kinds: ['game', 'anime', 'manga'] } }]);
   // An audiobook is asked for by its catalog id, the same way.
   await loadAlsoAs({ kind: 'audiobook', id: 'item-3' });
-  assert.deepEqual(bodies.pop()[1], { alsoAs: { kind: 'book', id: 'item-3', formats: true, kinds: ['game'] } });
+  assert.deepEqual(bodies.pop()[1], { alsoAs: { kind: 'book', id: 'item-3', formats: true, kinds: ['game', 'anime', 'manga'] } });
   // So is a game.
   await loadAlsoAs({ kind: 'game', id: 'item-2' });
-  assert.deepEqual(bodies.pop()[1], { alsoAs: { kind: 'book', id: 'item-2', formats: true, kinds: ['game'] } });
-  // No id, an anime, or nothing at all: there is no link to look for.
+  assert.deepEqual(bodies.pop()[1], { alsoAs: { kind: 'book', id: 'item-2', formats: true, kinds: ['game', 'anime', 'manga'] } });
+  // And an anime or a manga.
+  await loadAlsoAs({ kind: 'manga', id: 'item-4' });
+  assert.deepEqual(bodies.pop()[1], { alsoAs: { kind: 'book', id: 'item-4', formats: true, kinds: ['game', 'anime', 'manga'] } });
+  // No id, a kind with no links, or nothing at all: there is no link to look for.
   assert.deepEqual(await loadAlsoAs({ kind: 'book' }), { links: [], pending: false });
-  assert.deepEqual(await loadAlsoAs({ kind: 'anime', id: 'item-4' }), { links: [], pending: false });
+  assert.deepEqual(await loadAlsoAs({ kind: 'podcast', id: 'item-5' }), { links: [], pending: false });
   assert.deepEqual(await loadAlsoAs({ kind: 'tv', tmdbId: 0 }), { links: [], pending: false });
   assert.deepEqual(await loadAlsoAs(null), { links: [], pending: false });
   assert.equal(bodies.length, 2);

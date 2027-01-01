@@ -42,8 +42,8 @@ import { TextInput } from './TextInput';
 
 const POSTER_W = 132;
 
-/** An "Also as" link: a movie or show TMDB confirmed, or a book, audiobook or game in the catalog. */
-type AlsoAsLink = { kind: 'movie' | 'tv' | 'book' | 'audiobook' | 'game'; title: string; year: number | null; id?: string; tmdbId?: number };
+/** An "Also as" link: a movie or show TMDB confirmed, or a book, audiobook, game, anime or manga in the catalog. */
+type AlsoAsLink = { kind: 'movie' | 'tv' | 'book' | 'audiobook' | 'game' | 'anime' | 'manga'; title: string; year: number | null; id?: string; tmdbId?: number };
 /** A catalog item opens its own page here; a movie or show opens the title. */
 const inCatalog = (link: AlsoAsLink) => alsoAsInCatalog(link);
 

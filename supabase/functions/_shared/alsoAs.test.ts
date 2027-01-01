@@ -29,11 +29,11 @@ const TABLES: Record<string, Record<string, unknown>[]> = {
     { id: LONE_AUDIO_ID, kind: 'audiobook', source: 'hardcover', source_id: '3', title: 'Heard Only', year: 2020, cover_url: null, creators: AUTHOR },
   ],
   media_also_as: [
-    { subject: 'openlibrary:OL1W', links: [SCREEN, GAME_LINK], fetched_at: now, version: 3 },
-    { subject: 'tmdb:movie:11', links: [BOOK_LINK, GAME_LINK], fetched_at: now, version: 3 },
-    { subject: 'igdb:7', links: [BOOK_LINK, SCREEN], fetched_at: now, version: 3 },
+    { subject: 'openlibrary:OL1W', links: [SCREEN, GAME_LINK], fetched_at: now, version: 4 },
+    { subject: 'tmdb:movie:11', links: [BOOK_LINK, GAME_LINK], fetched_at: now, version: 4 },
+    { subject: 'igdb:7', links: [BOOK_LINK, SCREEN], fetched_at: now, version: 4 },
     // A movie with a later show made from the same book.
-    { subject: 'tmdb:movie:13', links: [BOOK_LINK, REMAKE, GAME_LINK], fetched_at: now, version: 3 },
+    { subject: 'tmdb:movie:13', links: [BOOK_LINK, REMAKE, GAME_LINK], fetched_at: now, version: 4 },
     // Stored before other screen versions were looked for, two days ago.
     { subject: 'tmdb:movie:14', links: [BOOK_LINK, GAME_LINK], fetched_at: new Date(Date.now() - 2 * 86_400_000).toISOString(), version: 2 },
     // Stored before games were looked for.
