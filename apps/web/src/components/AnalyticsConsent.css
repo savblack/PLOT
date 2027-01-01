@@ -86,6 +86,25 @@
 
 .undo-toast.analytics-consent-toast { z-index: 1300; padding-right: 1rem; }
 
+/* A sheet, panel or dialog is open (an import step, a title, a confirm, the
+   search palette). Their own buttons sit at the bottom: the whole bottom of
+   the screen on a phone, and the bottom right of a tall dialog on desktop,
+   which is the card's corner. The card steps aside and comes back when it
+   closes. Analytics stays off meanwhile: nothing has been answered. */
+html:has([role="dialog"], [role="alertdialog"]) .analytics-consent { display: none; }
+
+/* Other messages (Undo, Saved) use the same corner and sit under the card, so
+   an Undo could run out unseen. While the card is open they stand above it.
+   --analytics-consent-space is the card's top edge, measured from the bottom. */
+html:has(.analytics-consent) .undo-toast:not(.analytics-consent-toast) {
+  /* Never lower than its usual place: the card's space is 0 while it has
+     stepped aside for a dialog. */
+  bottom: max(
+    calc(var(--bottom-inset) + env(safe-area-inset-bottom, 0px) + 1rem),
+    calc(var(--analytics-consent-space, 0px) + 0.75rem)
+  );
+}
+
 @media (max-width: 767px) {
   .analytics-consent {
     left: 1rem;
@@ -97,12 +116,6 @@
     padding: 14px 16px;
   }
   .analytics-consent-text { gap: 6px; }
-
-  /* A sheet or panel is open (an import step, a title, a confirm). On a phone
-     those fill the bottom of the screen, where their own buttons are, so the
-     card steps aside and comes back when it closes. Analytics stays off
-     meanwhile: nothing has been answered. */
-  html:has([role="dialog"], [role="alertdialog"]) .analytics-consent { display: none; }
 
   /* Sign in, create account, reset password. These screens have no tab bar,
      so the card sits at the foot of the screen, and the page, normally one

@@ -407,9 +407,11 @@ Promise.all([
 import('@plot/core/supabase.js').catch(() => {});
 if (window.location.pathname === '/') import('./pages/RootRoute.jsx').catch(() => {});
 
-// The visitor answered the analytics question on this page. A yes starts
-// everything that was held back; nothing needs stopping on a no, because
-// nothing had started.
+// The visitor's answer changed: the question card, the switch in Settings, or
+// an answer given in another tab or on theplot.tv (lib/analyticsChoice.js
+// reads the cookie again when this tab is looked at). A yes starts everything
+// that was held back. A no after analytics had started stops the running
+// client (_setAnalyticsBlocked in lib/analytics.js).
 onAnalyticsChoice((next) => {
   analyticsChoice = next;
   _setAnalyticsBlocked(!next.enabled);

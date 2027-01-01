@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ANALYTICS_CONSENT } from '../copy/analyticsConsent.js';
-import { analyticsChoiceState, setAnalyticsChoice } from '../lib/analyticsChoice.js';
+import { analyticsChoiceState, onAnalyticsChoice, setAnalyticsChoice } from '../lib/analyticsChoice.js';
 import './AnalyticsConsent.css';
 import './UndoToast.css';
 
@@ -34,6 +34,9 @@ export default function AnalyticsConsent() {
     const id = setTimeout(() => setAnswer(null), TOAST_MS);
     return () => clearTimeout(id);
   }, [answer]);
+
+  // Answered somewhere else (Settings, another tab, theplot.tv): the card goes.
+  useEffect(() => onAnalyticsChoice(state => setOpen(state.needsPrompt)), []);
 
   const card = useRef(null);
   useLayoutEffect(() => {
