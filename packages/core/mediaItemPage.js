@@ -261,6 +261,33 @@ export function alsoAsInCatalog(link) {
   return Boolean(link?.id) && link.kind !== 'movie' && link.kind !== 'tv';
 }
 
+/** How many "Also as" links a page shows before "See all". */
+export const ALSO_AS_SHORT = 5;
+
+/**
+ * Is this "Also as" list long enough to fold? A much-filmed book can have a
+ * dozen links. One link over the short count is shown, not folded: a button
+ * that reveals a single row costs the same space as the row.
+ * @param {ReadonlyArray<unknown>} links
+ * @returns {boolean}
+ */
+export function alsoAsFolds(links) {
+  return (links?.length ?? 0) > ALSO_AS_SHORT + 1;
+}
+
+/**
+ * The "Also as" links to draw: the first few of a long list until the person
+ * asks for all of them. The server already orders them (books, then screen
+ * versions, then games), so the first few are the closest ones.
+ * @template T
+ * @param {ReadonlyArray<T>} links
+ * @param {boolean} all Whether "See all" is open.
+ * @returns {ReadonlyArray<T>}
+ */
+export function alsoAsShown(links, all) {
+  return all || !alsoAsFolds(links) ? links : links.slice(0, ALSO_AS_SHORT);
+}
+
 /**
  * The line under an "Also as" link: its format, then its year when known
  * ("Book · 1965", "TV show · 2011"). The same on every page that shows links.

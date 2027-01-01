@@ -5,7 +5,7 @@ import { reportAlsoAsOpen } from '@plot/core/mediaLibrary.js';
 import { useFreePlan } from '@plot/core/useFreePlan.js';
 import { canTrack, typeGroupFor } from '@plot/core/freeType.js';
 import { isPremiumProfile } from '@plot/core/premium.js';
-import { alsoAsInCatalog, alsoAsLabel, itemFacts, itemNoteState, parseProgressInput, progressInput, progressText, ratingFromTen, ratingToTen } from '@plot/core/mediaItemPage.js';
+import { alsoAsFolds, alsoAsInCatalog, alsoAsLabel, alsoAsShown, itemFacts, itemNoteState, parseProgressInput, progressInput, progressText, ratingFromTen, ratingToTen } from '@plot/core/mediaItemPage.js';
 import { PRIVATE_NOTES } from '@plot/core/copy/privateNotes.js';
 import { MEDIA_STATUSES, statusLabel } from '@plot/core/mediaCatalog.js';
 import { LIBRARY_TAB_PARAM, mediaItemPath } from '@plot/core/navigation.js';
@@ -233,26 +233,41 @@ export function MediaItemDetail({
         />
       )}
 
-      {links.length > 0 && (
-        <section className="media-item-section">
-          <h2 className="media-item-heading">{MEDIA_ITEM.alsoAsHeading}</h2>
-          <ul className="media-item-links">
-            {links.map(link => {
-              // A book, audiobook or game opens its own page here; a movie or show opens the title.
-              const inCatalog = alsoAsInCatalog(link);
-              const body = <><span className="media-item-link-title">{link.title}</span><span className="media-item-meta">{alsoAsLabel(link)}</span></>;
-              return (
-                <li key={`${link.kind}:${link.id ?? link.tmdbId}`}>
-                  {inCatalog
-                    ? <Link className="media-item-link" to={mediaItemPath(link.id)} onClick={() => reportAlsoAsOpen(item.kind, link)}>{body}</Link>
-                    : <button type="button" className="media-item-link" onClick={() => { reportAlsoAsOpen(item.kind, link); onOpenTitle?.(link.tmdbId, link.kind); }}>{body}</button>}
-                </li>
-              );
-            })}
-          </ul>
-        </section>
-      )}
+      {/* Keyed by the item, so "See all" is shut again on the next page. */}
+      {links.length > 0 && <AlsoAs key={item.id} item={item} links={links} onOpenTitle={onOpenTitle} />}
     </article>
+  );
+}
+
+/* The same story in its other formats. A long list (a much-filmed book) shows
+   its first few links, then "See all" (alsoAsShown in core). */
+function AlsoAs({ item, links, onOpenTitle }) {
+  const [all, setAll] = useState(false);
+  return (
+    <section className="media-item-section">
+      <div className="media-item-heading-row">
+        <h2 className="media-item-heading">{MEDIA_ITEM.alsoAsHeading}</h2>
+        {alsoAsFolds(links) && (
+          <button type="button" className="media-item-more" onClick={() => setAll(v => !v)} aria-expanded={all}>
+            {all ? MEDIA_ITEM.alsoAsShowLess : MEDIA_ITEM.alsoAsSeeAll}
+          </button>
+        )}
+      </div>
+      <ul className="media-item-links">
+        {alsoAsShown(links, all).map(link => {
+          // A book, audiobook or game opens its own page here; a movie or show opens the title.
+          const inCatalog = alsoAsInCatalog(link);
+          const body = <><span className="media-item-link-title">{link.title}</span><span className="media-item-meta">{alsoAsLabel(link)}</span></>;
+          return (
+            <li key={`${link.kind}:${link.id ?? link.tmdbId}`}>
+              {inCatalog
+                ? <Link className="media-item-link" to={mediaItemPath(link.id)} onClick={() => reportAlsoAsOpen(item.kind, link)}>{body}</Link>
+                : <button type="button" className="media-item-link" onClick={() => { reportAlsoAsOpen(item.kind, link); onOpenTitle?.(link.tmdbId, link.kind); }}>{body}</button>}
+            </li>
+          );
+        })}
+      </ul>
+    </section>
   );
 }
 
