@@ -79,6 +79,7 @@ const CONTROLS = new Map(Object.entries({
   'mylists-card-action--bookmark': 'icon-only bookmark on a list card',
   'mylists-card-action--favorite': 'icon-only heart on a list card',
   'media-item-link': 'a whole linked-title row on a book or game page',
+  'tb-also-link': 'a whole linked-title row in the movie and show page\'s Also as list',
   'tb-provider--link': 'a where-to-watch provider chip that opens the sign-up link',
   'scroll-top-btn': 'icon-only back-to-top arrow',
 }));
