@@ -18,10 +18,21 @@ in the Sign-In Information fields next to these notes. Leave
 `[password in Sign-In Information]` as it is, or replace it there by hand; never
 commit it.
 
-**Saved in App Store Connect on 30 Dec 2026** for iOS App Version 1.11.0
-(build 21), App Review Information > Notes. The block below is exactly that
-text. In App Store Connect the paragraphs are pasted without the line wrapping
+**Saved in App Store Connect on 1 Jan 2027** for iOS App Version 1.11.0
+(build 25), App Review Information > Notes. The block below is exactly that
+text (3,970 characters; App Store Connect refuses more than 4,000 and its Save
+button silently does nothing). In App Store Connect the paragraphs are pasted without the line wrapping
 used here.
+
+Changed on 1 Jan 2027, when launch moved to a date not yet set:
+
+- The trial paragraph says "For the first 14 days after launch" instead of
+  "From January 1 to 15, 2027". Take it out for a submission more than 14 days
+  after launch.
+- The enhanced-search limit is gone from the PREMIUM paragraph: that feature is
+  off (`DESCRIBE_SEARCH_ENABLED = false`) and has no limit or Go Premium button.
+- New SEARCH paragraph: plain-words matches in Search, read by Apple's
+  on-device model where Apple Intelligence is available (#2233).
 
 What changed from the text saved for 1.4.0 on 2026-12-18:
 
@@ -116,13 +127,12 @@ To see the button, use a device or simulator whose App Store storefront is the
 United States, then open Settings > Plot Premium > See what you get. The same
 sheet opens when a Free account taps a Premium theme under Settings >
 Appearance > Themes. On the United States storefront a "Go Premium" button also
-appears when a Free account reaches the day's limit for enhanced search on the
-Home tab (offered only on iPhones with Apple Intelligence), on the one-time
+appears on the one-time
 question a Free account is asked after its first 14 days, and on a For You pick
 (the For You tab) of a kind the account's free plan does not include, for
 example a book on an account that keeps Movies and TV.
 
-From January 1 to 15, 2027, every existing account, including the demo account,
+For the first 14 days after launch, every existing account, including the demo account,
 has all Premium features unlocked, so themes and limits show no lock. The See
 what you get sheet still shows the price and button.
 
@@ -131,6 +141,11 @@ Film and TV details and artwork come from TMDB under its API terms, with TV
 schedules from TVmaze and ratings from OMDb. Game details come from IGDB, anime
 details from AniList, and book details from Open Library. The app does not play
 video, and it does not sell or deliver books or games.
+
+SEARCH
+A request like "80s horror on Netflix" in Search shows matching titles. With
+Apple Intelligence, Apple's on-device model reads it; other iPhones use
+built-in rules.
 ```
 
 ## Checklist before each submission
