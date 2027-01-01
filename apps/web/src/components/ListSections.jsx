@@ -297,7 +297,7 @@ export function CreateListModal({ lists, onConfirm, onClose, onLimit }) {
   const handleSubmit = async () => {
     if (!name.trim() || isSubmitting) return;
     if (duplicateList) {
-      setError(`"${duplicateList.name}" already exists.`);
+      setError(CUSTOM_LISTS.duplicateName(duplicateList.name));
       return;
     }
 
@@ -972,6 +972,7 @@ export function CustomListSection({ list, visibleItems, count, customLists, type
       {confirmDelete && (
         <ConfirmModal
           title={`Delete "${list.name}"?`}
+          wordmark={false}
           message={allItems.length > 0
             ? `This list has ${allItems.length} title${allItems.length === 1 ? '' : 's'}. This can't be undone.`
             : "This can't be undone."}
@@ -984,6 +985,7 @@ export function CustomListSection({ list, visibleItems, count, customLists, type
       {confirmLeave && (
         <ConfirmModal
           title={COLLABORATIVE_LISTS.leaveTitle(list.name)}
+          wordmark={false}
           message={COLLABORATIVE_LISTS.leaveBody}
           confirmLabel={COLLABORATIVE_LISTS.leave}
           danger

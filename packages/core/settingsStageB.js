@@ -132,12 +132,16 @@ export function billingNote(billing) {
  * A row is left out when there is nothing behind it for this account:
  * - What you track: only for a free account that has chosen what it keeps.
  * - Manage subscription: only with a Stripe subscription to manage.
+ * - See what you get: not for a member, who already has it. An account in its
+ *   14 days is not a member and still sees it, as it still sees Go Premium
+ *   (goPremiumLink.js).
  *
  * @param {object} state
  * @param {string} [state.email]
  * @param {string | null} [state.region]       the profile's region code
  * @param {'light' | 'dark' | 'system'} [state.themeMode]
  * @param {{ name: string, canChange: boolean, changeFrom?: string | null } | null} [state.track]
+ * @param {boolean} [state.isPremium]  a member (billing's isPremium, not the profile badge)
  * @param {boolean} [state.canManage]
  * @param {boolean} [state.billingBusy]
  * @param {string | null} [state.billingNote]  billingNote(): shown under Manage subscription
@@ -147,7 +151,7 @@ export function billingNote(billing) {
  *   (it opens the upgrade sheet). Left out while PERSON_ALERTS_ENABLED is off.
  * @returns {SettingsStageBGroup[]}
  */
-export function settingsStageBGroups({ email = '', region = null, themeMode = 'system', track = null, canManage = false, billingBusy = false, billingNote: note = null, themesHint = false, following = null } = {}) {
+export function settingsStageBGroups({ email = '', region = null, themeMode = 'system', track = null, isPremium = false, canManage = false, billingBusy = false, billingNote: note = null, themesHint = false, following = null } = {}) {
   // themesHint: every theme is open in the 14 days and Themes has not been
   // opened yet (appHints.js themesHintShows), so the row says so.
   const appearance = (only) => ({
@@ -204,7 +208,7 @@ export function settingsStageBGroups({ email = '', region = null, themeMode = 's
       id: 'premium',
       title: C.groups.premium,
       rows: [
-        { id: 'seePremium', kind: 'action', label: C.rows.seePremium, only: 'phone' },
+        !isPremium && { id: 'seePremium', kind: 'action', label: C.rows.seePremium, only: 'phone' },
         canManage && { id: 'manage', kind: 'action', label: billingBusy ? C.opening : C.rows.manage, ...(note ? { note } : {}), disabled: billingBusy, only: 'phone' },
       ],
     },

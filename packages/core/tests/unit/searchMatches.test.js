@@ -123,6 +123,11 @@ test('opened, the results by name are shown and counted with the matches', () =>
   assert.deepEqual(view.counts, { all: 11, movie: 4, tv: 7, anime: 0, book: 0, game: 0 });
 });
 
+test('opened while books and games are still loading by name: those chips stay without a number', () => {
+  const view = searchMatchesView({ placement: 'lead', loading: false, items: fits }, { byName: { ...byName, book: null, game: null }, byNameOpen: true, kindOf: pickKind });
+  assert.deepEqual(view.counts, { all: 11, movie: 4, tv: 7, anime: 0, book: null, game: null });
+});
+
 test('matches still loading first: the results by name stay hidden and the chips show no numbers', () => {
   const view = searchMatchesView({ placement: 'lead', loading: true, items: [] }, { byName, kindOf: pickKind });
   assert.equal(view.byNameHidden, true);

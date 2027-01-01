@@ -396,7 +396,7 @@ export const SETTINGS_VIEW = {
   },
 
   export: {
-    label: 'Export Your Data',
+    label: 'Export your data',
     hint: 'Watchlist, history, lists and more as JSON or CSV',
     preparing: 'Preparing…',
     downloadJson: 'Download .json',

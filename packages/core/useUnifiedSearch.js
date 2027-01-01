@@ -35,7 +35,7 @@ const MIN_TERM_LENGTH = 2;
  *   history, in that priority order); matches lead the list instantly and
  *   the same title is not repeated from TMDB. `onSearched` fires once per
  *   executed search, for analytics; for a place search `scope` is the place.
- * @returns {{ items: import('./search.js').UnifiedSearchItem[], loading: boolean, scope: import('./search.js').SearchScope, term: string, searched: boolean, emptyMode: 'none'|'generic'|'title-guidance' }}
+ * @returns {{ items: import('./search.js').UnifiedSearchItem[], loading: boolean, catalogLoading: boolean, scope: import('./search.js').SearchScope, term: string, searched: boolean, emptyMode: 'none'|'generic'|'title-guidance' }}
  */
 export function useUnifiedSearch(query, { enabled = true, signedIn = false, library = NO_ITEMS, place = 'everywhere', placeRows = NO_ITEMS, onSearched } = {}) {
   const local = place !== 'everywhere';
@@ -137,7 +137,7 @@ export function useUnifiedSearch(query, { enabled = true, signedIn = false, libr
   );
 
   if (local) {
-    return { items, loading: false, searched: !idle, emptyMode: !idle && !own.length ? 'generic' : 'none', scope, term };
+    return { items, loading: false, catalogLoading: false, searched: !idle, emptyMode: !idle && !own.length ? 'generic' : 'none', scope, term };
   }
 
   return {
@@ -145,6 +145,8 @@ export function useUnifiedSearch(query, { enabled = true, signedIn = false, libr
     // Still loading while books and games are on their way, so "no results"
     // is not said a moment before one arrives.
     loading: (!idle && !current) || (catalog.active && catalog.loading),
+    // Books and games alone still on their way: their chips wait for a count.
+    catalogLoading: catalog.active && catalog.loading,
     searched: !!current,
     emptyMode: current && !items.length ? current.emptyMode : 'none',
     scope,

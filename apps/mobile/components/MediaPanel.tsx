@@ -734,7 +734,8 @@ function AddToListSheet({ item, customLists, topLists, onClose }: {
   const handleCreate = async () => {
     const trimmed = name.trim();
     if (!trimmed) return;
-    if (findDuplicateCustomList(lists, trimmed)) { setError('A list with that name already exists.'); return; }
+    const duplicate = findDuplicateCustomList(lists, trimmed);
+    if (duplicate) { setError(CUSTOM_LISTS.duplicateName(duplicate.name)); return; }
     if (!canCreateCustomList(lists.length, premiumExtras)) {
       track(EVENTS.PREMIUM_GATE_HIT, { feature: 'custom_lists' });
       setShowUpgrade(true);

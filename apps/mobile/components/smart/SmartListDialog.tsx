@@ -16,6 +16,7 @@ import { useSmartListPreview } from '@plot/core/useSmartListPreview.js';
 import { useGenreCatalog } from '@plot/core/useGenres.js';
 import { DEFAULT_REGION } from '@plot/core/regions.js';
 import { SMART_LISTS } from '@plot/core/copy/smartLists.js';
+import { CUSTOM_LISTS } from '@plot/core/copy/customLists.js';
 import { COMMON } from '@plot/core/copy/common.js';
 import { useAppData } from '../../contexts/AppDataContext';
 import { useTheme } from '../../contexts/ThemeContext';
@@ -86,7 +87,7 @@ export default function SmartListDialog({
     const saving = asRules(hasServices ? rules : { ...rules, onlyServices: false }) ?? rules;
     if (!canCreate && !editing) { onLocked?.(finalName, saving); return; }
     const duplicate = !editing ? findDuplicateCustomList(lists, finalName) as { name?: string } | null : null;
-    if (duplicate?.name) { setError(`"${duplicate.name}" already exists.`); return; }
+    if (duplicate?.name) { setError(CUSTOM_LISTS.duplicateName(duplicate.name)); return; }
     setSubmitting(true);
     setError('');
     try {

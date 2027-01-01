@@ -114,7 +114,7 @@ export default function SearchStageB() {
     // Never the raw query (PII): length only.
     track(EVENTS.SEARCH_PERFORMED, { mode: scope, query_length: term.length, result_count: resultCount });
   }, []);
-  const { items, loading, searched } = useUnifiedSearch(query, { signedIn: !!userId, library, onSearched });
+  const { items, loading, catalogLoading, searched } = useUnifiedSearch(query, { signedIn: !!userId, library, onSearched });
   const recent = useRecentSearches(userId, query, searched && !loading, setQuery, AsyncStorage);
   const typing = query.trim().length > 0;
   const trending = useSearchTrending(tmdb, kind, { enabled: !typing });
@@ -124,7 +124,8 @@ export default function SearchStageB() {
     isWatching: (id: number) => watching.isWatching(id),
     isWatched: (id: number, type: string) => history.isWatched(id, type),
   }), [items, watchlist, watching, history]);
-  const counts: Record<Chip, number> = useMemo(() => countSearchKinds(rows), [rows]);
+  // Books and Games are null while the catalog is still answering: no number, not a 0.
+  const counts: Record<Chip, number | null> = useMemo(() => countSearchKinds(rows, { catalogLoading }), [rows, catalogLoading]);
   const shown = useMemo(() => filterSearchRows(rows, kind), [rows, kind]);
 
   // Whether the phone's own model (Apple Intelligence) can read the sentence.
@@ -160,8 +161,8 @@ export default function SearchStageB() {
     matches && { placement: matches.placement, loading: matches.loading, items: matches.items },
     { byName: counts, byNameOpen: byNameFor === typed, kindOf: pickKind },
   );
-  const chipCounts = view.counts as Record<Chip, number> | null;
-  const byNameLink = view.matchesFirst && counts.all > 0;
+  const chipCounts = view.counts as Record<Chip, number | null> | null;
+  const byNameLink = view.matchesFirst && (counts.all ?? 0) > 0;
 
   const textFor = (row: SearchRow): RowText => {
     const data = row.item;
@@ -302,7 +303,7 @@ export default function SearchStageB() {
               accessibilityState={{ selected: on }}
             >
               <Text style={[styles.chipText, showCounts && styles.chipTextSmall, on && styles.chipTextOn]} numberOfLines={1}>
-                {showCounts && chipCounts ? S.kindCount(CHIP_LABELS[id], chipCounts[id]) : CHIP_LABELS[id]}
+                {showCounts && chipCounts && chipCounts[id] != null ? S.kindCount(CHIP_LABELS[id], chipCounts[id]) : CHIP_LABELS[id]}
               </Text>
             </TouchableOpacity>
           );
@@ -420,7 +421,7 @@ export default function SearchStageB() {
             <Text style={styles.noteText} accessibilityLiveRegion="polite">{S.loading}</Text>
           ) : (
             <View style={styles.empty} accessibilityLiveRegion="polite">
-              <Text style={styles.emptyTitle}>{counts.all > 0 ? S.noneOfKind : S.noResults}</Text>
+              <Text style={styles.emptyTitle}>{(counts.all ?? 0) > 0 ? S.noneOfKind : S.noResults}</Text>
               {counts.all === 0 ? <Text style={styles.emptyBody}>{S.noResultsBody}</Text> : null}
             </View>
           )}

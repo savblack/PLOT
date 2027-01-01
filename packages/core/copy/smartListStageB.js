@@ -6,6 +6,7 @@
 import { APP_SHELL } from './appShell.js';
 import { COLLABORATIVE_LISTS } from './collaborativeLists.js';
 import { COMMON } from './common.js';
+import { CUSTOM_LISTS } from './customLists.js';
 import { FOR_YOU } from './forYou.js';
 import { LIBRARY_STAGE_B } from './libraryStageB.js';
 import { SMART_LISTS } from './smartLists.js';
@@ -50,6 +51,5 @@ export const SMART_LIST_STAGE_B = {
   create: COLLABORATIVE_LISTS.create.create,
   creating: SMART_LISTS.creating,
   couldNotSave: SMART_LISTS.couldNotSave,
-  /** @param {string} name */
-  duplicate: (name) => `"${name}" already exists.`,
+  duplicate: CUSTOM_LISTS.duplicateName,
 };

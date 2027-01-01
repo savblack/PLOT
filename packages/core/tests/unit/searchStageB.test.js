@@ -71,6 +71,13 @@ test('Books and Games are chips, and catalog results count under them (audiobook
   assert.equal(rows[2].kind, null);
 });
 
+test('while books and games are still loading, their chips have no count instead of 0', () => {
+  const rows = searchRows([title(-1), title(-3, { media_type: 'tv', genre_ids: [16], original_language: 'ja' })], none);
+  assert.deepEqual(countSearchKinds(rows, { catalogLoading: true }), { all: 2, movie: 1, tv: 0, anime: 1, book: null, game: null });
+  // Once the catalog answers, a kind with nothing found is a real 0.
+  assert.deepEqual(countSearchKinds(rows, { catalogLoading: false }), { all: 2, movie: 1, tv: 0, anime: 1, book: 0, game: 0 });
+});
+
 test('an address can open Search on a chip; anything unknown is All', () => {
   assert.equal(searchKindFromParam('book'), 'book');
   assert.equal(searchKindFromParam('game'), 'game');

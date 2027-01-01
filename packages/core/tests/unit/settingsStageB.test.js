@@ -12,7 +12,7 @@ const rowsOf = (groups, id) => groups.find(group => group.id === id)?.rows.map(r
 
 test('the sections keep the live Settings ids, so old links still land', () => {
   assert.deepEqual(SETTINGS_STAGE_B_SECTIONS.map(section => section.id), Object.keys(SETTINGS_VIEW.page.sections));
-  assert.deepEqual(SETTINGS_STAGE_B_SECTIONS.map(section => section.label), ['Account', 'Preferences', 'Your data', 'Plot Premium', 'Privacy', 'Help']);
+  assert.deepEqual(SETTINGS_STAGE_B_SECTIONS.map(section => section.label), ['Account', 'Viewing', 'Your data', 'Plot Premium', 'Privacy', 'Help']);
   assert.equal(settingsStageBSection('billing'), 'billing');
   assert.equal(settingsStageBSection('nope'), 'account');
   assert.equal(settingsStageBSection(null), 'account');
@@ -85,6 +85,15 @@ test('each width draws its own frame', () => {
     ['more', ['more-viewing', 'more-billing', 'more-privacy', 'more-help']],
     ['danger', ['deleteAccount']],
   ]);
+});
+
+test('a member is not offered See what you get; anyone else, including the 14 days, is', () => {
+  assert.deepEqual(rowsOf(settingsStageBGroups({ isPremium: true, canManage: true }), 'premium'), ['manage']);
+  // A member with nothing to manage in Stripe: the card has no rows, so it goes.
+  assert.equal(settingsStageBGroups({ isPremium: true }).some(group => group.id === 'premium'), false);
+  // The rest of Premium's section stays reachable from the "more" rows.
+  assert.ok(rowsOf(settingsStageBGroups({ isPremium: true }), 'more').includes('more-billing'));
+  assert.deepEqual(rowsOf(settingsStageBGroups({ isPremium: false }), 'premium'), ['seePremium']);
 });
 
 test('a row with nothing behind it is left out', () => {
