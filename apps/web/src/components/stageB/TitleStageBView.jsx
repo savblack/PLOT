@@ -337,6 +337,25 @@ function Episodes({ episodes }) {
   );
 }
 
+/* The same story in another format (a book, an audiobook, a game). Shown only when there is one. */
+function AlsoAs({ alsoAs }) {
+  return (
+    <section className="tb-section tb-also" aria-labelledby="tb-also-title">
+      <h2 id="tb-also-title" className="tb-h2">{T.alsoAs}</h2>
+      <ul className="tb-also-list">
+        {alsoAs.links.map(link => (
+          <li key={link.key}>
+            <button type="button" className="tb-also-link" onClick={() => alsoAs.onOpen(link)}>
+              <span className="tb-also-title">{link.title}</span>
+              <span className="tb-also-meta">{link.label}</span>
+            </button>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 function Similar({ similar }) {
   const [all, setAll] = useState(false);
   const shown = all ? similar.items : similar.items.slice(0, SIMILAR_COUNT);
@@ -469,11 +488,12 @@ export function TitleReviewDialog({ review, saving = false, error = '', onSave, 
  *     items: Array<{ id: number, media_type: string, title: string, year: string, kind: string, poster: string | null }>,
  *     isSaved: (item: any) => boolean, canSave: boolean, onOpen: (item: any) => void, onToggleSave: (item: any) => void,
  *   },
+ *   alsoAs?: null | { links: Array<{ key: string, title: string, label: string }>, onOpen: (link: any) => void },
  *   alerts?: import('react').ReactNode,
  *   pageRef?: import('react').Ref<HTMLDivElement>,
  * }} props  `episodes` is null for a movie. `status.writing` is titleWritingBoxes' answer (null signed out: no boxes); `status.publicProfile` picks who the review is visible to. `alerts` is the alert cards under the episodes (TitleStageB.jsx).
  */
-export default function TitleStageBView({ state, closing = false, onBack, onRetry, title, share = null, menu = [], favorite = null, status, details = [], cast = [], people = null, watch, episodes = null, similar, alerts = null, trailer = null, pageRef }) {
+export default function TitleStageBView({ state, closing = false, onBack, onRetry, title, share = null, menu = [], favorite = null, status, details = [], cast = [], people = null, watch, episodes = null, similar, alsoAs = null, alerts = null, trailer = null, pageRef }) {
   const ready = state === 'ready' && title;
   return (
     <div ref={pageRef} className={`tb-page${closing ? ' is-closing' : ''}`} role="region" aria-label={ready ? title.name : T.loading} tabIndex={-1}>
@@ -536,6 +556,7 @@ export default function TitleStageBView({ state, closing = false, onBack, onRetr
           </div>
           <aside className="tb-right">
             <WhereToWatch watch={watch} />
+            {alsoAs?.links.length > 0 && <AlsoAs alsoAs={alsoAs} />}
             {similar.items.length > 0 && <Similar similar={similar} />}
           </aside>
         </div>

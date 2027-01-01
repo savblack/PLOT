@@ -130,32 +130,38 @@ export async function loadCatalogItem(id) {
 /**
  * "Also as" for one title: the movies and shows made from a book, the books
  * behind a movie or show, and a book's audiobook (or an audiobook's book) when
- * the catalog holds both. Worked out by the catalog-search function
- * (Wikidata's "based on" links, each confirmed with TMDB or Open Library; the
- * other format by title and author) and stored there, so asking again is cheap.
+ * the catalog holds both. An audiobook also gets its book's movies and shows,
+ * and a movie or show the audiobooks of its books. Games are linked both
+ * ways: a game to what it is based on and what was made from it, and a book,
+ * movie or show to its games. Worked out by the catalog-search function
+ * (Wikidata's "based on" links, each confirmed with TMDB, IGDB or Open
+ * Library; the other format by title and author) and stored there, so asking
+ * again is cheap. Anime and manga have no links yet.
  *
  * Never throws and never reports a failure: the links are an extra, and a
  * page without them is still whole. `pending` means the answer could not be
  * worked out this time, so "no links" is not yet known.
  *
- * @param {{ kind: 'book'|'audiobook', id: string } | { kind: 'movie'|'tv', tmdbId: number }} subject
- *   A book or audiobook by its catalog id; a movie or show by the id TMDB gave for it.
+ * @param {{ kind: 'book'|'audiobook'|'game', id: string } | { kind: 'movie'|'tv', tmdbId: number }} subject
+ *   A book, audiobook or game by its catalog id; a movie or show by the id TMDB gave for it.
  * @returns {Promise<{ links: AlsoAsLink[], pending: boolean }>}
  *
  * @typedef {import('./mediaCatalog.js').ScreenLink
- *   | { kind: 'book'|'audiobook', id: string, title: string, year: number|null, coverUrl: string|null,
+ *   | { kind: 'book'|'audiobook'|'game', id: string, title: string, year: number|null, coverUrl: string|null,
  *       creators: Array<{ name: string, role: string }> }} AlsoAsLink
  */
 export async function loadAlsoAs(subject) {
   const none = { links: [], pending: false };
   if (!MEDIA_CATALOG_ENABLED || !subject) return none;
   // The function is asked by catalog id either way ("book" is its name for
-  // that). `formats` asks for the other format too: an app that does not send
-  // it (one released before audiobooks) never gets a link it cannot draw.
-  const alsoAs = subject.kind === 'book' || subject.kind === 'audiobook'
-    ? (subject.id ? { kind: 'book', id: subject.id, formats: true } : null)
+  // that). `formats` asks for the other format too, and `kinds` for game
+  // links: an app that does not send them (one released before audiobooks, or
+  // before games were linked) never gets a link it cannot draw.
+  const draws = { formats: true, kinds: ['game'] };
+  const alsoAs = subject.kind === 'book' || subject.kind === 'audiobook' || subject.kind === 'game'
+    ? (subject.id ? { kind: 'book', id: subject.id, ...draws } : null)
     : ((subject.kind === 'movie' || subject.kind === 'tv') && Number.isInteger(subject.tmdbId) && subject.tmdbId > 0
-      ? { kind: subject.kind, tmdbId: subject.tmdbId } : null);
+      ? { kind: subject.kind, tmdbId: subject.tmdbId, ...draws } : null);
   if (!alsoAs) return none;
   try {
     const { data, error } = await supabase.functions.invoke('catalog-search', { body: { alsoAs } });
@@ -165,6 +171,18 @@ export async function loadAlsoAs(subject) {
   } catch {
     return { links: [], pending: true };
   }
+}
+
+/**
+ * Count one press of an "Also as" link (`also_as_opened`), from the page of
+ * one format to another. Both apps call this as the link opens, so the two
+ * count the same action once. Analytics is best-effort: it never throws.
+ * @param {string|null|undefined} fromKind The page's own format: 'movie', 'tv', 'book', 'audiobook' or 'game'.
+ * @param {{ kind?: string }|null|undefined} link The link that was pressed.
+ */
+export function reportAlsoAsOpen(fromKind, link) {
+  if (!fromKind || !link?.kind) return;
+  try { getConfig().onAlsoAsOpen?.({ from_kind: fromKind, to_kind: link.kind }); } catch { /* never block a link over analytics */ }
 }
 
 /**

@@ -93,6 +93,8 @@
  * @property {(payload: { change: string, source: string, kind?: string, status?: string }) => void} [onMediaItemUpdate]
  *   Analytics seam — fired once when a book, audiobook or game is saved to the
  *   library for the first time (not when its status changes later).
+ * @property {(payload: { from_kind: string, to_kind: string }) => void} [onAlsoAsOpen]
+ *   Analytics seam — fired once when a person presses an "Also as" link.
  * @property {(payload: { hint: string, platform: 'web' | 'ios' }) => void} [onAppHintUsed]
  *   Analytics seam — fired once a Home hint's action has worked (appHints.js
  *   reportHintUsed): the screen it opens opened, or its save succeeded. No
@@ -211,6 +213,7 @@ const defaults = {
   onActionFailed: undefined,
   onMediaItemSave: undefined,
   onMediaItemUpdate: undefined,
+  onAlsoAsOpen: undefined,
   onFreeTypeChosen: undefined,
   onLoadFailed: undefined,
   onReview: undefined,

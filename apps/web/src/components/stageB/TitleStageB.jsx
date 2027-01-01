@@ -16,6 +16,10 @@ import { showStreamingArrivalAsk } from '@plot/core/useStreamingAlerts.js';
 import { useEpisodeWatches } from '@plot/core/useEpisodeWatches.js';
 import { getLastSeasonNumber, isSeriesComplete } from '@plot/core/watchingProgress.js';
 import { pickKind } from '@plot/core/onboardingPick5.js';
+import { useAlsoAs } from '@plot/core/useAlsoAs.js';
+import { reportAlsoAsOpen } from '@plot/core/mediaLibrary.js';
+import { alsoAsInCatalog, alsoAsLabel } from '@plot/core/mediaItemPage.js';
+import { mediaItemPath } from '@plot/core/navigation.js';
 import { nextRating } from '@plot/core/ratings.js';
 import { clearUndo } from '@plot/core/undo.js';
 import { localDateStr } from '@plot/core/date.js';
@@ -113,7 +117,7 @@ function useSeasonEpisodes(tvId, season) {
   return { episodes: current ? loaded.episodes : [], loading: season != null && !current, failed: current && loaded.failed };
 }
 
-export default function TitleStageB({ itemId, itemType, initialListOpen = false, closing, onClose }) {
+export default function TitleStageB({ itemId, itemType, initialListOpen = false, closing, onClose, onBrowse }) {
   const { watchlist, watching, history, favorites, customLists, user, profile, openPanel, screenReadOnly, privateNotes } = useApp();
   const { shareTitle, copied } = useShareTitle();
   const follow = useFollowPerson();
@@ -293,6 +297,10 @@ export default function TitleStageB({ itemId, itemType, initialListOpen = false,
   // The "Sign up for <service>" step a chip with a sign-up link opens: { link, offer }.
   const [signup, setSignup] = useState(null);
 
+  // ── Also as: the books this was made from, their audiobooks, and its games ──
+  const alsoAsLinks = useAlsoAs(itemType, itemId, { signedIn: Boolean(user) });
+  const alsoAs = useMemo(() => alsoAsLinks.filter(alsoAsInCatalog).map(link => ({ ...link, key: `${link.kind}:${link.id}`, label: alsoAsLabel(link) })), [alsoAsLinks]);
+
   // ── More like this ──
   const similar = useMemo(() => recommendationsFromDetails(details).map(rec => {
     const type = rec.media_type === 'tv' ? 'tv' : 'movie';
@@ -432,6 +440,11 @@ export default function TitleStageB({ itemId, itemType, initialListOpen = false,
             </>
           )
         )}
+        alsoAs={{
+          links: alsoAs,
+          // A book's or game's page is a page of its own: leave this one for it (App.jsx handleBrowse).
+          onOpen: (link) => { reportAlsoAsOpen(itemType, link); onBrowse?.(mediaItemPath(link.id)); },
+        }}
         similar={{
           items: similar,
           isSaved: (rec) => watchlist.isInList(rec.id),

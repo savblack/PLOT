@@ -217,6 +217,81 @@ test('confirmTmdbLink reads a show by its name and first air date', () => {
   assert.equal(confirmTmdbLink(claim, { id: 22, title: 'A Test Show', release_date: '2011-04-17' }), null);
 });
 
+// Made-up games: no slug, name or id here is a real one.
+const v = (value) => ({ value });
+
+test('wikidataGameClaims reads slugs with their names, newest first, and drops what cannot be checked', async () => {
+  const { wikidataGameClaims } = await import('../../mediaCatalog.js');
+  const rows = [
+    { igdb: v('a-test-game'), title: v('A Test Game'), aliases: v('Test Game One|ATG'), first: v('2001-11-16T00:00:00Z') },
+    { igdb: v('a-test-game'), title: v('A Test Game (again)') },
+    { igdb: v('later-game--1'), title: v('Later Game'), aliases: v(''), first: v('2023-02-10T00:00:00Z') },
+    // Not a slug IGDB writes, and so never put in a query.
+    { igdb: v('bad"; fields *;'), title: v('Injected') },
+    { igdb: v('Capital-Letters'), title: v('Capitals') },
+    // No name: nothing to check IGDB's answer against.
+    { igdb: v('nameless-game') },
+    {},
+  ];
+  assert.deepEqual(wikidataGameClaims(rows), [
+    { slug: 'later-game--1', titles: ['Later Game'], year: 2023 },
+    { slug: 'a-test-game', titles: ['A Test Game', 'Test Game One', 'ATG'], year: 2001 },
+  ]);
+  // A row the caller refuses never counts.
+  assert.deepEqual(wikidataGameClaims(rows, (row) => row.igdb.value !== 'a-test-game').map((c) => c.slug), ['later-game--1']);
+  assert.deepEqual(wikidataGameClaims(null), []);
+  const many = Array.from({ length: ALSO_AS_MAX + 4 }, (_, i) => ({ igdb: v(`game-${i}`), title: v(`Game ${i}`) }));
+  assert.equal(wikidataGameClaims(many).length, ALSO_AS_MAX);
+});
+
+test('confirmIgdbLink keeps a game only when IGDB calls it by a name Wikidata gave', async () => {
+  const { confirmIgdbLink } = await import('../../mediaCatalog.js');
+  const claim = { slug: 'a-test-game', titles: ['A Test Game', 'Test Game One'], year: 2001 };
+  const game = { id: 7, slug: 'a-test-game', name: 'A Test Game', first_release_date: Date.UTC(2001, 10, 16) / 1000 };
+  const kept = confirmIgdbLink(claim, game);
+  assert.deepEqual({ kind: kept.kind, source: kept.source, sourceId: kept.sourceId, title: kept.title, year: kept.year },
+    { kind: 'game', source: 'igdb', sourceId: '7', title: 'A Test Game', year: 2001 });
+  // An alias counts, punctuation and case aside; a year out is the same release.
+  assert.ok(confirmIgdbLink(claim, { ...game, name: 'test game: ONE', first_release_date: Date.UTC(2002, 0, 5) / 1000 }));
+  // A missing year on either side does not rule it out.
+  assert.ok(confirmIgdbLink({ ...claim, year: null }, game));
+  assert.ok(confirmIgdbLink(claim, { ...game, first_release_date: undefined }));
+  // Another name, another slug, a remake a decade on, or no answer at all.
+  assert.equal(confirmIgdbLink(claim, { ...game, name: 'Something Else' }), null);
+  assert.equal(confirmIgdbLink(claim, { ...game, slug: 'a-test-game--1' }), null);
+  assert.equal(confirmIgdbLink(claim, { ...game, first_release_date: Date.UTC(2015, 0, 1) / 1000 }), null);
+  assert.equal(confirmIgdbLink(claim, undefined), null);
+  assert.equal(confirmIgdbLink(null, game), null);
+});
+
+test('wikidataRowIsTmdbTitle accepts a row only when its subject is the title TMDB has', async () => {
+  const { wikidataRowIsTmdbTitle } = await import('../../mediaCatalog.js');
+  const body = { id: 11, title: 'A Test Movie', release_date: '1977-11-27' };
+  assert.equal(wikidataRowIsTmdbTitle({ subject: v('A Test Movie'), released: v('1977-05-25T00:00:00Z') }, 'movie', 11, body), true);
+  assert.equal(wikidataRowIsTmdbTitle({ subject: v('Another Movie'), released: v('1977-05-25T00:00:00Z') }, 'movie', 11, body), false);
+  assert.equal(wikidataRowIsTmdbTitle({ subject: v('A Test Movie') }, 'movie', 11, null), false);
+});
+
+test('wikidataGameSources reads a game\'s books and screen titles only from the entry IGDB names', async () => {
+  const { wikidataGameSources } = await import('../../mediaCatalog.js');
+  const entry = { gameTitle: v('A Test Game 3'), gameAliases: v('Test Game III|TG3') };
+  const rows = [
+    { ...entry, title: v('Second Book'), olid: v('OL2W'), first: v('1995-01-01T00:00:00Z') },
+    { ...entry, title: v('First Book'), olid: v('OL1W'), first: v('1993-01-01T00:00:00Z') },
+    { ...entry, title: v('A Test Show'), tv: v('22'), first: v('2019-12-20T00:00:00Z') },
+    // An edition or an author is not a work.
+    { ...entry, title: v('An Edition'), olid: v('OL9M') },
+    // Another entry carrying the same slug under another name: not this game.
+    { gameTitle: v('Unrelated Game'), title: v('Planted Book'), olid: v('OL666W') },
+  ];
+  assert.deepEqual(wikidataGameSources(rows, 'Test Game III'), {
+    screens: [{ kind: 'tv', tmdbId: 22, title: 'A Test Show', year: 2019 }],
+    olids: ['OL1W', 'OL2W'],
+  });
+  assert.deepEqual(wikidataGameSources(rows, 'Some Other Name'), { screens: [], olids: [] });
+  assert.deepEqual(wikidataGameSources(rows, ''), { screens: [], olids: [] });
+});
+
 test('bookGenres keeps real genres and drops library catalog headings', async () => {
   const { bookGenres, BOOK_GENRE_MAX } = await import('../../mediaCatalog.js');
   assert.deepEqual(

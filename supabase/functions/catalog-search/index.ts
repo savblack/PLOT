@@ -21,8 +21,8 @@
  *    kept for DETAIL_TTL_DAYS; an item fetched recently is returned as stored,
  *    with no provider request and nothing counted against the allowance.
  *
- * POST { alsoAs: { kind: 'book', id: string, formats?: true } }   (a catalog item's id: a book or an audiobook)
- * POST { alsoAs: { kind: 'movie'|'tv', tmdbId: number } }     (an id TMDB gave the app)
+ * POST { alsoAs: { kind: 'book', id: string, formats?: true, kinds?: ['game'] } }   (a catalog item's id: a book, an audiobook or a game)
+ * POST { alsoAs: { kind: 'movie'|'tv', tmdbId: number, formats?: true, kinds?: ['game'] } }     (an id TMDB gave the app)
  * -> { links: [...], failed: string[] }
  *    For a book: the movies and shows made from it, each
  *    { kind, tmdbId, title, year, posterPath } as TMDB returned them. With
@@ -419,7 +419,7 @@ Deno.serve(async (req) => {
   };
   if (detailId) return itemDetail(admin, detailId, admit, origin);
   if (linksFor) {
-    const { notFound, ...answer } = await alsoAs(admin, linksFor, admit);
+    const { notFound, ...answer } = await alsoAs(admin, linksFor, admit, { igdb: igdbForPicks() });
     return notFound ? json({ error: 'Not found' }, origin, 404) : json(answer, origin);
   }
   if (picksFor) return json(await collectPicks(picksFor, picksSources(admin, admit, igdbForPicks())), origin);

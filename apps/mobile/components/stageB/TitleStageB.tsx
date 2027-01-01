@@ -38,6 +38,9 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter, type Href } from 'expo-router';
 import { tmdb, getTmdbRegion } from '@plot/core/tmdb.js';
 import { recommendationsFromDetails } from '@plot/core/media.js';
+import { useAlsoAs } from '@plot/core/useAlsoAs.js';
+import { reportAlsoAsOpen } from '@plot/core/mediaLibrary.js';
+import { alsoAsInCatalog, alsoAsLabel } from '@plot/core/mediaItemPage.js';
 import { markMediaAsWatched, moveSavedShowToWatching } from '@plot/core/mediaStatus.js';
 import { offersFromTmdb, networksFromDetails, regionDisplayName } from '@plot/core/availability.js';
 import { signupLinkFor, signupLinkClickProps, type SignupLink } from '@plot/core/signupLinks.js';
@@ -92,7 +95,7 @@ import UpgradeSheet from '../UpgradeSheet';
 import ArtworkSheetStageB from './ArtworkSheetStageB';
 import { useFollowPerson } from '../people/useFollowPerson';
 import {
-  CastRow, DetailsTable, Episodes, Hero, Similar, Status, Trailer, WhereToWatch, makeTitleStyles,
+  AlsoAs, CastRow, DetailsTable, Episodes, Hero, Similar, Status, Trailer, WhereToWatch, makeTitleStyles,
   type SimilarItem, type Styles,
 } from './TitleStageBView';
 
@@ -462,6 +465,9 @@ function TitlePage({ itemId, itemType, onClose, styles }: Props & { styles: Styl
     const type: MediaType = rec.media_type === 'tv' ? 'tv' : 'movie';
     return [`${type}-${rec.id}`, { ...rec, media_type: type, title: rec.title || rec.name || '' }] as const;
   })), [details]);
+  // Also as: the books this was made from, their audiobooks, and its games.
+  const alsoAsLinks = useAlsoAs(itemType, itemId, { signedIn: Boolean(userId) }) as Array<{ kind: string; id: string; title: string; year: number | null }>;
+  const alsoAs = useMemo(() => alsoAsLinks.filter(alsoAsInCatalog).map(link => ({ ...link, key: `${link.kind}:${link.id}`, label: alsoAsLabel(link) })), [alsoAsLinks]);
   const similar: SimilarItem[] = [...recommendations.values()].map(rec => ({
     id: rec.id,
     media_type: rec.media_type,
@@ -650,6 +656,14 @@ function TitlePage({ itemId, itemType, onClose, styles }: Props & { styles: Styl
             {trailerKey ? <Trailer videoKey={trailerKey} backdrop={backdropUrl(backdropPath, 'w780')} styles={styles} colors={colors} /> : null}
             <CastRow cast={titleCast(details)} styles={styles} people={detailPeople} />
             {detailRows.length > 0 ? <DetailsTable rows={detailRows} styles={styles} people={detailPeople} /> : null}
+            {alsoAs.length > 0 ? (
+              <AlsoAs
+                links={alsoAs}
+                // A book's or game's page is a screen of its own: close this one and go to it.
+                onOpen={(link) => { reportAlsoAsOpen(itemType, link); onClose(); router.push({ pathname: '/(app)/media/[id]', params: { id: link.id } } as unknown as Href); }}
+                styles={styles}
+              />
+            ) : null}
             {similar.length > 0 ? (
               <Similar
                 similar={{

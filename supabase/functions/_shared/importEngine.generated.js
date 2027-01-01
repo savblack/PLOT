@@ -36,6 +36,7 @@ var defaults = {
   onActionFailed: void 0,
   onMediaItemSave: void 0,
   onMediaItemUpdate: void 0,
+  onAlsoAsOpen: void 0,
   onFreeTypeChosen: void 0,
   onLoadFailed: void 0,
   onReview: void 0,

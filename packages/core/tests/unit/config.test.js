@@ -39,6 +39,7 @@ test('getConfig starts with the documented defaults', () => {
     onLoadFailed: undefined,
     onMediaItemSave: undefined,
     onMediaItemUpdate: undefined,
+    onAlsoAsOpen: undefined,
     onFreeTypeChosen: undefined,
     onReview: undefined,
     onPrivateNote: undefined,

@@ -27,6 +27,20 @@
  * source, so it is worked out on every open and never stored: an audiobook
  * somebody searches for tomorrow is linked tomorrow.
  *
+ * `formats` also carries the links across that pair. An audiobook comes from
+ * Hardcover, which Wikidata cannot be asked about, so it gets the movies and
+ * shows of the book it was matched to. A movie or show gets, after each of
+ * its books, that book's audiobook.
+ *
+ * Games work the same way (`kinds: ['game']` on the request, so an app that
+ * cannot draw a game link never gets one). Wikidata records a game's IGDB
+ * page by its slug. A game Wikidata links to a book, movie or show is only
+ * ever used to ask IGDB for that slug, and is kept when IGDB's own name for
+ * the game is one Wikidata gave (confirmIgdbLink); what is stored is IGDB's.
+ * The other way round, a game's page asks IGDB for its slug, and the
+ * Wikidata entry carrying it counts only when it has IGDB's name
+ * (wikidataGameSources). Only "based on" counts: sharing a franchise does not.
+ *
  * Answers are kept in media_also_as (20261206130000) for ALSO_AS_TTL_DAYS,
  * "no links" included, so a title is looked up once however often it is
  * opened. Only a lookup that reaches Wikidata is counted against the caller's
@@ -35,30 +49,55 @@
 import { reportError } from './posthogLog.ts';
 import { adultTitleReason, tmdbKeywordNames } from './adultTitles.js';
 import { cacheItems, type Item, lookupWorks, OPENLIBRARY_WORK_ID, userAgent } from './catalogBooks.ts';
-// @ts-ignore generated JS bundle, no types
-import { confirmTmdbLink, sameWorkOtherFormat, wikidataBookWorks, wikidataScreenClaims } from './mediaCatalog.generated.js';
+import {
+  confirmIgdbLink, confirmTmdbLink, IGDB_SLUG, sameWorkOtherFormat, wikidataBookWorks, wikidataGameClaims,
+  wikidataGameSources, wikidataRowIsTmdbTitle, wikidataScreenClaims,
+  // @ts-ignore generated JS bundle, no types
+} from './mediaCatalog.generated.js';
 
 const ALSO_AS_TTL_DAYS = 30;
+// What a stored answer holds. 2 added games (20261231100000): an answer
+// stored before that is worked out again, or it would lack them for a month.
+const ALSO_AS_VERSION = 2;
+// An answer below that version (stored before games, or worked out while IGDB
+// could not be asked) is kept this long, then tried again for its games.
+const OLDER_ANSWER_TTL_DAYS = 1;
 const TIMEOUT_MS = 8000;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export type AlsoAsSubject =
-  | { kind: 'movie' | 'tv'; tmdbId: number }
-  // `book` means "a catalog item, by its id": a book or an audiobook.
-  | { kind: 'book'; id: string; formats?: boolean };
+  | { kind: 'movie' | 'tv'; tmdbId: number; formats?: boolean; games?: boolean }
+  // `book` means "a catalog item, by its id": a book, an audiobook or a game.
+  | { kind: 'book'; id: string; formats?: boolean; games?: boolean };
+
+/**
+ * IGDB as this module asks it (catalog-search's igdbForPicks), or null when
+ * it is not set up: then no game is linked, and a game has no links.
+ */
+// deno-lint-ignore no-explicit-any
+export type Igdb = { ask: (query: string) => Promise<any[]>; fields: string; gamesOnly: string } | null;
+
+/** The sources a lookup may ask. `tmdbKey` is the function secret TMDB_API_KEY unless given (tests give one). */
+export type AlsoAsSources = { igdb?: Igdb; tmdbKey?: string };
 
 /** The request's `alsoAs` value as a subject, or null when it is not one. */
 export function readAlsoAsSubject(raw: unknown): AlsoAsSubject | null {
   // deno-lint-ignore no-explicit-any
   const value = raw as any;
   if (!value || typeof value !== 'object') return null;
+  // What the app says it can draw: the other format, and game links.
+  const extras = {
+    ...(value.formats === true ? { formats: true } : {}),
+    ...(Array.isArray(value.kinds) && value.kinds.includes('game') ? { games: true } : {}),
+  };
   if (value.kind === 'book') {
     if (typeof value.id !== 'string' || !UUID.test(value.id)) return null;
-    return value.formats === true ? { kind: 'book', id: value.id, formats: true } : { kind: 'book', id: value.id };
+    return { kind: 'book', id: value.id, ...extras };
   }
   if (value.kind === 'movie' || value.kind === 'tv') {
     const tmdbId = value.tmdbId;
-    return Number.isInteger(tmdbId) && tmdbId > 0 && tmdbId < 1_000_000_000 ? { kind: value.kind, tmdbId } : null;
+    if (!Number.isInteger(tmdbId) || tmdbId <= 0 || tmdbId >= 1_000_000_000) return null;
+    return { kind: value.kind, tmdbId, ...extras };
   }
   return null;
 }
@@ -95,6 +134,45 @@ const bookQuery = (kind: 'movie' | 'tv', tmdbId: number) => `SELECT ?adapt ?work
   OPTIONAL { ?adapt wdt:P577 ?shown } OPTIONAL { ?adapt wdt:P580 ?shown }
 } GROUP BY ?adapt ?work LIMIT 60`;
 
+// P5794 is the game's IGDB slug. Games linked to a title either way round:
+// made from it, or what it was made from. The game's English aliases come
+// too, because IGDB often uses one ("Sorcerer's Stone").
+const GAME_NAMES = `OPTIONAL { ?game rdfs:label ?label FILTER(LANG(?label) IN ("en", "mul")) }
+  OPTIONAL { ?game skos:altLabel ?alias FILTER(LANG(?alias) = "en") }
+  OPTIONAL { ?game wdt:P577 ?date }`;
+
+const gamesOfBookQuery = (olid: string) => `SELECT ?game (SAMPLE(?label) AS ?title) (GROUP_CONCAT(DISTINCT ?alias; separator="|") AS ?aliases) (SAMPLE(?slug) AS ?igdb) (MIN(?date) AS ?first) WHERE {
+  ?x wdt:P648 "${olid}".
+  { ?game wdt:P144 ?x } UNION { ?x wdt:P144 ?game } UNION { ?x wdt:P179 ?series. ?game wdt:P144 ?series }
+  ?game wdt:P5794 ?slug.
+  ${GAME_NAMES}
+} GROUP BY ?game LIMIT 40`;
+
+// `subject` and `released` describe the entry that carries the TMDB id, so it
+// can be checked against TMDB's record (wikidataRowIsTmdbTitle).
+const gamesOfScreenQuery = (kind: 'movie' | 'tv', tmdbId: number) => `SELECT ?game (SAMPLE(?label) AS ?title) (GROUP_CONCAT(DISTINCT ?alias; separator="|") AS ?aliases) (SAMPLE(?slug) AS ?igdb) (MIN(?date) AS ?first) (SAMPLE(?xl) AS ?subject) (MIN(?shown) AS ?released) WHERE {
+  ?x wdt:${kind === 'movie' ? 'P4947' : 'P4983'} "${tmdbId}".
+  { ?game wdt:P144 ?x } UNION { ?x wdt:P144 ?game } UNION { ?x wdt:P179 ?series. ?game wdt:P144 ?series }
+  ?game wdt:P5794 ?slug.
+  ${GAME_NAMES}
+  OPTIONAL { ?x rdfs:label ?xl FILTER(LANG(?xl) IN ("en", "mul")) }
+  OPTIONAL { ?x wdt:P577 ?shown } OPTIONAL { ?x wdt:P580 ?shown }
+} GROUP BY ?game LIMIT 40`;
+
+// What a game is based on (each book of a series it is based on, too) and
+// what was made from it: movies, shows and Open Library works.
+const gameSourcesQuery = (slug: string) => `SELECT ?other (SAMPLE(?gl) AS ?gameTitle) (GROUP_CONCAT(DISTINCT ?ga; separator="|") AS ?gameAliases) (SAMPLE(?label) AS ?title) (SAMPLE(?m) AS ?movie) (SAMPLE(?t) AS ?tv) (SAMPLE(?o) AS ?olid) (MIN(?date) AS ?first) WHERE {
+  ?game wdt:P5794 "${slug}".
+  { ?game wdt:P144 ?other } UNION { ?other wdt:P144 ?game } UNION { ?game wdt:P144 ?series. ?other wdt:P179 ?series }
+  OPTIONAL { ?other wdt:P4947 ?m } OPTIONAL { ?other wdt:P4983 ?t }
+  OPTIONAL { ?other wdt:P648 ?o FILTER(REGEX(?o, "^OL[0-9]+W$")) }
+  FILTER(BOUND(?m) || BOUND(?t) || BOUND(?o))
+  OPTIONAL { ?game rdfs:label ?gl FILTER(LANG(?gl) IN ("en", "mul")) }
+  OPTIONAL { ?game skos:altLabel ?ga FILTER(LANG(?ga) = "en") }
+  OPTIONAL { ?other rdfs:label ?label FILTER(LANG(?label) IN ("en", "mul")) }
+  OPTIONAL { ?other wdt:P577 ?date } OPTIONAL { ?other wdt:P580 ?date }
+} GROUP BY ?other LIMIT 60`;
+
 /**
  * TMDB's record for one id, with its keywords. Null when TMDB has no such
  * title, or when Plot treats it as adult.
@@ -118,19 +196,17 @@ async function tmdbTitle(kind: 'movie' | 'tv', tmdbId: number, key: string): Pro
   return adult ? null : body;
 }
 
-async function screenLinks(olid: string, tmdbKey: string) {
-  const claims = wikidataScreenClaims(await wikidata(screenQuery(olid)));
+// deno-lint-ignore no-explicit-any
+async function confirmedScreens(claims: any[], tmdbKey: string) {
   // deno-lint-ignore no-explicit-any
   const checked = await Promise.all(claims.map(async (claim: any) =>
     confirmTmdbLink(claim, await tmdbTitle(claim.kind, claim.tmdbId, tmdbKey))));
   return checked.filter(Boolean);
 }
 
+/** Open Library works as links to their catalog items, in the order given. */
 // deno-lint-ignore no-explicit-any
-async function bookLinks(admin: any, kind: 'movie' | 'tv', tmdbId: number, tmdbKey: string) {
-  const rows = await wikidata(bookQuery(kind, tmdbId));
-  if (!rows.length) return [];
-  const olids = wikidataBookWorks(rows, kind, tmdbId, await tmdbTitle(kind, tmdbId, tmdbKey));
+async function booksFor(admin: any, olids: string[]) {
   if (!olids.length) return [];
   // Books the catalog already holds need no request: Open Library is the
   // slowest source here, and a book somebody has searched for is already in.
@@ -150,11 +226,91 @@ async function bookLinks(admin: any, kind: 'movie' | 'tv', tmdbId: number, tmdbK
       byOlid.set(i.sourceId, { kind: 'book', id: i.id, title: i.title, year: i.year, coverUrl: i.coverUrl, creators: i.creators });
     }
   }
-  // Oldest first, as wikidataBookWorks ordered them.
   return olids.map((o: string) => byOlid.get(o)).filter(Boolean);
 }
 
+/**
+ * Game claims as links: IGDB is asked once for all their slugs, each answer
+ * is checked against its claim, and the games that pass go into the catalog.
+ */
+// deno-lint-ignore no-explicit-any
+async function gameLinks(admin: any, igdb: NonNullable<Igdb>, claims: any[]) {
+  if (!claims.length) return [];
+  // deno-lint-ignore no-explicit-any
+  const slugs = claims.map((claim: any) => `"${claim.slug}"`).join(',');
+  const games = await igdb.ask(`${igdb.fields},slug; where slug = (${slugs}) & ${igdb.gamesOnly}; limit ${claims.length};`);
+  // deno-lint-ignore no-explicit-any
+  const items = claims.map((claim: any) => confirmIgdbLink(claim, games.find((game: any) => game?.slug === claim.slug)))
+    .filter(Boolean);
+  const cached = await cacheItems(admin, items, 'catalog-search');
+  if (cached.some((i: Item) => !i.id)) throw new Error('catalog write failed');
+  return cached.map((i: Item) => ({ kind: 'game', id: i.id, title: i.title, year: i.year, coverUrl: i.coverUrl, creators: i.creators }));
+}
+
+/**
+ * What a lookup found. `games` is false when the games could not be worked
+ * out (IGDB is not set up, or did not answer): the other links are still
+ * good, and the answer is stored as one that does not know its games yet.
+ */
+type Found = { links: unknown[]; games: boolean };
+
+/**
+ * The games for a title, or null when they could not be worked out. Games are
+ * an extra here: IGDB being down must not take a book's movies with it.
+ */
+// deno-lint-ignore no-explicit-any
+async function gamesOrNull(igdb: Igdb, find: (igdb: NonNullable<Igdb>) => Promise<any[]>): Promise<any[] | null> {
+  if (!igdb) return null;
+  try {
+    return await find(igdb);
+  } catch (reason) {
+    reportError('catalog-search', '[catalog-search] also-as games lookup failed', String(reason));
+    return null;
+  }
+}
+
+/** A book's movies and shows (newest first), then the games made from it. */
+// deno-lint-ignore no-explicit-any
+async function linksOfBook(admin: any, olid: string, tmdbKey: string, igdb: Igdb): Promise<Found> {
+  const [screens, games] = await Promise.all([
+    wikidata(screenQuery(olid)).then((rows) => confirmedScreens(wikidataScreenClaims(rows), tmdbKey)),
+    gamesOrNull(igdb, async (asked) => gameLinks(admin, asked, wikidataGameClaims(await wikidata(gamesOfBookQuery(olid))))),
+  ]);
+  return { links: [...screens, ...(games ?? [])], games: games !== null };
+}
+
+/** The books behind a movie or show (oldest first), then its games. */
+// deno-lint-ignore no-explicit-any
+async function linksOfScreen(admin: any, kind: 'movie' | 'tv', tmdbId: number, tmdbKey: string, igdb: Igdb): Promise<Found> {
+  const [bookRows, gameRows] = await Promise.all([
+    wikidata(bookQuery(kind, tmdbId)),
+    gamesOrNull(igdb, () => wikidata(gamesOfScreenQuery(kind, tmdbId))),
+  ]);
+  if (!bookRows.length && !gameRows?.length) return { links: [], games: gameRows !== null };
+  const body = await tmdbTitle(kind, tmdbId, tmdbKey);
+  const [books, games] = await Promise.all([
+    booksFor(admin, wikidataBookWorks(bookRows, kind, tmdbId, body)),
+    gameRows === null ? null : gamesOrNull(igdb, (asked) =>
+      // deno-lint-ignore no-explicit-any
+      gameLinks(admin, asked, wikidataGameClaims(gameRows, (row: any) => wikidataRowIsTmdbTitle(row, kind, tmdbId, body)))),
+  ]);
+  return { links: [...books, ...(games ?? [])], games: games !== null };
+}
+
+/** What a game is based on and what was made from it: books (oldest first), then movies and shows. */
+// deno-lint-ignore no-explicit-any
+async function linksOfGame(admin: any, igdbId: string, tmdbKey: string, igdb: NonNullable<Igdb>): Promise<Found> {
+  const [game] = await igdb.ask(`fields name,slug; where id = ${igdbId}; limit 1;`);
+  const slug = String(game?.slug ?? '');
+  if (slug.length > 120 || !IGDB_SLUG.test(slug)) return { links: [], games: true };
+  const { screens, olids } = wikidataGameSources(await wikidata(gameSourcesQuery(slug)), game.name);
+  const [books, shown] = await Promise.all([booksFor(admin, olids), confirmedScreens(screens, tmdbKey)]);
+  return { links: [...books, ...shown], games: true };
+}
+
 export type AlsoAsAnswer = { links: unknown[]; failed: string[]; rateLimited?: boolean; notFound?: boolean };
+
+type FormatItem = { id: string; kind: string; title: string; creators?: unknown };
 
 /**
  * The other format of a book or audiobook the catalog holds: at most one,
@@ -162,9 +318,8 @@ export type AlsoAsAnswer = { links: unknown[]; failed: string[]; rateLimited?: b
  * failed read is no link: the link is an extra.
  */
 // deno-lint-ignore no-explicit-any
-async function formatLinks(admin: any, id: string): Promise<unknown[]> {
+async function otherFormat(admin: any, item: FormatItem | null): Promise<any[]> {
   try {
-    const { data: item } = await admin.from('media_items').select('id, kind, title, creators').eq('id', id).maybeSingle();
     if (!item || (item.kind !== 'book' && item.kind !== 'audiobook') || typeof item.title !== 'string') return [];
     const other = item.kind === 'book' ? { kind: 'audiobook', source: 'hardcover' } : { kind: 'book', source: 'openlibrary' };
     // The title exactly, whatever its case (`ilike` with its wildcards escaped);
@@ -185,24 +340,71 @@ async function formatLinks(admin: any, id: string): Promise<unknown[]> {
   }
 }
 
+/** The catalog item with this id, as otherFormat reads it. Null when missing or unreadable. */
+// deno-lint-ignore no-explicit-any
+async function formatItem(admin: any, id: string): Promise<FormatItem | null> {
+  try {
+    const { data } = await admin.from('media_items').select('id, kind, title, creators').eq('id', id).maybeSingle();
+    return data ?? null;
+  } catch {
+    return null;
+  }
+}
+
 /**
  * The links for one subject. `admit` counts one request for the caller and
  * says whether it may go ahead; it is asked only when Wikidata is. Never
  * throws: a source that fails is named in `failed`, nothing is stored, and the
- * next open tries again. The other format (formatLinks) comes first and is
- * there whether or not the rest could be worked out.
+ * next open tries again. Game links are left out unless the request said the
+ * app can draw them (`games`).
  */
 // deno-lint-ignore no-explicit-any
-export async function alsoAs(admin: any, subject: AlsoAsSubject, admit: () => Promise<boolean>): Promise<AlsoAsAnswer> {
-  if (subject.kind !== 'book' || !subject.formats) return screenAndBookLinks(admin, subject, admit);
-  const [answer, formats] = await Promise.all([screenAndBookLinks(admin, subject, admit), formatLinks(admin, subject.id)]);
-  return answer.notFound ? answer : { ...answer, links: [...formats, ...answer.links] };
+export async function alsoAs(admin: any, subject: AlsoAsSubject, admit: () => Promise<boolean>, sources: AlsoAsSources = {}): Promise<AlsoAsAnswer> {
+  const answer = await withFormats(admin, subject, admit, sources);
+  if (subject.games) return answer;
+  // deno-lint-ignore no-explicit-any
+  return { ...answer, links: answer.links.filter((link: any) => link?.kind !== 'game') };
+}
+
+/**
+ * The stored links, with the other format added when the request asked
+ * (`formats`): it is one catalog read, worked out on every open. A book's
+ * audiobook comes first and is there whether or not the rest could be worked
+ * out; anywhere else each book is followed by its audiobook.
+ */
+// deno-lint-ignore no-explicit-any
+async function withFormats(admin: any, subject: AlsoAsSubject, admit: () => Promise<boolean>, sources: AlsoAsSources): Promise<AlsoAsAnswer> {
+  if (!subject.formats) return storedLinks(admin, subject, admit, sources);
+
+  if (subject.kind === 'book') {
+    const item = await formatItem(admin, subject.id);
+    if (item?.kind === 'audiobook') {
+      // Wikidata is asked about the book this audiobook was matched to.
+      const [book] = await otherFormat(admin, item);
+      if (!book) return { links: [], failed: [] };
+      const answer = await storedLinks(admin, { kind: 'book', id: book.id }, admit, sources);
+      return { ...answer, notFound: false, links: [book, ...answer.links] };
+    }
+    if (item?.kind === 'book') {
+      const [answer, formats] = await Promise.all([storedLinks(admin, subject, admit, sources), otherFormat(admin, item)]);
+      return answer.notFound ? answer : { ...answer, links: [...formats, ...answer.links] };
+    }
+  }
+
+  // A movie, a show or a game: each of its books, followed by its audiobook.
+  const answer = await storedLinks(admin, subject, admit, sources);
+  // deno-lint-ignore no-explicit-any
+  const links = answer.links as any[];
+  const audio = await Promise.all(links.map((link) => otherFormat(admin, link)));
+  return { ...answer, links: links.flatMap((link, index) => [link, ...audio[index]]) };
 }
 
 // deno-lint-ignore no-explicit-any
-async function screenAndBookLinks(admin: any, subject: AlsoAsSubject, admit: () => Promise<boolean>): Promise<AlsoAsAnswer> {
+async function storedLinks(admin: any, subject: AlsoAsSubject, admit: () => Promise<boolean>, sources: AlsoAsSources): Promise<AlsoAsAnswer> {
+  const igdb = sources.igdb ?? null;
   let key: string;
   let olid = '';
+  let igdbId = '';
   if (subject.kind === 'book') {
     const { data: item, error } = await admin.from('media_items').select('source, source_id').eq('id', subject.id).maybeSingle();
     if (error) {
@@ -210,40 +412,52 @@ async function screenAndBookLinks(admin: any, subject: AlsoAsSubject, admit: () 
       return { links: [], failed: ['catalog'] };
     }
     if (!item) return { links: [], failed: [], notFound: true };
-    // Only Open Library books can be found in Wikidata this way.
-    if (item.source !== 'openlibrary' || !OPENLIBRARY_WORK_ID.test(item.source_id)) return { links: [], failed: [] };
-    olid = item.source_id;
-    key = `openlibrary:${olid}`;
+    if (item.source === 'openlibrary' && OPENLIBRARY_WORK_ID.test(item.source_id)) {
+      olid = item.source_id;
+      key = `openlibrary:${olid}`;
+    } else if (item.source === 'igdb' && /^\d{1,12}$/.test(item.source_id)) {
+      igdbId = item.source_id;
+      key = `igdb:${igdbId}`;
+    } else {
+      // Only Open Library books and IGDB games can be found in Wikidata this way.
+      return { links: [], failed: [] };
+    }
   } else {
     key = `tmdb:${subject.kind}:${subject.tmdbId}`;
   }
 
-  const { data: stored, error: readError } = await admin.from('media_also_as').select('links, fetched_at').eq('subject', key).maybeSingle();
+  const { data: stored, error: readError } = await admin.from('media_also_as').select('links, fetched_at, version').eq('subject', key).maybeSingle();
   if (readError) {
     // Without the stored answer every open would go to Wikidata. Refuse instead.
     reportError('catalog-search', '[catalog-search] also-as read failed', readError.message);
     return { links: [], failed: ['catalog'] };
   }
   const fetchedAt = stored?.fetched_at ? new Date(stored.fetched_at).getTime() : 0;
-  if (Date.now() - fetchedAt < ALSO_AS_TTL_DAYS * 86_400_000) {
+  const keptDays = Number(stored?.version) >= ALSO_AS_VERSION ? ALSO_AS_TTL_DAYS : OLDER_ANSWER_TTL_DAYS;
+  if (stored && Date.now() - fetchedAt < keptDays * 86_400_000) {
     return { links: Array.isArray(stored.links) ? stored.links : [], failed: [] };
   }
   const old = Array.isArray(stored?.links) ? stored.links : [];
 
-  const tmdbKey = Deno.env.get('TMDB_API_KEY') ?? '';
+  const tmdbKey = sources.tmdbKey ?? Deno.env.get('TMDB_API_KEY') ?? '';
   // Not set up: nothing to spend a request on.
   if (!tmdbKey) return { links: old, failed: ['tmdb'] };
+  if (igdbId && !igdb) return { links: old, failed: ['game'] };
   if (!(await admit())) return { links: old, failed: [], rateLimited: true };
 
-  let links: unknown[];
+  let found: Found;
   try {
-    links = subject.kind === 'book' ? await screenLinks(olid, tmdbKey) : await bookLinks(admin, subject.kind, subject.tmdbId, tmdbKey);
+    if (igdbId) found = await linksOfGame(admin, igdbId, tmdbKey, igdb!);
+    else if (subject.kind === 'book') found = await linksOfBook(admin, olid, tmdbKey, igdb);
+    else found = await linksOfScreen(admin, subject.kind, subject.tmdbId, tmdbKey, igdb);
   } catch (reason) {
     reportError('catalog-search', '[catalog-search] also-as lookup failed', String(reason));
     return { links: old, failed: ['links'] };
   }
+  const { links } = found;
+  // Without its games the answer is stored as an older one, and tried again sooner.
   const { error: writeError } = await admin.from('media_also_as')
-    .upsert({ subject: key, links, fetched_at: new Date().toISOString() }, { onConflict: 'subject' });
+    .upsert({ subject: key, links, fetched_at: new Date().toISOString(), version: found.games ? ALSO_AS_VERSION : 1 }, { onConflict: 'subject' });
   // The answer is still good; it just will be looked up again next time.
   if (writeError) reportError('catalog-search', '[catalog-search] also-as write failed', writeError.message);
   return { links, failed: [] };

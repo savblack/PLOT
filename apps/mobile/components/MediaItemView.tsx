@@ -12,10 +12,11 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Redirect, useRouter, type Href } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useMediaItem } from '@plot/core/useMediaItem.js';
+import { reportAlsoAsOpen } from '@plot/core/mediaLibrary.js';
 import { useFreePlan } from '@plot/core/useFreePlan.js';
 import { canTrack, typeGroupFor } from '@plot/core/freeType.js';
 import { isPremiumProfile } from '@plot/core/premium.js';
-import { itemFacts, itemNoteState, parseProgressInput, progressInput, progressText, ratingFromTen, ratingToTen } from '@plot/core/mediaItemPage.js';
+import { alsoAsInCatalog, alsoAsLabel, itemFacts, itemNoteState, parseProgressInput, progressInput, progressText, ratingFromTen, ratingToTen } from '@plot/core/mediaItemPage.js';
 import { MEDIA_STATUSES, statusLabel } from '@plot/core/mediaCatalog.js';
 import { MEDIA_CATALOG_ENABLED } from '@plot/core/features.js';
 import { LIBRARY_TAB_PARAM } from '@plot/core/navigation.js';
@@ -41,10 +42,10 @@ import { TextInput } from './TextInput';
 
 const POSTER_W = 132;
 
-/** An "Also as" link: a movie or show TMDB confirmed, or a book in the catalog. */
-type AlsoAsLink = { kind: 'movie' | 'tv' | 'book' | 'audiobook'; title: string; year: number | null; id?: string; tmdbId?: number };
-/** A book or audiobook opens its own page here; a movie or show opens the title. */
-const inCatalog = (link: AlsoAsLink) => link.kind === 'book' || link.kind === 'audiobook';
+/** An "Also as" link: a movie or show TMDB confirmed, or a book, audiobook or game in the catalog. */
+type AlsoAsLink = { kind: 'movie' | 'tv' | 'book' | 'audiobook' | 'game'; title: string; year: number | null; id?: string; tmdbId?: number };
+/** A catalog item opens its own page here; a movie or show opens the title. */
+const inCatalog = (link: AlsoAsLink) => alsoAsInCatalog(link);
 
 type ProgressUnit = 'percent' | 'minutes' | 'hours' | 'episodes' | 'chapters';
 
@@ -221,14 +222,14 @@ export default function MediaItemView({ itemId }: { itemId: string }) {
                 key={`${link.kind}:${link.id ?? link.tmdbId}`}
                 style={styles.link}
                 accessibilityRole="button"
-                onPress={() => (inCatalog(link)
-                  ? router.push({ pathname: '/(app)/media/[id]', params: { id: link.id } } as unknown as Href)
-                  : link.tmdbId != null && (link.kind === 'movie' || link.kind === 'tv') && open(link.tmdbId, link.kind))}
+                onPress={() => {
+                  reportAlsoAsOpen(item.kind, link);
+                  if (inCatalog(link)) router.push({ pathname: '/(app)/media/[id]', params: { id: link.id } } as unknown as Href);
+                  else if (link.tmdbId != null && (link.kind === 'movie' || link.kind === 'tv')) open(link.tmdbId, link.kind);
+                }}
               >
                 <Text style={styles.linkTitle}>{link.title}</Text>
-                <Text style={styles.meta}>
-                  {[inCatalog(link) ? itemFacts(link).kindLabel : MEDIA_ITEM.alsoAsKind[link.kind as 'movie' | 'tv'], link.year].filter(Boolean).join(' · ')}
-                </Text>
+                <Text style={styles.meta}>{alsoAsLabel(link)}</Text>
               </Pressable>
             ))}
           </View>
