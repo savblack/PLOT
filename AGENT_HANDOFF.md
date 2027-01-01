@@ -8,7 +8,7 @@ screens"). After that she asked for shorter waits, and then for the library to b
 a return visit shows it at once. All three are in this branch. Nothing is merged; a draft
 pull request is open for her to look at.
 
-- **Status:** paused, work finished and checked, draft pull request open
+- **Status:** paused, work finished and checked, draft pull request #2240 open (https://github.com/savblack/PLOT/pull/2240)
 - **Owner:** Claude (bb thread thr_7j63ybf2gk)
 - **Branch:** `bb/remove-all-loading-screens-thr_7j63ybf2gk`
 - **Worktree:** a bb harness worktree under `~/.bb/plugins/environment-git-worktree/`, outside
