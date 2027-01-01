@@ -49,12 +49,20 @@ export function mergedPull(pulls, sha) {
 /**
  * True when the newest pull_request run of the CI file on `headSha`, from
  * this repository, succeeded. `runs` are newest first.
+ *
+ * A run skipped for a draft never outranks one that ran on the same commit.
+ * Pushing and marking a pull request ready in the same second starts two
+ * runs with one created_at, in either order; the draft's is skipped and the
+ * other is the one that tested the files. #2239 merged green on 2027-01-01
+ * and was reported as merged before CI passed, because the skipped run came
+ * first. scripts/merge-pr.mjs applies the same rule before it merges.
  */
 export function headPassedCi(runs, headSha, repo) {
-  const latest = (runs || []).find((w) => w.path === CI_PATH
+  const counting = (runs || []).filter((w) => w.path === CI_PATH
     && w.event === 'pull_request'
     && w.head_sha === headSha
     && w.head_repository?.full_name === repo);
+  const latest = counting.find((w) => !(w.status === 'completed' && w.conclusion === 'skipped')) ?? counting[0];
   return Boolean(latest) && latest.status === 'completed' && latest.conclusion === 'success';
 }
 

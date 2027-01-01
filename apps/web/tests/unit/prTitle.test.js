@@ -56,12 +56,17 @@ test('only the newest pull_request run of the CI file on that head, from this re
   assert.equal(headPassedCi([{ ...run, conclusion: 'failure' }, run], 'head1', 'o/r'), false);
   assert.equal(headPassedCi([{ ...run, status: 'in_progress', conclusion: null }, run], 'head1', 'o/r'), false);
   assert.equal(headPassedCi([{ ...run, path: '.github/workflows/ci-copy.yml' }], 'head1', 'o/r'), false);
+  // A draft pull request's run is skipped at the job level. That is not a
+  // pass, and it does not hide the run that tested the same commit.
+  const skipped = { ...run, conclusion: 'skipped' };
+  assert.equal(headPassedCi([skipped, run], 'head1', 'o/r'), true);
+  assert.equal(headPassedCi([run, skipped], 'head1', 'o/r'), true);
+  assert.equal(headPassedCi([skipped, { ...run, conclusion: 'failure' }], 'head1', 'o/r'), false);
+  assert.equal(headPassedCi([skipped], 'head1', 'o/r'), false);
   assert.equal(headPassedCi([{ ...run, event: 'workflow_dispatch' }], 'head1', 'o/r'), false);
   assert.equal(headPassedCi([{ ...run, head_sha: 'old' }], 'head1', 'o/r'), false);
   assert.equal(headPassedCi([{ ...run, head_repository: { full_name: 'fork/r' } }], 'head1', 'o/r'), false);
   assert.equal(headPassedCi([], 'head1', 'o/r'), false);
-  // A draft pull request's run is skipped at the job level. That is not a pass.
-  assert.equal(headPassedCi([{ ...run, conclusion: 'skipped' }, run], 'head1', 'o/r'), false);
 });
 
 test('main skips what the pull request proved, and still checks a new combination', () => {
