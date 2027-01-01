@@ -1558,17 +1558,20 @@ export type Database = {
           fetched_at: string
           links: NonNullable<Json>
           subject: string
+          version: number
         }
         ComputedFields: never
         Insert: {
           fetched_at?: string
           links?: NonNullable<Json>
           subject: string
+          version?: number
         }
         Update: {
           fetched_at?: string
           links?: NonNullable<Json>
           subject?: string
+          version?: number
         }
         Relationships: []
       }
