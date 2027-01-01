@@ -466,8 +466,8 @@ function TitlePage({ itemId, itemType, onClose, styles }: Props & { styles: Styl
     return [`${type}-${rec.id}`, { ...rec, media_type: type, title: rec.title || rec.name || '' }] as const;
   })), [details]);
   // Also as: the books this was made from, their audiobooks, and its games.
-  const alsoAsLinks = useAlsoAs(itemType, itemId, { signedIn: Boolean(userId) }) as Array<{ kind: string; id: string; title: string; year: number | null }>;
-  const alsoAs = useMemo(() => alsoAsLinks.filter(alsoAsInCatalog).map(link => ({ ...link, key: `${link.kind}:${link.id}`, label: alsoAsLabel(link) })), [alsoAsLinks]);
+  const alsoAsLinks = useAlsoAs(itemType, itemId, { signedIn: Boolean(userId) }) as Array<{ kind: string; id?: string; tmdbId?: number; title: string; year: number | null }>;
+  const alsoAs = useMemo(() => alsoAsLinks.map(link => ({ ...link, key: `${link.kind}:${link.id ?? link.tmdbId}`, label: alsoAsLabel(link) })), [alsoAsLinks]);
   const similar: SimilarItem[] = [...recommendations.values()].map(rec => ({
     id: rec.id,
     media_type: rec.media_type,
@@ -660,7 +660,12 @@ function TitlePage({ itemId, itemType, onClose, styles }: Props & { styles: Styl
               <AlsoAs
                 links={alsoAs}
                 // A book's or game's page is a screen of its own: close this one and go to it.
-                onOpen={(link) => { reportAlsoAsOpen(itemType, link); onClose(); router.push({ pathname: '/(app)/media/[id]', params: { id: link.id } } as unknown as Href); }}
+                // Another movie or show made from the same book opens like a More like this title.
+                onOpen={(link) => {
+                  reportAlsoAsOpen(itemType, link);
+                  if (alsoAsInCatalog(link)) { onClose(); router.push({ pathname: '/(app)/media/[id]', params: { id: link.id } } as unknown as Href); }
+                  else if (link.tmdbId != null && (link.kind === 'movie' || link.kind === 'tv')) openTitle(link.tmdbId, link.kind);
+                }}
                 styles={styles}
               />
             ) : null}

@@ -746,6 +746,32 @@ export function sameGameName(titles, name) {
 }
 
 /**
+ * The names Wikidata has for each Open Library work in these rows, by work
+ * id: its labels in every language, its English aliases and its original
+ * title, as one `|`-separated field. Wikidata's Open Library ids are
+ * sometimes wrong (its entry for one novel has carried its sequel's id), so a
+ * book is linked only when Open Library's title for the id is one of these
+ * names (sameGameName). Every language counts because Open Library often
+ * holds a translated book under its original title. A work Wikidata gave no
+ * name cannot be checked, and has no entry here.
+ *
+ * @param {any[]} bindings Rows with `olid` and the work's names.
+ * @param {string} [field] The row field that holds the names.
+ * @returns {Record<string, string[]>}
+ */
+export function wikidataWorkNames(bindings, field = 'names') {
+  /** @type {Record<string, string[]>} */
+  const names = {};
+  for (const row of Array.isArray(bindings) ? bindings : []) {
+    const olid = String(row?.olid?.value ?? '');
+    if (!/^OL\d{1,12}W$/.test(olid)) continue;
+    const found = wikidataNames(null, row?.[field]?.value);
+    if (found.length) names[olid] = [...new Set([...(names[olid] ?? []), ...found])];
+  }
+  return names;
+}
+
+/**
  * A game to link, as Wikidata described it. Not yet checked with IGDB.
  * @typedef {{ slug: string, titles: string[], year: number|null }} GameLinkClaim
  */
@@ -791,6 +817,24 @@ export function wikidataRowIsTmdbTitle(row, kind, tmdbId, tmdbBody) {
     kind, tmdbId, title: cleanString(row?.subject?.value),
     year: yearFrom(String(row?.released?.value ?? '').slice(0, 4)),
   }, tmdbBody));
+}
+
+/**
+ * Wikidata rows for the other movies and shows made from the book a movie or
+ * show was made from (`adapt`, `title`, `movie`, `tv`, `first`, plus `subject`
+ * and `released` for the entry that carries the page's own TMDB id) as claims
+ * to check, newest first. A row counts only when that entry is the page's
+ * title by TMDB's record, and the page itself is never one of its own links.
+ *
+ * @param {any[]} bindings
+ * @param {'movie'|'tv'} kind The page's own kind.
+ * @param {number} tmdbId The page's own TMDB id.
+ * @param {any} tmdbBody TMDB's record for that id.
+ * @returns {Array<{ kind: 'movie'|'tv', tmdbId: number, title: string, year: number|null }>}
+ */
+export function wikidataOtherScreenClaims(bindings, kind, tmdbId, tmdbBody) {
+  const rows = (Array.isArray(bindings) ? bindings : []).filter((row) => wikidataRowIsTmdbTitle(row, kind, tmdbId, tmdbBody));
+  return wikidataScreenClaims(rows).filter((claim) => !(claim.kind === kind && claim.tmdbId === tmdbId));
 }
 
 /**

@@ -13,6 +13,8 @@ const SCREEN = { kind: 'movie', tmdbId: 11, title: 'A Made Up Story', year: 2001
 const BOOK_LINK = { kind: 'book', id: BOOK_ID, title: 'A Made Up Story', year: 1990, coverUrl: null, creators: AUTHOR };
 const AUDIO_LINK = { kind: 'audiobook', id: AUDIO_ID, title: 'a made up story', year: 2005, coverUrl: null, creators: AUTHOR };
 
+const REMAKE = { kind: 'tv', tmdbId: 21, title: 'A Made Up Story', year: 2020, posterPath: null };
+
 const GAME_ID = '66666666-6666-4666-8666-666666666666';
 const GAME_LINK = { kind: 'game', id: GAME_ID, title: 'A Made Up Story: The Game', year: 2003, coverUrl: null, creators: [] };
 
@@ -27,9 +29,13 @@ const TABLES: Record<string, Record<string, unknown>[]> = {
     { id: LONE_AUDIO_ID, kind: 'audiobook', source: 'hardcover', source_id: '3', title: 'Heard Only', year: 2020, cover_url: null, creators: AUTHOR },
   ],
   media_also_as: [
-    { subject: 'openlibrary:OL1W', links: [SCREEN, GAME_LINK], fetched_at: now, version: 2 },
-    { subject: 'tmdb:movie:11', links: [BOOK_LINK, GAME_LINK], fetched_at: now, version: 2 },
-    { subject: 'igdb:7', links: [BOOK_LINK, SCREEN], fetched_at: now, version: 2 },
+    { subject: 'openlibrary:OL1W', links: [SCREEN, GAME_LINK], fetched_at: now, version: 3 },
+    { subject: 'tmdb:movie:11', links: [BOOK_LINK, GAME_LINK], fetched_at: now, version: 3 },
+    { subject: 'igdb:7', links: [BOOK_LINK, SCREEN], fetched_at: now, version: 3 },
+    // A movie with a later show made from the same book.
+    { subject: 'tmdb:movie:13', links: [BOOK_LINK, REMAKE, GAME_LINK], fetched_at: now, version: 3 },
+    // Stored before other screen versions were looked for, two days ago.
+    { subject: 'tmdb:movie:14', links: [BOOK_LINK, GAME_LINK], fetched_at: new Date(Date.now() - 2 * 86_400_000).toISOString(), version: 2 },
     // Stored before games were looked for.
     { subject: 'tmdb:tv:11', links: [BOOK_LINK], fetched_at: new Date(Date.now() - 2 * 86_400_000).toISOString(), version: 1 },
     // Worked out an hour ago while IGDB could not be asked.
@@ -134,4 +140,16 @@ Deno.test('a game that has to be looked up while IGDB is not set up says so, and
   } finally {
     TABLES.media_items.pop();
   }
+});
+
+Deno.test('a movie gets its other screen version after its book and audiobook, before its games', async () => {
+  const answer = await alsoAs(fakeAdmin(), { kind: 'movie', tmdbId: 13, ...ALL }, neverAsk);
+  assertEquals(answer.links, [BOOK_LINK, AUDIO_LINK, REMAKE, GAME_LINK]);
+});
+
+Deno.test('an answer stored before other screen versions is worked out again after a day', async () => {
+  let asked = 0;
+  const answer = await alsoAs(fakeAdmin(), { kind: 'movie', tmdbId: 14, ...ALL }, () => { asked += 1; return Promise.resolve(false); }, { tmdbKey: 'test-key' });
+  assertEquals(asked, 1);
+  assertEquals(answer, { links: [BOOK_LINK, AUDIO_LINK, GAME_LINK], failed: [], rateLimited: true });
 });
