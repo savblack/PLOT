@@ -457,3 +457,42 @@ Anything broken that is not already in `docs/agents/web-mobile-parity.md` gets
 an issue. Then update the parity doc's blocker section, because as long as it
 says the app cannot be built, everyone who reads it will keep assuming mobile
 changes are static-only.
+
+### 2027-01-02 — Expo SDK 58 upgrade, Release build on a simulator
+
+iPhone 17 Pro simulator, iOS 27.0, Xcode 27.2, Release build of the SDK 58
+branch (#2236: Expo 58.1.5, React Native 0.88.2), pointed at Staging, driven by
+touch with AXe. A new Free test account was made for it
+(`plot-test+sdk58a@theplot.tv`) and is still on Staging.
+
+- [x] **Phase 0.** Launches to "Create your account" with fonts and the poster
+  wall loaded. No `ErrorBoundary` screen, no crash in the log.
+- [x] **Sign-up and onboarding.** Email and password, the "Verify you are
+  human" box (the WebView moved from react-native-webview 13 to 14), Pick 5,
+  then Home with the picks in Up next.
+- [x] **Sign out and back in** with email and password. The session also
+  survives closing and reopening the app.
+- [x] **Tabs.** Home, For You, Calendar (a tap on a date scrolls the list to
+  it) and Profile with Library, Insights and Settings.
+- [x] **A TV title page.** Private note (the field takes focus by itself and
+  the note saves), the link share sheet, the episode list, and the trailer
+  plays.
+- [x] **Search.** "dune" returned movies, a book and an audiobook.
+- [x] **The three file shares.** Add to calendar, Share .ics (a 2 KB file in
+  the share sheet), Download .csv (a 590 byte file with the account's rows),
+  and a share card (a 734 KB PNG). The first two are the writes SDK 58 made
+  async.
+- [x] **Ticking an episode** in Up next moves the show to its next episode.
+
+Two faults were seen. Both were reproduced the same day on a Release build of
+`main` on SDK 57, so neither comes from the upgrade:
+
+- Ticking a **movie** in Home's Up next saves the watch (the row is in
+  `history`) but the movie stays in Up next, unticked, after a restart too.
+- After sharing a card from Insights and closing the system share sheet, the
+  card sheet closes and the app stops answering touches until it is restarted.
+  Sharing a link, the calendar file or the data export from an ordinary screen
+  does not do this.
+
+Not covered: Sign in with Apple and Google, magic link, push notifications,
+buying, books, games and anime pages, the day-15 free plan screens.
