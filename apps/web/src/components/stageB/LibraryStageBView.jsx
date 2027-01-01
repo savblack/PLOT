@@ -36,7 +36,8 @@ import { NEWS } from '@plot/core/copy/news.js';
 import SearchField from '../SearchField.jsx';
 import Segmented from '../Segmented.jsx';
 import { Cover, PosterCard } from './HomeStageBView.jsx';
-import StateStageB, { StateStageBSkeleton } from './StateStageB.jsx';
+import StateStageB from './StateStageB.jsx';
+import Waiting from '../Waiting.jsx';
 import './HomeShelvesStageB.css';
 import './LibraryStageB.css';
 
@@ -250,7 +251,7 @@ export default function LibraryStageBView({
 
   let body;
   if (loading) {
-    body = <StateStageBSkeleton kind={onPage ? 'shelves' : 'rows'} label={L.loading} count={onPage ? 3 : undefined} />;
+    body = <Waiting label={L.loading} />;
   } else if (failed) {
     body = <StateStageB kind="error" fill onAction={onRetry} />;
   } else if (onPage) {

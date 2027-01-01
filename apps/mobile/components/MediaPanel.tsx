@@ -35,7 +35,7 @@ import BottomSheet from './BottomSheet';
 import Button, { TextLink } from './Button';
 import { Tag } from './Chip';
 import { useDialog } from './Dialog';
-import Loader, { Spinner } from './Loader';
+import Waiting, { Spinner } from './Waiting';
 import SearchField from './SearchField';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { tmdb, getTmdbRegion } from '../lib/tmdb';
@@ -499,7 +499,7 @@ function EpisodeGuide({ tvId, progress, details, watching, onSeriesFinished, onS
       {actionError ? <Text style={styles.epActionError}>{actionError}</Text> : null}
 
       {loading || sparse.loading || specials.loading ? (
-        <Loader fill={false} />
+        <Waiting fill={false} />
       ) : (
         episodes.map(ep => {
           const { isWatched: watched, isCurrent: current } = episodeState(ep.episode_number);
@@ -1375,7 +1375,7 @@ export default function MediaPanel({ itemId, itemType, onClose }: MediaPanelProp
 
           <View style={styles.body}>
             {loading ? (
-              <Loader />
+              <Waiting />
             ) : error ? (
               <View style={{ alignItems: 'center', paddingVertical: spacing.xxl }}>
                 <Text style={styles.errorText}>Couldn't load details. Check your connection.</Text>

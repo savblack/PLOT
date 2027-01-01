@@ -1,6 +1,6 @@
-// The shared empty and error state, and the loading skeletons (Figma
-// "Web / States" and "Mobile / States"; components "EmptyState" and
-// "Skeleton"; Stage B). Render only.
+// The shared empty and error state (Figma "Web / States" and "Mobile /
+// States"; component "EmptyState"; Stage B). Render only. There is no loading
+// state here: a screen that is loading draws nothing (components/Waiting.jsx).
 //
 // One layout for every screen: an icon in a circle, a title, one sentence and
 // one compact button. Empty is the bookmark and the primary button; an error
@@ -41,33 +41,6 @@ export default function StateStageB({ kind = 'empty', icon, title, body, action,
           <button type="button" className={`ss-btn ${error ? 'ss-btn--plain' : 'ss-btn--primary'}`} onClick={onAction}>{label}</button>
         )}
       </div>
-    </div>
-  );
-}
-
-const lines = <span className="ss-skel-lines"><span /><span /></span>;
-
-/**
- * What a screen draws while it loads: rows (a thumbnail and two lines) or
- * shelves (a heading bar over a row of covers). Flat blocks with a slow
- * pulse, no shimmer.
- * @param {{ kind?: 'rows' | 'shelves', label: string, count?: number }} props
- *   `label` is what a screen reader hears; `count` is rows, or shelves.
- */
-export function StateStageBSkeleton({ kind = 'rows', label, count }) {
-  const many = count ?? (kind === 'rows' ? 6 : 2);
-  return (
-    <div className={`ss-skel ss-skel--${kind}`} role="status" aria-label={label}>
-      {Array.from({ length: many }, (_, i) => (kind === 'rows' ? (
-        <div key={i} className="ss-skel-row" aria-hidden="true"><span className="ss-skel-thumb" />{lines}</div>
-      ) : (
-        <div key={i} className="ss-skel-shelf" aria-hidden="true">
-          <span className="ss-skel-head" />
-          <div className="ss-skel-cards">
-            {Array.from({ length: 8 }, (_card, j) => <div key={j} className="ss-skel-card"><span className="ss-skel-cover" />{lines}</div>)}
-          </div>
-        </div>
-      )))}
     </div>
   );
 }

@@ -13,7 +13,7 @@ import { supabase } from '@plot/core/supabase.js';
 import { profileJoinedYear, profileStats } from '@plot/core/profileStageB.js';
 import { CARD_IDS } from '@plot/core/shareCards.js';
 import { PROFILE_STAGE_B } from '@plot/core/copy/profileStageB.js';
-import PlotLoader from '@plot/ui/PlotLoader.jsx';
+import Waiting from '../Waiting.jsx';
 import { useApp } from '../../hooks/useApp.js';
 import { useShareCards } from '../../hooks/useShareCards.js';
 import { useSharePreset } from '../../hooks/useSharePreset.js';
@@ -38,7 +38,7 @@ export function FollowListDialog({ kind, targetId, viewerId, onClose }) {
     <ResponsiveDialog title={kind === 'followers' ? P.followersTitle : P.followingTitle} onClose={onClose}>
       <div style={{ padding: '0 1.25rem 1.5rem' }}>
         {users === null
-          ? <div style={{ display: 'flex', justifyContent: 'center', padding: '2rem' }}><PlotLoader size="sm" /></div>
+          ? <Waiting className="loading-state" style={{ minHeight: 80 }} />
           : <UserList users={users} viewerId={viewerId} onNavigate={onClose} empty={kind === 'followers' ? P.noFollowersYet : P.notFollowingAnyoneYet} />}
       </div>
     </ResponsiveDialog>

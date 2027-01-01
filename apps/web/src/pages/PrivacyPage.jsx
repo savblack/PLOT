@@ -9,7 +9,7 @@ export default function PrivacyPage() {
 
         <p className="legal-label">Legal</p>
         <h1>Privacy Policy</h1>
-        <p className="legal-meta">Last updated: December 2026</p>
+        <p className="legal-meta">Last updated: January 2027</p>
 
         <h2>1. Agreement to This Policy</h2>
         <p><strong>By creating an account or using Plot in any way, you acknowledge that you have read, understood, and agree to this Privacy Policy in full. If you do not agree, you must not use the Service.</strong></p>
@@ -95,7 +95,7 @@ export default function PrivacyPage() {
           <li><strong>_ga</strong> and <strong>_ga_&hellip;</strong> (Google Analytics, two years, website only): tell one visitor from another. Analytics.</li>
           <li><strong>__cf_bm</strong> and <strong>cf_clearance</strong> (Cloudflare): Cloudflare may set these to tell people from bots. __cf_bm lasts 30 minutes. Necessary.</li>
         </ul>
-        <p>Local storage in your browser holds, until you sign out or clear it: your sign-in session (Supabase), your theme, your recent searches on this device, titles you picked before signing up, how you first reached Plot (the referring site and campaign tags in the link), small settings the app remembers, and PostHog's analytics identifier. Checkout happens on Stripe's own pages, which set Stripe's cookies there. Plot's pages load no Stripe scripts.</p>
+        <p>Local storage in your browser holds, until you sign out or clear it: your sign-in session (Supabase), your theme, your recent searches on this device, titles you picked before signing up, a copy of your library (your lists, watch history, favorites and reminders) so it shows right away when you come back, how you first reached Plot (the referring site and campaign tags in the link), small settings the app remembers, and PostHog's analytics identifier. Checkout happens on Stripe's own pages, which set Stripe's cookies there. Plot's pages load no Stripe scripts. The iPhone app keeps the same copy of your library on the phone, and removes it when you sign out.</p>
         <p><strong>Turning analytics on or off.</strong> You can turn PostHog and Google Analytics, including session recordings, on or off in this browser from the <a href="https://theplot.tv/privacy#analytics">privacy page on theplot.tv</a>. Where the law requires your consent, such as in the European Union and the United Kingdom, analytics stays off until you accept. Outside those regions, analytics is on by default and you can turn it off at any time. If your browser sends a Global Privacy Control signal, analytics stays off unless you turn it on there. Your choice is saved in a cookie for one year and covers theplot.tv and app.theplot.tv. It applies to this browser only, so it does not cover other browsers, other devices or the iPhone app.</p>
 
         <h2>8. Your Rights</h2>

@@ -6,7 +6,7 @@ import { Redirect, useLocalSearchParams, useRouter } from 'expo-router';
 import { BROWSE_ENABLED } from '@plot/core/features.js';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { IconChevronLeft } from '../../components/icons';
-import Loader from '../../components/Loader';
+import Waiting from '../../components/Waiting';
 import { posterUrl, fontFamily, fontSize, spacing, radii } from '../../lib/tokens';
 import { displayPosterPath } from '@plot/core/artwork.js';
 import { useUserArtwork } from '@plot/core/useUserArtwork.js';
@@ -72,7 +72,7 @@ function BrowseScreenBody() {
             <Text style={note}>{BROWSE.loadError}. {BROWSE.retry}</Text>
           </TouchableOpacity>
         )}
-        {browse && !error && items === null && <Loader fill={false} />}
+        {browse && !error && items === null && <Waiting fill={false} />}
         {browse && !error && items?.length === 0 && <EmptyNote>{BROWSE.empty}</EmptyNote>}
         {!!items?.length && (
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md }}>

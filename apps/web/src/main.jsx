@@ -8,6 +8,7 @@ import { PENDING_PICKS_SOURCE } from './utils/pendingPicks.js';
 import { analyticsAllowed } from './utils/analyticsHost.js';
 import { isAutomatedBrowser, isSaveBotFingerprint } from './utils/saveBotFingerprint.js';
 import { isChunkError, markChunkReload, recentlyReloaded } from './utils/chunkError.js';
+import { snapshotStorage } from './utils/snapshotStorage.js';
 import { redactSensitiveUrl } from './utils/redactUrl.js';
 import { isOpaqueBrowserException } from './utils/opaqueException.js';
 import { track, EVENTS, _setAnalyticsBlocked, _setPostHogClient } from './lib/analytics.js';
@@ -37,6 +38,9 @@ configure({
   traktClientId: import.meta.env.VITE_TRAKT_CLIENT_ID,
   simklClientId: import.meta.env.VITE_SIMKL_CLIENT_ID,
   isDev: import.meta.env.DEV,
+  // The last copy of this person's library, kept in this browser so pages
+  // draw at once on the next visit (core deviceSnapshot.js).
+  snapshotStorage,
   // PKCE instead of Supabase's default implicit flow. Implicit returns the
   // session in the URL fragment (`#access_token=…&refresh_token=…`), which puts
   // a long-lived refresh token into the address bar, browser history, and every

@@ -8,7 +8,7 @@ import { COMMON } from '@plot/core/copy/common.js';
 import { TITLE_STAGE_B } from '@plot/core/copy/titleStageB.js';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { IconChevronLeft } from '../../../components/icons';
-import Loader from '../../../components/Loader';
+import Waiting from '../../../components/Waiting';
 import { TextLink } from '../../../components/Button';
 import { tmdb } from '../../../lib/tmdb';
 import { posterUrl, profileUrl, fontFamily, fontSize, spacing, radii } from '../../../lib/tokens';
@@ -155,7 +155,7 @@ function PersonBody({ personId }: { personId: string }) {
   if (!person) {
     return (
       <View style={{ flex: 1, backgroundColor: colors.bg }}>
-        <Loader />
+        <Waiting />
       </View>
     );
   }

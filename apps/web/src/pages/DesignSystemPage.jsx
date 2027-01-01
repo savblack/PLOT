@@ -1150,20 +1150,14 @@ export default function DesignSystemPage() {
         {/* Loading state */}
         <h3 className="ds-subsection-title">Loading state</h3>
         <p className="ds-section-note" style={{ marginTop: '0.25rem' }}>
-          While a route or panel resolves, the app shows the plot wordmark with its letters pulsing in sequence — centered on the surface, never a spinner.
+          While a route, panel or section loads, the app draws nothing: the page appears when it is ready. The wordmark loader is only for a button that is working on what was just pressed.
         </p>
         <div className="ds-loader-grid">
           <div className="ds-loader-card">
             <div className="ds-loader-demo">
-              <PlotLoader size="lg" tone={dark ? 'dark' : 'light'} />
-            </div>
-            <div className="ds-loader-label">Route fallback · <code>&lt;LoadingSpinner /&gt;</code> → <code>PlotLoader</code></div>
-          </div>
-          <div className="ds-loader-card">
-            <div className="ds-loader-demo">
               <PlotLoader size="sm" tone={dark ? 'dark' : 'light'} />
             </div>
-            <div className="ds-loader-label">Inline / button scale · <code>size="sm"</code></div>
+            <div className="ds-loader-label">A busy button · <code>size="button"</code> or <code>size="sm"</code></div>
           </div>
         </div>
       </Section>

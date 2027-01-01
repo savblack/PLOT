@@ -49,6 +49,7 @@ import PageSheet from '../PageSheet';
 import { TextInput } from '../TextInput';
 import Toggle from '../Toggle';
 import UpgradeSheet from '../UpgradeSheet';
+import Waiting from '../Waiting';
 
 const S = SMART_LIST_STAGE_B;
 const NONE: never[] = [];
@@ -149,9 +150,7 @@ export default function SmartListStageB() {
         <Text style={styles.intro}>{S.intro}</Text>
 
         {loading ? (
-          <View style={styles.rows} accessible accessibilityRole="progressbar" accessibilityLabel={S.loading}>
-            {Array.from({ length: 3 }, (_, i) => <View key={i} style={styles.row}><View style={styles.skeleton} /></View>)}
-          </View>
+          <Waiting fill={false} label={S.loading} />
         ) : cards.length === 0 ? (
           <View style={styles.empty} accessibilityLiveRegion="polite">
             <Text style={styles.emptyTitle}>{S.empty.title}</Text>
@@ -459,7 +458,6 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
   rowMeta: { fontFamily: fontFamily.sansMedium, fontSize: fontSize.sm, lineHeight: 18, color: colors.textMuted },
   fresh: { paddingVertical: 3, paddingHorizontal: spacing.sm, borderRadius: radii.badge, backgroundColor: colors.accentSecondaryDim },
   freshText: { fontFamily: fontFamily.sansBold, fontSize: 12, lineHeight: 16, color: colors.accentSecondary },
-  skeleton: { flex: 1, height: 14, borderRadius: 7, backgroundColor: colors.surfaceSunken },
 
   // ── Premium: the sage spark, on a quiet pill ──
   premium: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, padding: spacing.lg, borderRadius: radii.md, backgroundColor: colors.surface },

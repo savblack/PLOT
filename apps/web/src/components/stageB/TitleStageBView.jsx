@@ -21,6 +21,7 @@ import WritingBox from '../WritingBox.jsx';
 import { MEDIA } from '@plot/core/copy/media.js';
 import './TitleStageB.css';
 import { CastFollowCard, FollowPill } from '../PeopleFollow.jsx';
+import Waiting from '../Waiting.jsx';
 
 const T = TITLE_STAGE_B;
 const KIND_ICON = { movie: 'film', tv: 'tv', anime: 'bolt' };
@@ -298,9 +299,7 @@ function Episodes({ episodes }) {
       )}
       {episodes.tickError && <p className="tb-error" role="alert">{episodes.tickError}</p>}
       {loading ? (
-        <ul className="tb-eps" role="status" aria-label={T.loading}>
-          {[0, 1, 2].map(i => <li key={i} className="tb-ep tb-ep--skeleton" />)}
-        </ul>
+        <Waiting className="loading-state" style={{ minHeight: 80 }} label={T.loading} />
       ) : rows.length === 0 ? (
         <p className="tb-note">{error ? T.episodesError : T.noEpisodes}</p>
       ) : (
@@ -510,7 +509,7 @@ export default function TitleStageBView({ state, closing = false, onBack, onRetr
     <div ref={pageRef} className={`tb-page${closing ? ' is-closing' : ''}`} role="region" aria-label={ready ? title.name : T.loading} tabIndex={-1}>
       <Hero title={ready ? title : null} share={ready ? share : null} menu={ready ? menu : []} favorite={ready ? favorite : null} onBack={onBack} />
 
-      {state === 'loading' && <div className="tb-content tb-content--wait" role="status" aria-label={T.loading}><span className="tb-wait" /><span className="tb-wait tb-wait--short" /></div>}
+      {state === 'loading' && <Waiting className="tb-content" label={T.loading} />}
 
       {state === 'error' && (
         <div className="tb-content tb-content--wait">

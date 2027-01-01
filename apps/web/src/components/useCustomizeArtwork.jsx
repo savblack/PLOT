@@ -8,7 +8,7 @@ import { tmdb } from '@plot/core/tmdb.js';
 import { useUserArtwork } from '@plot/core/useUserArtwork.js';
 import { useApp } from '../hooks/useApp.js';
 import { backdropUrl, logoUrl, posterUrl, profileUrl } from '../utils/images.js';
-import LoadingSpinner from './LoadingSpinner.jsx';
+import Waiting from './Waiting.jsx';
 import ResponsiveDialog from './ResponsiveDialog.jsx';
 import './ArtworkSheet.css';
 import UpgradeSheet from './UpgradeSheet.jsx';
@@ -94,7 +94,7 @@ export function useCustomizeArtwork({ mediaType, tmdbId, seasonNumber, defaults 
         <ResponsiveDialog title={ARTWORK.customize} onClose={() => setOpen(false)} zIndex={1100} tall>
           <div className="artwork-sheet">
             {art.error && <p className="artwork-sheet-note" role="alert">{art.error}</p>}
-            {loading ? <LoadingSpinner /> : failed ? (
+            {loading ? <Waiting /> : failed ? (
               <p className="artwork-sheet-note" role="alert">{ARTWORK.couldNotLoad}</p>
             ) : sections.map(section => {
               const saved = art.path(section.subjectType, section.tmdbId, section.kind, section.seasonNumber);

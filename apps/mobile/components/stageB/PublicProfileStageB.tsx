@@ -35,7 +35,7 @@ import { useAppData } from '../../contexts/AppDataContext';
 import { usePublicProfile } from '../../hooks/usePublicProfile';
 import { useFollows } from '../../hooks/useFollows';
 import Icon from '../Icon';
-import Loader from '../Loader';
+import Waiting from '../Waiting';
 import UserModerationMenu from '../UserModerationMenu';
 import ProfileStageB, {
   FollowListSheet, makeStyles, PillButton, ProfilePage, ProfileShelves, ProfileTop, TopIconButton, useProfilePage, type PeopleKind,
@@ -70,8 +70,8 @@ export default function PublicProfileStageB({ usernameOverride }: { usernameOver
           <TopIconButton label={P.back} onPress={page.onBack}><IconChevronLeft size={22} color={colors.textPrimary} /></TopIconButton>
         </View>
         {loading ? (
-          <View style={styles.loading} accessible accessibilityRole="progressbar" accessibilityLabel={P.loading}>
-            <Loader fill={false} />
+          <View style={styles.loading}>
+            <Waiting fill={false} label={P.loading} />
           </View>
         ) : (
           <View style={styles.missing}>

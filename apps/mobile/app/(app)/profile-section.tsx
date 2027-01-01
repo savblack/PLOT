@@ -13,7 +13,7 @@ import { View, Text, ScrollView, TouchableOpacity, StyleSheet } from 'react-nati
 import { Redirect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { IconChevronLeft } from '../../components/icons';
-import Loader from '../../components/Loader';
+import Waiting from '../../components/Waiting';
 import { supabase } from '../../lib/supabase';
 import { useTheme } from '../../contexts/ThemeContext';
 import { useMediaPanel } from '../../contexts/MediaPanelContext';
@@ -84,7 +84,7 @@ function ProfileSectionScreenBody() {
   const empty = hidden || (section === 'lists' ? lists.length === 0 : result.items.length === 0);
 
   let body: React.ReactNode;
-  if (busy) body = <Loader fill={false} />;
+  if (busy) body = <Waiting fill={false} />;
   else if (locked) body = <Text style={styles.sparse}>{PROFILE_PRIVACY.lockedSubPage}</Text>;
   else if (!profile || empty) body = <Text style={styles.sparse}>{PUBLIC_PROFILE_PAGE.noPublicTitles}</Text>;
   else if (result.error && paged) body = (

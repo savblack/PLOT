@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import PlotLoader from '@plot/ui/PlotLoader.jsx';
 import { track, resetAnalytics, EVENTS } from '../lib/analytics.js';
 import { clearCachedSession } from '../utils/sessionCache.js';
 import './AuthPage.css';
@@ -63,7 +62,6 @@ export default function LogoutPage() {
         <div className="auth-panel-body">
           {working ? (
             <div className="auth-success" aria-live="polite">
-              <PlotLoader />
               <p>Signing you out…</p>
             </div>
           ) : (

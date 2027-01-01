@@ -52,7 +52,7 @@ import { useAppData } from '../../contexts/AppDataContext';
 import { useMediaPanel } from '../../contexts/MediaPanelContext';
 import { fetchHomeTitle } from '../people/HomeShelves';
 import Button from '../Button';
-import { Spinner } from '../Loader';
+import Waiting from '../Waiting';
 import UpgradeSheet from '../UpgradeSheet';
 import { usePremiumCheckout } from '../../lib/usePremiumCheckout';
 import { PREMIUM_SETTINGS_PATH } from '../../lib/premium';
@@ -217,11 +217,7 @@ export default function ForYouStageB({ initialFilter = null }: { initialFilter?:
       <View style={[styles.screen, styles.bare, { paddingTop: insets.top + spacing.lg, paddingBottom: tabClear }]}>
         <Text style={styles.heading} accessibilityRole="header">{titleForView('for-you')}</Text>
         {feed.loading ? (
-          <View style={styles.skeleton} accessible accessibilityRole="progressbar" accessibilityLabel={F.loading}>
-            <View style={[styles.skeletonLine, styles.skeletonShort]} />
-            <View style={[styles.skeletonLine, styles.skeletonTitle]} />
-            <View style={[styles.skeletonLine, styles.skeletonMid]} />
-          </View>
+          <Waiting label={F.loading} />
         ) : feed.failed ? (
           <Message icon="offline" title={F.error.title} body={F.error.body} action={F.error.retry} onAction={feed.reload} styles={styles} colors={colors} />
         ) : (
@@ -238,11 +234,7 @@ export default function ForYouStageB({ initialFilter = null }: { initialFilter?:
         <Chips feed={feed} onImage={false} styles={styles} />
         {feed.filterLoading ? (
           // New loads only once it is chosen.
-          <View style={styles.skeleton} accessible accessibilityRole="progressbar" accessibilityLabel={F.loading}>
-            <View style={[styles.skeletonLine, styles.skeletonShort]} />
-            <View style={[styles.skeletonLine, styles.skeletonTitle]} />
-            <View style={[styles.skeletonLine, styles.skeletonMid]} />
-          </View>
+          <Waiting label={F.loading} />
         ) : (
           <Message title={feed.filter === 'new' ? F.empty.newNone : F.empty.filtered} action={F.empty.showAll} onAction={() => feed.setFilter('all')} styles={styles} colors={colors} />
         )}
@@ -575,11 +567,6 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
   // ── Loading, nothing left, offline ──
   bare: { paddingHorizontal: spacing.lg },
   heading: { fontFamily: fontFamily.display, fontSize: 30, lineHeight: 34, letterSpacing: -0.75, color: colors.textPrimary },
-  skeleton: { flex: 1, maxHeight: 640, justifyContent: 'flex-end', gap: spacing.sm, marginTop: spacing.lg, padding: spacing.lg, borderRadius: 28, backgroundColor: colors.surfaceRaised },
-  skeletonLine: { height: 14, borderRadius: 8, backgroundColor: colors.border },
-  skeletonShort: { width: '30%' },
-  skeletonTitle: { width: '60%', height: 24 },
-  skeletonMid: { width: '45%' },
   message: { alignItems: 'center', gap: spacing.md, paddingTop: 96, paddingHorizontal: spacing.xl, paddingBottom: 48 },
   messageIcon: { width: 56, height: 56, borderRadius: 28, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surfaceRaised },
   messageTitle: { fontFamily: fontFamily.display, fontSize: 22, lineHeight: 28, color: colors.textPrimary, textAlign: 'center' },

@@ -41,6 +41,18 @@
  *   options. Web leaves this undefined (default localStorage session); mobile
  *   injects `{ auth: { storage: AsyncStorage, … } }` so Supabase persists the
  *   session via AsyncStorage. This is the storage seam.
+ * @property {{
+ *   getItem: (key: string) => string | null | Promise<string | null>,
+ *   setItem: (key: string, value: string) => unknown,
+ *   removeItem: (key: string) => unknown,
+ *   keys: () => string[] | Promise<string[]>,
+ * }} [snapshotStorage] Where the last copy of a person's library is kept on
+ *   their device, so a screen can draw before its fetch returns
+ *   (deviceSnapshot.js). Web passes localStorage, which answers at once;
+ *   mobile passes AsyncStorage and hydrates at start-up. `setItem` throws,
+ *   rejects or returns false when the value could not be stored. Unset (tests,
+ *   the import worker): nothing is kept. No entry in the defaults below, for
+ *   the reason given at onAppHintUsed: absent reads as undefined.
  * @property {any} [supabaseClient] Optional pre-built client, used *instead of*
  *   calling createClient. Neither app sets this: it is the seam that lets tests
  *   drive core's data functions and hooks against an in-memory adapter

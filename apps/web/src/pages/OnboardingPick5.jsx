@@ -28,8 +28,6 @@ const S = F.importSources;
 
 // Two rows of four on desktop while a tab loads; one row while the next
 // stretch of the list is on its way.
-const SKELETON_COUNT = 8;
-const MORE_SKELETON_COUNT = 4;
 // Fetch the next stretch this far before the end of the grid comes into view.
 const LOAD_MORE_MARGIN = '800px';
 
@@ -51,16 +49,6 @@ function Tile({ item, status, onPick }) {
         <button type="button" className="btn btn-outline btn-sm p5-action" aria-pressed={status === 'want'} aria-label={P.wantForLabel(kindId, title)} onClick={() => onPick(item, 'want')}>{P.wantFor(kindId)}</button>
         <button type="button" className="btn btn-outline btn-sm p5-action" aria-pressed={status === 'seen'} aria-label={P.doneForLabel(kindId, title)} onClick={() => onPick(item, 'seen')}>{P.doneFor(kindId)}</button>
       </div>
-    </li>
-  );
-}
-
-function SkeletonTile() {
-  return (
-    <li className="p5-tile p5-tile--skeleton" aria-hidden="true">
-      <span className="p5-cover" />
-      <span className="p5-skeleton-line" />
-      <span className="p5-skeleton-pill" />
     </li>
   );
 }
@@ -103,6 +91,7 @@ export default function OnboardingPick5({ saving, saveError, onSkip, onContinue,
   const sources = availableImportSources(getConfig());
   const failed = titles.searchFailed || titles.loadFailed;
   const noResults = titles.hasQuery && !titles.searching && !titles.searchFailed && titles.items.length === 0;
+  const gridWaiting = titles.loading || (titles.hasQuery && titles.searching && titles.items.length === 0);
 
   const cta = (
     <button type="button" className="p5-continue" disabled={!progress.ready || saving} onClick={onContinue}>
@@ -163,13 +152,12 @@ export default function OnboardingPick5({ saving, saveError, onSkip, onContinue,
           {/* A search that worked and matched nothing. */}
           {noResults && <p className="ob-empty" role="status">{F.seed.noResults}</p>}
 
-          <ul className="p5-grid" ref={gridRef}>
-            {titles.loading || (titles.hasQuery && titles.searching && titles.items.length === 0)
-              ? Array.from({ length: SKELETON_COUNT }, (_, i) => <SkeletonTile key={i} />)
-              : titles.items.map(item => (
-                <Tile key={pickKey(item)} item={item} status={pickStatus(picks, item)} onPick={onPick} />
-              ))}
-            {titles.loadingMore && Array.from({ length: MORE_SKELETON_COUNT }, (_, i) => <SkeletonTile key={`more-${i}`} />)}
+          {/* Nothing is drawn while titles load or a search runs: the grid
+              fills in when they arrive. */}
+          <ul className="p5-grid" ref={gridRef} aria-busy={gridWaiting || titles.loadingMore}>
+            {!gridWaiting && titles.items.map(item => (
+              <Tile key={pickKey(item)} item={item} status={pickStatus(picks, item)} onPick={onPick} />
+            ))}
           </ul>
           <div ref={endRef} aria-hidden="true" />
         </main>
@@ -213,7 +201,7 @@ export default function OnboardingPick5({ saving, saveError, onSkip, onContinue,
         </div>
       </div>
 
-      <ImportSourceDialog start={importStart} onContinue={importStart.close} onAddAnother={importStart.addAnother} quiet />
+      <ImportSourceDialog start={importStart} onContinue={importStart.close} onAddAnother={importStart.addAnother} />
     </div>
   );
 }

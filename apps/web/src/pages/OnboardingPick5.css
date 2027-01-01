@@ -183,11 +183,6 @@
 .p5-action { flex: 1; min-width: 0; }
 
 
-.p5-tile--skeleton .p5-cover { background: var(--surface-raised); }
-.p5-skeleton-line { display: block; width: 70%; height: 14px; margin: 2px 0; border-radius: var(--radius-pill); background: var(--surface-raised); }
-.p5-skeleton-pill { display: block; height: 30px; border-radius: var(--radius-pill); background: var(--surface-raised); }
-.p5-tile--skeleton { animation: ob-skeleton-pulse 1.5s ease-in-out infinite; }
-@media (prefers-reduced-motion: reduce) { .p5-tile--skeleton { animation: none; } }
 
 /* The side column. On phones it only shows once "Import instead" opens it,
    and it sits above the grid. */

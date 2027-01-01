@@ -2,7 +2,7 @@ import { Suspense, lazy } from 'react';
 import { createBrowserRouter, Navigate, Outlet, useLocation } from 'react-router-dom';
 import ErrorBoundary from './components/ErrorBoundary.jsx';
 import RouteErrorBoundary from './components/RouteErrorBoundary.jsx';
-import LoadingSpinner from './components/LoadingSpinner.jsx';
+import Waiting from './components/Waiting.jsx';
 import { SHOW_PRICING_PAGE } from './launchFeatures.js';
 import {
   BROWSE_ENABLED, CUSTOM_LOOKS_ENABLED, FOLLOWS_ENABLED, INSIGHTS_ENABLED,
@@ -10,7 +10,18 @@ import {
 } from '@plot/core/features.js';
 import {
   loadHomeStageB, loadLibraryStageB, loadCalendarStageB, loadSearchStageB, loadListPage,
+  preloadSignedInStart,
 } from './routeChunks.js';
+import { readCachedSession } from './utils/sessionCache.js';
+
+// A visit from a browser that is already signed in (the profile cached on this
+// device says so) is going to need the app shell and its page. Ask for them
+// now, all at once, as soon as this file runs and before React draws anything,
+// rather than one after another as the routes below reach them. A signed-out
+// visit and the public pages fetch none of it. This lives here and not in
+// main.jsx because naming these chunks there put their whole dependency lists
+// in the entry script (4.6 KB gzip, over the bundle budget).
+if (typeof window !== 'undefined' && readCachedSession()) preloadSignedInStart(window.location.pathname);
 
 // The auth entry/exit points must never fail, so they're bundled eagerly (not
 // lazy): navigating to /login, /signup or /logout is almost always a
@@ -67,7 +78,7 @@ const TalentPage        = lazy(() => import('./pages/TalentPage.jsx'));
 const PlansPage         = lazy(() => import('./pages/PlansPage.jsx'));
 const BrowsePage        = lazy(() => import('./pages/BrowsePage.jsx'));
 
-const wrap = (el) => <Suspense fallback={<LoadingSpinner />}>{el}</Suspense>;
+const wrap = (el) => <Suspense fallback={<Waiting />}>{el}</Suspense>;
 // A page behind a switch in @plot/core/features.js: while the switch is off an
 // old link or bookmark lands on Home (signed out, on sign-in first), never on a
 // 404 or a blank page.
@@ -127,7 +138,7 @@ const router = createBrowserRouter([
   {
     path: '/onboarding',
     element: quietWrap(
-      <ProtectedRoute skipOnboardingCheck quiet>
+      <ProtectedRoute skipOnboardingCheck>
         <ErrorBoundary><OnboardingFlow /></ErrorBoundary>
       </ProtectedRoute>
     ),

@@ -36,7 +36,7 @@ import Icon from '../Icon';
 import ImportHistoryModal from '../ImportHistoryModal';
 import ImportSourceIcon from '../ImportSourceIcon';
 import ImportSourceSheet from '../ImportSourceSheet';
-import { Spinner } from '../Loader';
+import { Spinner } from '../Waiting';
 
 const I = SETTINGS_STAGE_B.imports;
 // How long "Import finished" stays up.

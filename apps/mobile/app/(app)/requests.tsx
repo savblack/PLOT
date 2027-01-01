@@ -3,7 +3,7 @@
  * Incoming requests to follow a private profile; approve or decline each.
  */
 import BackBar from '../../components/BackBar';
-import Loader from '../../components/Loader';
+import Waiting from '../../components/Waiting';
 import { useMemo } from 'react';
 import {
   View, Text, ScrollView, StyleSheet,
@@ -48,7 +48,7 @@ function RequestsScreenBody() {
         <Text style={styles.intro}>{PROFILE_PRIVACY.followRequestsIntro}</Text>
 
         {loading ? (
-          <Loader fill={false} />
+          <Waiting fill={false} />
         ) : shown.length === 0 ? (
           <EmptyState title={PROFILE_PRIVACY.followRequestsEmptyTitle} body={PROFILE_PRIVACY.followRequestsEmptyBody} />
         ) : (

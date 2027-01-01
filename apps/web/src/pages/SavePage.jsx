@@ -5,7 +5,6 @@ import { supabase } from '@plot/core/supabase.js';
 import { tmdb } from '@plot/core/tmdb.js';
 import { writePendingSave, skipsSavePreview } from '../utils/pendingSave.js';
 import { parsePicksParam, writePendingPicks } from '../utils/pendingPicks.js';
-import PlotLoader from '@plot/ui/PlotLoader.jsx';
 import { SAVE_PAGE } from '../copy/savePage.js';
 import { isKnownAccountBrowser } from '../utils/accountRecognition.js';
 import PlotLogo from '../components/PlotLogo.jsx';
@@ -144,11 +143,7 @@ export default function SavePage() {
   }, [params, navigate, src, signupHref]);
 
   if (phase !== 'preview') {
-    return (
-      <div className="app-boot-loader">
-        <PlotLoader />
-      </div>
-    );
+    return <div className="app-boot-loader" aria-busy="true" />;
   }
 
   const name = title?.title || title?.name || null;

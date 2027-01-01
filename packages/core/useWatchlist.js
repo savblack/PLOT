@@ -1,10 +1,11 @@
-import { readListItems } from './listReads.js';
+import { readMyList } from './listReads.js';
+import { readSnapshot, writeSnapshot } from './deviceSnapshot.js';
 import { on, emit, LISTS_CHANGED_EVENT } from './events.js';
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { supabase } from './supabase.js';
 import { tmdb, getTmdbRegion } from './tmdb.js';
 import { providerIdsForRegion, tmdbIdFromItem } from './media.js';
-import { deleteListItem, saveListItem, getOrCreateMyListId, findTitle, hasTitle, withoutTitle, heldOnlyAsOtherType, statedMediaType } from './userMedia.js';
+import { deleteListItem, saveListItem, findTitle, hasTitle, withoutTitle, heldOnlyAsOtherType, statedMediaType } from './userMedia.js';
 import { getConfig } from './config.js';
 import { localDateStr } from './date.js';
 import { reportActionFailure, reportLoadFailure, isReadOnlyRefusal, FAILED_ACTIONS, FAILED_LOADS } from './actionFailures.js';
@@ -71,10 +72,15 @@ function enqueueTraktAction(userId, integrationId, action, payload) {
  *   reload: () => Promise<void>;
  * }}
  */
+const SNAPSHOT = 'watchlist';
+
 export function useWatchlist(userId) {
-  const [listId,    setListId]    = useState(null);
-  const [items,     setItems]     = useState([]);
-  const [loading,   setLoading]   = useState(true);
+  // The first render draws from the copy of this account's list kept on the
+  // device, when there is one (deviceSnapshot.js). The load below still runs
+  // at once and replaces it; `loading` is only true when there is no copy.
+  const [listId,    setListId]    = useState(() => readSnapshot(userId, SNAPSHOT)?.listId ?? null);
+  const [items,     setItems]     = useState(() => readSnapshot(userId, SNAPSHOT)?.items ?? []);
+  const [loading,   setLoading]   = useState(() => !readSnapshot(userId, SNAPSHOT));
   const [listError, setListError] = useState(null);
 
   // Cache the active Trakt integration ID so add/remove can enqueue outbox rows.
@@ -95,19 +101,36 @@ export function useWatchlist(userId) {
   // an account only: a reload (undo, every import tick) keeps the rows up, so
   // nothing gated on `loading` flashes. Switching account is a first load.
   const loadedFor = useRef(null);
+  // The account whose device copy the state above started from, and the list
+  // id last known for the account on screen.
+  const shownFor = useRef(readSnapshot(userId, SNAPSHOT) ? userId : null);
+  const knownListId = useRef(listId);
 
   /* ── Bootstrap: get or create the list ── */
   const bootstrap = useCallback(async () => {
     if (!userId) { setLoading(false); return; }
     setListError(null);
-    if (loadedFor.current !== userId) setLoading(true);
+    if (loadedFor.current !== userId) {
+      // A first load for this account. With a copy on the device the rows are
+      // (or now go) on screen and nothing waits; without one this is the wait.
+      const copy = readSnapshot(userId, SNAPSHOT);
+      if (copy && shownFor.current !== userId) {
+        setListId(copy.listId ?? null);
+        setItems(copy.items ?? []);
+      }
+      setLoading(!copy);
+      shownFor.current = userId;
+      knownListId.current = copy?.listId ?? null;
+    }
 
     try {
-      // ── 1. Resolve the watchlist, creating it if missing.
-      // The read/create/23505-recovery sequence lives in getOrCreateMyListId —
-      // this hook used to carry its own copy of it, so the same race had two
-      // implementations that could drift. See its tests for the race itself.
-      const resolvedListId = await getOrCreateMyListId({ userId });
+      // The list's id goes into state as soon as it is known, before its titles
+      // are in, so a save made meanwhile has a list to go to (as before).
+      const { listId: resolvedListId, items: listItems } = await readMyList({
+        userId,
+        knownListId: knownListId.current,
+        onListId: (id) => { if (id) { setListId(id); knownListId.current = id; } },
+      });
 
       if (!resolvedListId) {
         const msg = 'Could not get or create list';
@@ -117,10 +140,6 @@ export function useWatchlist(userId) {
         return;
       }
 
-      setListId(resolvedListId);
-
-      // ── 2. Load items
-      const listItems = await readListItems({ userId, listId: resolvedListId });
       listItems.sort((a,b) => String(b.created_at || '').localeCompare(String(a.created_at || '')));
 
       setItems(listItems || []);
@@ -137,6 +156,13 @@ export function useWatchlist(userId) {
   // eslint-disable-next-line react-hooks/set-state-in-effect -- bootstrap encapsulates the staged local state updates
   useEffect(() => { bootstrap(); }, [bootstrap]);
   useEffect(() => on(LISTS_CHANGED_EVENT, bootstrap), [bootstrap]);
+
+  // Keep the device copy in step with what the server returned and with every
+  // add and remove since. Not before the first load: until then `items` may
+  // be the copy itself, or for one render the previous account's rows.
+  useEffect(() => {
+    if (userId && listId && loadedFor.current === userId) writeSnapshot(userId, SNAPSHOT, { listId, items });
+  }, [userId, listId, items]);
 
   /* ── Check membership ── */
   const isInList = useCallback(

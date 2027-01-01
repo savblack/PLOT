@@ -14,7 +14,8 @@ import { posterUrl, backdropUrl } from '../../utils/images.js';
 import Icon from '../Icon.jsx';
 import { HOME_STAGE_B } from '@plot/core/copy/homeStageB.js';
 import { FOR_YOU } from '@plot/core/copy/forYou.js';
-import StateStageB, { StateStageBSkeleton } from './StateStageB.jsx';
+import StateStageB from './StateStageB.jsx';
+import Waiting from '../Waiting.jsx';
 import { MEDIA } from '@plot/core/copy/media.js';
 import './HomeStageB.css';
 
@@ -188,7 +189,7 @@ export default function HomeStageBView({ head, kinds, setup, upNext, forYou, rel
       <div className="hb-page hb-page--state">
         <h1 className="hb-sr">{head.title}</h1>
         {state.kind === 'loading' ? (
-          <StateStageBSkeleton kind="shelves" label={H.states.loading} />
+          <Waiting label={H.states.loading} />
         ) : state.kind === 'error' ? (
           <StateStageB kind="error" fill onAction={state.onRetry} />
         ) : (

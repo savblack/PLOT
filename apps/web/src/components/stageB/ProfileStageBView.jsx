@@ -12,6 +12,7 @@ import { PROFILE_STAGE_B } from '@plot/core/copy/profileStageB.js';
 import { profileInitial, profileWatchedDate } from '@plot/core/profileStageB.js';
 import { posterUrl } from '../../utils/images.js';
 import Icon from '../Icon.jsx';
+import Waiting from '../Waiting.jsx';
 import { IconChevronLeft, IconSettings } from '../navIcons.jsx';
 import './ProfileStageB.css';
 
@@ -198,12 +199,7 @@ export function ProfileTop({
 
 /** The page while the profile is on its way. */
 export function ProfileLoading() {
-  return (
-    <div className="pf-loading" role="status" aria-label={P.loading}>
-      <span className="pf-avatar" />
-      <span className="pf-loading-line" />
-    </div>
-  );
+  return <Waiting label={P.loading} />;
 }
 
 /**

@@ -20,6 +20,7 @@ import { IconChevronLeft } from '../icons';
 import Stars from '../Stars';
 import { CastFollowCard, FollowPill } from '../people/FollowControls';
 import { TrailerPlayer } from '../TrailerPlayer';
+import Waiting from '../Waiting';
 import { DISPLAY_MAX_FONT_SCALE, useAccessibilityTextSize } from '../../lib/a11y';
 
 const T = TITLE_STAGE_B;
@@ -453,9 +454,7 @@ export function Episodes({ episodes, styles, colors }: Common & { episodes: Epis
       ) : null}
       {episodes.tickError ? <Text style={styles.error} accessibilityRole="alert">{episodes.tickError}</Text> : null}
       {loading ? (
-        <View accessible accessibilityRole="progressbar" accessibilityLabel={T.loading}>
-          {[0, 1, 2].map(i => <View key={i} style={[styles.ep, styles.epSkeleton]} />)}
-        </View>
+        <Waiting fill={false} label={T.loading} />
       ) : rows.length === 0 ? (
         <Text style={styles.note}>{error ? T.episodesError : T.noEpisodes}</Text>
       ) : (
@@ -603,8 +602,6 @@ export const makeTitleStyles = (colors: Palette) => StyleSheet.create({
   note: { fontFamily: fontFamily.sans, fontSize: fontSize.md, lineHeight: 22, color: colors.textSecondary },
   small: { fontFamily: fontFamily.sans, fontSize: fontSize.sm, lineHeight: 18, color: colors.textSecondary },
   error: { fontFamily: fontFamily.sans, fontSize: fontSize.sm, lineHeight: 18, color: colors.danger },
-  wait: { height: 22, borderRadius: radii.badge, backgroundColor: colors.surfaceSunken },
-  waitShort: { width: '60%' },
   off: { opacity: 0.6 },
 
   // ── Hero ──
@@ -696,7 +693,6 @@ export const makeTitleStyles = (colors: Palette) => StyleSheet.create({
   seasonTextOn: { color: colors.bg },
   ep: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: 66, padding: spacing.md, borderRadius: radii.md },
   epNext: { backgroundColor: colors.surface },
-  epSkeleton: { marginBottom: spacing.xs, backgroundColor: colors.surface },
   epNum: { width: 28, fontFamily: fontFamily.sansBold, fontSize: fontSize.md, lineHeight: 22, color: colors.textSecondary },
   epBody: { flex: 1, minWidth: 0, gap: 2 },
   epName: { fontFamily: fontFamily.sansBold, fontSize: fontSize.md, lineHeight: 22, color: colors.textPrimary },

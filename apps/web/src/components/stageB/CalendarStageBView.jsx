@@ -13,7 +13,8 @@ import { titleForView } from '@plot/core/navigation.js';
 import { posterUrl } from '../../utils/images.js';
 import Icon from '../Icon.jsx';
 import Segmented from '../Segmented.jsx';
-import StateStageB, { StateStageBSkeleton } from './StateStageB.jsx';
+import StateStageB from './StateStageB.jsx';
+import Waiting from '../Waiting.jsx';
 import { MEDIA } from '@plot/core/copy/media.js';
 import './CalendarStageB.css';
 
@@ -126,7 +127,7 @@ export default function CalendarStageBView({ scope, onScope, days, loading, toda
       <div className="cb-body">
         <div className="cb-list" ref={listRef} aria-busy={loading}>
           {loading ? (
-            <StateStageBSkeleton kind="rows" label={C.loading} />
+            <Waiting label={C.loading} />
           ) : failed ? (
             <StateStageB kind="error" fill onAction={onRetry} />
           ) : days.length === 0 ? (

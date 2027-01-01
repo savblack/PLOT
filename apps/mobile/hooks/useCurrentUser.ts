@@ -22,11 +22,19 @@ interface Profile {
 
 const FOREGROUND_RECHECK_MS = 60_000;
 
-export function useCurrentUser() {
-  const [userId,  setUserId]  = useState<string | null>(null);
-  const [user,    setUser]    = useState<any>(null);
+/**
+ * @param initialUser The signed-in user the root layout already holds when it
+ *   mounts the provider. With it the account is known on the very first
+ *   render, so every data hook below can draw from the copy of the library
+ *   kept on the phone (core deviceSnapshot.js) instead of starting empty and
+ *   learning who is signed in a moment later. The session read below still
+ *   runs and stays the authority.
+ */
+export function useCurrentUser(initialUser: { id: string } | null = null) {
+  const [userId,  setUserId]  = useState<string | null>(initialUser?.id ?? null);
+  const [user,    setUser]    = useState<any>(initialUser);
   const [profile, setProfile] = useState<Profile | null>(null);
-  const profileOwnerRef = useRef<string | null>(null);
+  const profileOwnerRef = useRef<string | null>(initialUser?.id ?? null);
   // Entitlement reads in the order they were sent, so a slow early answer
   // cannot overwrite a later one (back from checkout, two go out together).
   const entitlementRead = useRef(0);

@@ -28,13 +28,13 @@ import Icon from '../Icon.jsx';
 import KebabMenu from '../KebabMenu.jsx';
 import ReadOnlyLine from '../ReadOnlyLine.jsx';
 import SearchField from '../SearchField.jsx';
+import Waiting from '../Waiting.jsx';
 import { MEDIA } from '@plot/core/copy/media.js';
 import './SearchStageB.css';
 
 const S = SEARCH_STAGE_B;
 const KIND_ICON = { movie: 'film', tv: 'tv', anime: 'bolt', book: 'book', game: 'game' };
 const RAIL_COUNT = 8;
-const MATCH_COUNT = 5;
 
 // `settled`: every count is in. Only then does a kind with nothing found drop out
 // (never All, never the one picked), so the row doesn't jump while results arrive.
@@ -98,9 +98,7 @@ function Browse({ trending, kind, cards }) {
           )}
         </div>
         {trending.loading ? (
-          <ul className="sb-rail" role="status" aria-label={S.loading}>
-            {Array.from({ length: RAIL_COUNT }, (_, i) => <li key={i} role="presentation" className="sb-card sb-card--skeleton"><span className="sb-cover" /></li>)}
-          </ul>
+          <Waiting className="loading-state" label={S.loading} />
         ) : (
           <ul className={`sb-rail${all ? ' sb-rail--grid' : ''}`}>
             {shown.map(item => (
@@ -182,9 +180,7 @@ function Matches({ matches, kind, cards }) {
         {matches.onCreate && <button type="button" className="sb-see-all" onClick={matches.onCreate}>{S.createSmartList}</button>}
       </div>
       {waiting ? (
-        <ul className="sb-rail sb-rail--grid" role="status" aria-label={S.loading}>
-          {Array.from({ length: MATCH_COUNT }, (_, i) => <li key={i} className="sb-card sb-card--skeleton"><span className="sb-cover" /></li>)}
-        </ul>
+        <Waiting className="loading-state" label={S.loading} />
       ) : (
         <ul className="sb-rail sb-rail--grid">
           {items.map(item => (

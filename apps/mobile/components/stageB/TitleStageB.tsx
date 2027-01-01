@@ -92,6 +92,7 @@ import NoticeToast from '../NoticeToast';
 import StreamingAlertsCard from '../StreamingAlertsCard';
 import UndoToast from '../UndoToast';
 import UpgradeSheet from '../UpgradeSheet';
+import Waiting from '../Waiting';
 import ArtworkSheetStageB from './ArtworkSheetStageB';
 import { useFollowPerson } from '../people/useFollowPerson';
 import {
@@ -563,10 +564,7 @@ function TitlePage({ itemId, itemType, onClose, styles }: Props & { styles: Styl
         />
 
         {state === 'loading' ? (
-          <View style={styles.content} accessible accessibilityRole="progressbar" accessibilityLabel={T.loading}>
-            <View style={styles.wait} />
-            <View style={[styles.wait, styles.waitShort]} />
-          </View>
+          <Waiting style={styles.content} label={T.loading} />
         ) : null}
 
         {state === 'error' ? (

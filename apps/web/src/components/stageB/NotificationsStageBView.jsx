@@ -13,6 +13,7 @@ import { titleForView } from '@plot/core/navigation.js';
 import { posterUrl } from '../../utils/images.js';
 import Avatar from '../Avatar.jsx';
 import Icon from '../Icon.jsx';
+import Waiting from '../Waiting.jsx';
 import './NotificationsStageB.css';
 
 const T = NOTIFICATIONS_STAGE_B;
@@ -72,9 +73,7 @@ export default function NotificationsStageBView({
       </div>
 
       {loading ? (
-        <ul className="nt-card" role="status" aria-label={T.loading}>
-          {Array.from({ length: 4 }, (_, i) => <li key={i} role="presentation" className="nt-row nt-row--skeleton"><span className="nt-thumb" /><span className="nt-skeleton" /></li>)}
-        </ul>
+        <Waiting className="loading-state" label={T.loading} />
       ) : empty ? (
         <div className="nt-empty" role="status">
           <p className="nt-empty-title">{T.empty.title}</p>

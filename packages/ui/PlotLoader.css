@@ -1,18 +1,3 @@
-.page-loader {
-  min-height: calc(100dvh - var(--header-h) - var(--bottom-inset) - 4.5rem);
-  display: grid;
-  place-items: center;
-}
-
-.app-boot-loader {
-  position: fixed;
-  inset: 0;
-  z-index: 1000;
-  display: grid;
-  place-items: center;
-  background: var(--bg);
-}
-
 /* The wordmark loader. A faint wordmark fills from left to right, holds, then
    empties the same way, every 2s. Each pass fills in the next colour:
    charcoal, grey, pink, grey (8s for the full round). The colour steps while
@@ -50,11 +35,6 @@
   animation:
     plot-fill-sweep 2s cubic-bezier(0.65, 0, 0.35, 1) infinite,
     plot-fill-color 8s step-end infinite;
-}
-
-@media (max-width: 720px) {
-  .page-loader .plot-loader,
-  .app-boot-loader .plot-loader { --plot-loader-font-size: 26px; }
 }
 
 @keyframes plot-fill-sweep {

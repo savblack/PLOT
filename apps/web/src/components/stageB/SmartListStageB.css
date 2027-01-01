@@ -34,8 +34,6 @@ button.sl-row:hover .sl-row-title { text-decoration: underline; }
 .sl-empty-title { margin: 0; font-size: 15px; font-weight: 600; line-height: 22px; }
 .sl-empty-body { margin: 0; max-width: 44ch; font-size: 15px; line-height: 22px; color: var(--text-secondary); }
 
-.sl-skeleton { display: block; flex: 1; height: 14px; border-radius: 7px; background: var(--surface-sunken); animation: sl-pulse 1.4s ease-in-out infinite; }
-@keyframes sl-pulse { 50% { opacity: 0.6; } }
 
 /* ── The dialog ── */
 .sl-form { display: flex; flex-direction: column; gap: 20px; padding: 16px 20px 20px; }
@@ -95,6 +93,5 @@ button.sl-row:hover .sl-row-title { text-decoration: underline; }
   .sl-premium { padding: 20px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .sl-skeleton { animation: none; }
   .sl-switch, .sl-switch::after, .sl-posters { transition: none; }
 }

@@ -35,7 +35,7 @@ import Button, { TextLink } from './Button';
 import Chip, { Tag } from './Chip';
 import ComposeSheet from './ComposeSheet';
 import EmptyState from './EmptyState';
-import Loader from './Loader';
+import Waiting from './Waiting';
 import { PosterArt } from './PosterCard';
 import Stars from './Stars';
 import { TextInput } from './TextInput';
@@ -108,7 +108,7 @@ export default function MediaItemView({ itemId }: { itemId: string }) {
   const busy = Boolean(page.saving);
   let body;
   if (page.loading) {
-    body = <Loader />;
+    body = <Waiting />;
   } else if (page.error) {
     body = <EmptyState title={MEDIA_ITEM.loadFailedTitle} action={<Button label={MEDIA_ITEM.retry} size="sm" onPress={page.reload} />} />;
   } else if (!item) {

@@ -20,7 +20,7 @@ import { usePageSheetTop } from './PageSheet';
 import Svg, { Path, Polyline, Line } from 'react-native-svg';
 import { IconChevronRight, IconCheck } from './icons';
 import Button, { TextLink } from './Button';
-import Loader from './Loader';
+import Waiting from './Waiting';
 import { useDialog } from './Dialog';
 import { tmdb } from '../lib/tmdb';
 import { importReportMessages, importListSelections, importListResultMessage } from '@plot/core/importDocument.js';
@@ -682,7 +682,7 @@ function AccountImportHistoryModal({ userId, onClose, entry = IMPORT_ENTRY_POINT
         {/* ── Step: resolving ─────────────────────────────────────────── */}
         {step === 'resolving' && (
           <View style={[styles.body, styles.center]}>
-            <Loader fill={false} />
+            <Waiting fill={false} />
             <Text style={styles.resolvingTitle}>Matching titles…</Text>
             <Text style={styles.resolvingCount}>{resolveDone} / {resolveTotal}</Text>
             <View style={styles.progressBarBg}>
@@ -763,7 +763,7 @@ function AccountImportHistoryModal({ userId, onClose, entry = IMPORT_ENTRY_POINT
         {/* ── Step: importing ─────────────────────────────────────────── */}
         {step === 'importing' && (
           <View style={[styles.body, styles.center]}>
-            <Loader fill={false} />
+            <Waiting fill={false} />
             <Text style={styles.resolvingTitle}>Importing…</Text>
             <Text style={styles.resolvingCount}>{importDone} / {importTotal}</Text>
             <View style={styles.progressBarBg}>

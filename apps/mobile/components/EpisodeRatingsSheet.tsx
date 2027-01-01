@@ -23,7 +23,7 @@ import { fontFamily, fontSize, spacing, type Palette } from '../lib/tokens';
 import BottomSheet from './BottomSheet';
 import Button, { TextLink } from './Button';
 import Chip from './Chip';
-import Loader from './Loader';
+import Waiting from './Waiting';
 import PageSheet from './PageSheet';
 
 const BANDS = [
@@ -119,7 +119,7 @@ function EpisodeRatingsBody({ tvId, details, style }: { tvId: number; details: R
   return (
       <View style={[styles.sheet, style]}>
         {data.status === 'loading' || data.status === 'idle' ? (
-          <Loader />
+          <Waiting />
         ) : wrapBody(
           <>
             <View style={styles.sources}>

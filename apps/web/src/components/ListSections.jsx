@@ -16,7 +16,7 @@ import { COMMON } from '../copy/common.js';
 import KebabMenu from './KebabMenu.jsx';
 import { useSelection } from '../hooks/useSelection.js';
 import ConfirmModal from './ConfirmModal.jsx';
-import PlotLoader from '@plot/ui/PlotLoader.jsx';
+import Waiting from './Waiting.jsx';
 import DialogActions from './DialogActions.jsx';
 import ResponsiveDialog from './ResponsiveDialog.jsx';
 import EmptyState from './EmptyState.jsx';
@@ -154,7 +154,7 @@ export function AddToRankModal({ listType, rank, onAdd, onClose }) {
 
         <div className="responsive-dialog-scroll">
           {searching && (
-            <div className="loading-state" style={{ minHeight: 80 }}><PlotLoader size="sm" /></div>
+            <Waiting className="loading-state" style={{ minHeight: 80 }} />
           )}
           {tab === 'history' && historyFiltered.map(entry => (
             <ModalResultRow key={entry.id} item={entry} onSelect={handleSelect} />
@@ -262,7 +262,7 @@ export function AddToFavoritesModal({ title = 'Add to Favorites', onAdd, onClose
           />
         </div>
         <div className="responsive-dialog-scroll">
-          {searching && <div className="loading-state" style={{ minHeight: 80 }}><PlotLoader size="sm" /></div>}
+          {searching && <Waiting className="loading-state" style={{ minHeight: 80 }} />}
           {tab === 'history' && historyFiltered.map(entry => (
             <ModalResultRow key={entry.id} item={entry} onSelect={handleSelect} />
           ))}

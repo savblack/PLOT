@@ -33,6 +33,7 @@ import { useAppData } from '../../contexts/AppDataContext';
 import { useMediaPanel } from '../../contexts/MediaPanelContext';
 import { useCalendarEvents } from '../../hooks/useCalendarEvents';
 import Icon from '../Icon';
+import Waiting from '../Waiting';
 
 const C = CALENDAR_STAGE_B;
 const WEEKDAYS: string[] = C.weekdays;
@@ -176,17 +177,7 @@ export default function CalendarStageB() {
 
       <View style={styles.list} onLayout={e => { listTop.current = e.nativeEvent.layout.y; }}>
         {loading ? (
-          <View accessible accessibilityRole="progressbar" accessibilityLabel={C.loading}>
-            {[0, 1, 2, 3, 4].map(i => (
-              <View key={i} style={styles.row}>
-                <View style={styles.thumb} />
-                <View style={styles.rowText}>
-                  <View style={[styles.skeletonLine, styles.skeletonTitle]} />
-                  <View style={styles.skeletonLine} />
-                </View>
-              </View>
-            ))}
-          </View>
+          <Waiting fill={false} label={C.loading} />
         ) : days.length === 0 ? (
           <View style={styles.empty} accessibilityLiveRegion="polite">
             <Text style={styles.emptyTitle}>{empty.title}</Text>
@@ -297,8 +288,6 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
   tagNow: { backgroundColor: colors.accentSecondaryFill },
   tagText: { flexShrink: 1, fontFamily: fontFamily.sansBold, fontSize: fontSize.xs, lineHeight: 14, letterSpacing: 0.88, color: colors.textSecondary },
   tagNowText: { color: colors.onAccentSecondaryFill },
-  skeletonLine: { width: '40%', height: 12, borderRadius: 6, backgroundColor: colors.border },
-  skeletonTitle: { width: '60%', height: 16 },
   empty: { alignItems: 'center', gap: 4, paddingVertical: 48 },
   emptyTitle: { fontFamily: fontFamily.sansBold, fontSize: fontSize.md, lineHeight: 22, color: colors.textPrimary, textAlign: 'center' },
   emptyBody: { maxWidth: 320, fontFamily: fontFamily.sans, fontSize: fontSize.md, lineHeight: 22, color: colors.textSecondary, textAlign: 'center' },

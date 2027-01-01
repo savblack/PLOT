@@ -43,6 +43,7 @@ import { useFollowRequests, type FollowRequester } from '../../hooks/useFollowRe
 import { Avatar } from '../Avatar';
 import Icon from '../Icon';
 import { IconChevronLeft } from '../icons';
+import Waiting from '../Waiting';
 
 const T = NOTIFICATIONS_STAGE_B;
 const GROUP_LABELS: Record<'today' | 'earlier', string> = T.groups;
@@ -136,14 +137,7 @@ export default function NotificationsStageB() {
       </View>
 
       {busy ? (
-        <View style={styles.card} accessible accessibilityRole="progressbar" accessibilityLabel={T.loading}>
-          {Array.from({ length: 4 }, (_, i) => (
-            <View key={i} style={styles.row}>
-              <View style={styles.thumb} />
-              <View style={styles.skeleton} />
-            </View>
-          ))}
-        </View>
+        <Waiting fill={false} label={T.loading} />
       ) : empty ? (
         <View style={styles.empty} accessibilityLiveRegion="polite">
           <Text style={styles.emptyTitle}>{T.empty.title}</Text>
@@ -267,7 +261,6 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
   // Not seen yet: the accent, as a state.
   dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: colors.accent },
   requestActions: { flexDirection: 'row', gap: 6 },
-  skeleton: { flex: 1, height: 14, borderRadius: 7, backgroundColor: colors.surfaceSunken },
 
   // ── Small pills: Approve, Decline, Choose your alerts ──
   pill: { minHeight: 32, justifyContent: 'center', paddingVertical: 6, paddingHorizontal: 14, borderWidth: 1, borderColor: colors.borderStrong, borderRadius: radii.pill, backgroundColor: colors.surfaceRaised },

@@ -10,7 +10,7 @@ import * as Linking from 'expo-linking';
 import type { EmailOtpType } from '@supabase/supabase-js';
 import { consumeMagicLink } from '../../lib/magicLink';
 import { useTheme } from '../../contexts/ThemeContext';
-import Loader from '../../components/Loader';
+import Waiting from '../../components/Waiting';
 
 // The email types whose links come back into the app (see
 // app/(auth)/index.tsx AUTH_APP_CALLBACK). Recovery stays on the web.
@@ -46,7 +46,7 @@ export default function AuthCallback() {
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
-      <Loader />
+      <Waiting />
     </View>
   );
 }

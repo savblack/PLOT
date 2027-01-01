@@ -16,6 +16,7 @@ import { titleForView } from '@plot/core/navigation.js';
 import { posterUrl } from '../../utils/images.js';
 import Icon from '../Icon.jsx';
 import ReadOnlyLine from '../ReadOnlyLine.jsx';
+import Waiting from '../Waiting.jsx';
 import './ForYou.css';
 
 const F = FOR_YOU;
@@ -255,7 +256,7 @@ export default function ForYouView({ feed, kinds, meta, overview, taste, showPer
         <h1 className="fy-heading">{titleForView('for-you')}</h1>
         <div className="fy-stage">
           {feed.loading ? (
-            <div className="fy-card fy-card--skeleton" role="status" aria-label={F.loading}><span /><span /><span /></div>
+            <Waiting className="loading-state" label={F.loading} />
           ) : feed.failed ? (
             <Message icon="offline" title={F.error.title} body={F.error.body} action={F.error.retry} onAction={feed.reload} />
           ) : (
@@ -271,7 +272,7 @@ export default function ForYouView({ feed, kinds, meta, overview, taste, showPer
 
       <div className="fy-stage">
         {!card && feed.filterLoading ? (
-          <div className="fy-card fy-card--skeleton" role="status" aria-label={F.loading}><span /><span /><span /></div>
+          <Waiting className="loading-state" label={F.loading} />
         ) : !card ? (
           <Message title={feed.filter === 'new' ? F.empty.newNone : F.empty.filtered} action={F.empty.showAll} onAction={() => feed.setFilter('all')} />
         ) : (

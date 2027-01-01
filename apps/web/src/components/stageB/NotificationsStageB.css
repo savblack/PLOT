@@ -33,9 +33,6 @@ button.nt-row:hover .nt-row-title { text-decoration: underline; }
 .nt-empty-title { margin: 0; font-size: 15px; font-weight: 600; line-height: 22px; }
 .nt-empty-body { margin: 0 0 12px; max-width: 44ch; font-size: 15px; line-height: 22px; color: var(--text-secondary); }
 
-.nt-row--skeleton { padding: 12px 0; }
-.nt-skeleton { display: block; flex: 1; height: 14px; border-radius: 7px; background: var(--surface-sunken); animation: nt-pulse 1.4s ease-in-out infinite; }
-@keyframes nt-pulse { 50% { opacity: 0.6; } }
 
 @media (min-width: 1024px) {
   .nt-page { padding-top: 16px; gap: 20px; }
@@ -43,4 +40,3 @@ button.nt-row:hover .nt-row-title { text-decoration: underline; }
   .nt-card { padding: 4px 20px; }
   .nt-row { gap: 14px; }
 }
-@media (prefers-reduced-motion: reduce) { .nt-skeleton { animation: none; } }

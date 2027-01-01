@@ -1,6 +1,7 @@
 import { readListItems } from './listReads.js';
 import { on, emit, LISTS_CHANGED_EVENT } from './events.js';
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
+import { readSnapshot, writeSnapshot } from './deviceSnapshot.js';
 import { supabase } from './supabase.js';
 import { genreIdsFromItem, mediaIdentityRow, tmdbIdFromItem } from './media.js';
 import { getConfig } from './config.js';
@@ -67,13 +68,32 @@ import { isSmartList } from './smartLists.js';
  *   refresh: () => Promise<void>;
  * }}
  */
+/** How many lists have their titles read at once. */
+const LIST_READS_AT_ONCE = 8;
+
 export function useCustomLists(userId, { includeShared = false } = {}) {
-  const [lists,   setLists]   = useState([]);
-  const [smartLists, setSmartLists] = useState([]);
-  const [loading, setLoading] = useState(true);
+  // With and without shared lists are different collections, so they keep
+  // separate copies on the device (deviceSnapshot.js).
+  const snapshotName = includeShared ? 'customLists+shared' : 'customLists';
+  // The first render draws from that copy when there is one. The load below
+  // still runs at once and replaces it; `loading` is only true without one.
+  const [lists,   setLists]   = useState(() => readSnapshot(userId, snapshotName)?.lists ?? []);
+  const [smartLists, setSmartLists] = useState(() => readSnapshot(userId, snapshotName)?.smartLists ?? []);
+  const [loading, setLoading] = useState(() => !readSnapshot(userId, snapshotName));
+  // The account whose rows came from the server, and the one whose device
+  // copy the state above started from.
+  const loadedFor = useRef(null);
+  const shownFor = useRef(readSnapshot(userId, snapshotName) ? userId : null);
 
   const load = useCallback(async () => {
     if (!userId) { setLoading(false); return; }
+    if (loadedFor.current !== userId && shownFor.current !== userId) {
+      // The account arrived after the first render (the iPhone app learns it
+      // a moment later): put its device copy on screen now.
+      const copy = readSnapshot(userId, snapshotName);
+      if (copy) { setLists(copy.lists ?? []); setSmartLists(copy.smartLists ?? []); setLoading(false); }
+      shownFor.current = userId;
+    }
     try {
       const data = [];
       const smart = [];
@@ -81,10 +101,16 @@ export function useCustomLists(userId, { includeShared = false } = {}) {
         const { data: page, error } = await supabase.from('user_custom_lists').select('*')
           .eq('user_id',userId).order('id').range(offset,offset + 999);
         if (error) throw error;
-        for (const list of page || []) {
-          // A smart list is filled when it opens; it has no rows to read.
-          if (list.rules != null) { smart.push(list); continue; }
-          data.push({ ...list, items: await readListItems({ userId, listId: list.id, custom: true }) });
+        // A smart list is filled when it opens; it has no rows to read.
+        const plain = (page || []).filter(list => list.rules == null);
+        smart.push(...(page || []).filter(list => list.rules != null));
+        // Each list's titles used to be read one list after another, a round
+        // trip apiece: ten lists, ten waits in a row. They are independent
+        // reads, so a handful go out together.
+        for (let i = 0; i < plain.length; i += LIST_READS_AT_ONCE) {
+          data.push(...await Promise.all(plain.slice(i, i + LIST_READS_AT_ONCE).map(async list => (
+            { ...list, items: await readListItems({ userId, listId: list.id, custom: true }) }
+          ))));
         }
         if (!page || page.length < 1000) break;
       }
@@ -96,16 +122,23 @@ export function useCustomLists(userId, { includeShared = false } = {}) {
       setLists(all);
       smart.sort((a,b) => String(a.created_at || '').localeCompare(String(b.created_at || '')));
       setSmartLists(smart.map(l => ({ ...l, role: 'owner', people: [] })));
+      loadedFor.current = userId;
     } catch (error) {
       // Retain the last complete collection on a failed page.
       reportLoadFailure(FAILED_LOADS.CUSTOM_LISTS, error);
     }
     setLoading(false);
-  }, [userId, includeShared]);
+  }, [userId, includeShared, snapshotName]);
 
   // eslint-disable-next-line react-hooks/set-state-in-effect -- loading is delegated to the stable loader callback
   useEffect(() => { load(); }, [load]);
   useEffect(() => on(LISTS_CHANGED_EVENT, load), [load]);
+
+  // Keep the device copy in step with the server's rows and every change
+  // since, once this account's rows have actually been read.
+  useEffect(() => {
+    if (userId && loadedFor.current === userId) writeSnapshot(userId, snapshotName, { lists, smartLists });
+  }, [userId, snapshotName, lists, smartLists]);
 
   // Undo for a list this hook just created: delete it, drop it here, and let
   // every other instance reload.

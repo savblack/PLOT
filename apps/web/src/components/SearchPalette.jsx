@@ -28,7 +28,6 @@ import { COMMON } from '../copy/common.js';
 import { CUSTOM_LISTS } from '@plot/core/copy/customLists.js';
 import { catalogResultCard } from '@plot/core/mediaShelves.js';
 import { mediaItemPath } from '@plot/core/navigation.js';
-import Spinner from './Spinner.jsx';
 import Icon from './Icon.jsx';
 import EmptyState from './EmptyState.jsx';
 import Chip, { ChipRow, Tag } from './Chip.jsx';
@@ -373,7 +372,6 @@ export default function SearchPalette({ onClose, initialQuery = '' }) {
             aria-activedescendant={activeId}
             aria-autocomplete="list"
           />
-          {(loading || (placeLoading && term.length >= 2)) && <Spinner size="sm" label={SEARCH_PALETTE.loading} />}
           {query ? (
             <button
               type="button"

@@ -20,7 +20,6 @@ import BottomSheet from './BottomSheet';
 import Button, { TextLink } from './Button';
 import ImportSourceIcon from './ImportSourceIcon';
 import { Tag } from './Chip';
-import { Spinner } from './Loader';
 
 const S = ONBOARDING_FLOW.importSources;
 const I = IMPORT_JOBS.onboarding;
@@ -110,7 +109,7 @@ export function PlexPicker({ plex }: { plex: PlexPickerState }) {
       )}
       {plex.selected && plex.selection ? <Text style={styles.bodyText}>{I.plexSelected(plex.selection.name, plex.selection.profileName)}</Text> : null}
       {!plex.selected && !plex.busy && plex.servers.length === 0 ? <Text style={styles.bodyText}>{I.plexServerLater}</Text> : null}
-      {plex.busy ? <View style={styles.wait}><Spinner /><Text style={styles.bodyText}>{COMMON.loading}</Text></View> : null}
+      {plex.busy ? <View style={styles.wait}><Text style={styles.bodyText}>{COMMON.loading}</Text></View> : null}
       {plex.error ? <Text style={styles.error}>{plex.error}</Text> : null}
     </View>
   );
@@ -180,7 +179,7 @@ export default function ImportSourceSheet({ start, onContinue, continueLabel = I
           </View>
         ) : (
           <TouchableOpacity style={styles.drop} onPress={() => { void start.chooseFile(); }} disabled={uploading} accessibilityRole="button" accessibilityState={{ busy: uploading, disabled: uploading }}>
-            {uploading ? <Spinner /> : <UploadIcon color={colors.textSecondary} />}
+            <UploadIcon color={colors.textSecondary} />
             <Text style={styles.dropTitle}>{uploading ? I.uploading : S.chooseTitle}</Text>
             <Text style={styles.dropHint}>{S.dropFormats(src.formats)}</Text>
           </TouchableOpacity>
@@ -229,7 +228,7 @@ export default function ImportSourceSheet({ start, onContinue, continueLabel = I
   } else if (phase === 'connecting') {
     body = (
       <View style={styles.stack}>
-        <View style={styles.wait}><Spinner /><Text style={styles.bodyText}>{I.connecting}</Text></View>
+        <View style={styles.wait}><Text style={styles.bodyText}>{I.connecting}</Text></View>
         {link(S.openAgain, () => { void start.connect(); })}
       </View>
     );

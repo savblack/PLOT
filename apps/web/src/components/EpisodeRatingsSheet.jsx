@@ -14,7 +14,7 @@ import { useEpisodeRatings } from '@plot/core/useEpisodeRatings.js';
 import { MEDIA_PANEL } from '../copy/mediaPanel.js';
 import { useApp } from '../hooks/useApp.js';
 import ResponsiveDialog from './ResponsiveDialog.jsx';
-import Spinner from './Spinner.jsx';
+import Waiting from './Waiting.jsx';
 import './EpisodeRatingsSheet.css';
 
 const BANDS = [
@@ -71,7 +71,7 @@ function EpisodeRatingsSheet({ tvId, details, onClose }) {
     <ResponsiveDialog title={MEDIA_PANEL.episodeRatingsTitle} onClose={onClose} size="wide" tall footer={footer}>
       <div className="er-body">
         {data.status === 'loading' || data.status === 'idle' ? (
-          <div className="er-loading"><Spinner size="md" label={MEDIA_PANEL.episodeRatingsTitle} /></div>
+          <Waiting className="er-loading" />
         ) : (
           <>
             <div className="er-sources" role="group" aria-label={MEDIA_PANEL.episodeRatingsTitle}>

@@ -87,8 +87,8 @@ next = replaceBetween(next, '/* @palettes:start', '/* @palettes:end */', emitPal
 
 // The pre-paint script (public/boot/theme.js) runs before any module loads, so
 // it carries its own copy of the family ids and the retired single-theme ids;
-// index.html carries each variant's ground, ink and fill for the boot loader
-// (critical CSS).
+// index.html carries each variant's ground, so the page behind the app is the
+// theme's colour before any stylesheet has loaded (critical CSS).
 const htmlCurrent = readFileSync(HTML_PATH, 'utf8');
 const themeJsCurrent = readFileSync(THEME_JS_PATH, 'utf8');
 const q = (value) => `'${value}'`;
@@ -105,11 +105,7 @@ const themeJsNext = replaceBetween(themeJsCurrent, '// @palettes:start', '// @pa
 const htmlNext = replaceBetween(htmlCurrent, '/* @palettes:start', '/* @palettes:end */', Object.entries(themeFamilies).flatMap(([id, family]) => ['light', 'dark'].map((mode) => {
   const c = family[mode];
   const sel = `[data-palette="${id}"][data-theme="${mode}"]`;
-  return [
-    `      ${sel} body { background: ${c.bg}; }`,
-    `      ${sel} .initial-wordmark { color: ${c.textPrimary}; }`,
-    `      ${sel} .initial-wordmark::after { background: ${c.accentFill}; }`,
-  ].join('\n');
+  return `      ${sel} body { background: ${c.bg}; }`;
 })).join('\n'), 'index.html');
 
 const mode = process.argv.includes('--write') ? 'write' : 'check';

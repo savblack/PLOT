@@ -12,7 +12,7 @@
  * the paywall to a Free viewer instead.
  */
 import { useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, Image, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Image, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { loadArtworkCatalog } from '@plot/core/artwork.js';
 import { ARTWORK } from '@plot/core/copy/artwork.js';
 import { COMMON } from '@plot/core/copy/common.js';
@@ -22,6 +22,7 @@ import { tmdb } from '../../lib/tmdb';
 import { backdropUrl, fontFamily, fontSize, logoUrl, Palette, posterUrl, radii, spacing } from '../../lib/tokens';
 import Icon from '../Icon';
 import PageSheet from '../PageSheet';
+import Waiting from '../Waiting';
 
 type ArtworkKind = 'poster' | 'backdrop' | 'logo' | 'profile';
 type Section = {
@@ -93,7 +94,7 @@ export default function ArtworkSheetStageB({ visible, onClose, mediaType, tmdbId
       <ScrollView contentContainerStyle={styles.body} showsVerticalScrollIndicator={false}>
         {art.error ? <Text style={styles.error} accessibilityRole="alert">{art.error}</Text> : null}
         {!current ? (
-          <ActivityIndicator style={styles.wait} color={colors.textSecondary} accessibilityLabel={COMMON.loading} />
+          <Waiting fill={false} />
         ) : current.failed ? (
           <Text style={styles.error} accessibilityRole="alert">{ARTWORK.couldNotLoad}</Text>
         ) : current.sections.map(section => {
@@ -177,7 +178,6 @@ function Tile({ styles, colors, wide, logo, selected, label, spoken, uri, disabl
 
 const makeStyles = (colors: Palette) => StyleSheet.create({
   body: { paddingHorizontal: spacing.lg, paddingTop: spacing.md, paddingBottom: spacing.xxl },
-  wait: { marginTop: spacing.xl },
   error: { fontFamily: fontFamily.sans, fontSize: fontSize.sm, lineHeight: 20, color: colors.danger, marginBottom: spacing.md },
   note: { fontFamily: fontFamily.sans, fontSize: fontSize.xs, lineHeight: 16, color: colors.textMuted, marginTop: spacing.sm },
   group: { marginBottom: spacing.xl },

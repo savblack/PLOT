@@ -93,6 +93,7 @@ import { ImageCard, NewsShelf, PosterShelf, type ShelfTile } from './HomeSection
 import { useNewsTiles } from './newsTiles';
 import { NEWS } from '@plot/core/copy/news.js';
 import UpgradeSheet from '../UpgradeSheet';
+import Waiting from '../Waiting';
 
 const L = LIBRARY_STAGE_B;
 type Empty = { title: string; body: string; action?: string };
@@ -497,9 +498,7 @@ export default function LibraryStageB({ embedded = false, onSubView }: { embedde
         )}
 
         {loading ? (
-          <View style={styles.grid} accessible accessibilityRole="progressbar" accessibilityLabel={L.loading}>
-            {Array.from({ length: 6 }, (_, i) => <View key={i} style={[styles.cover, { width: cardWidth }]} />)}
-          </View>
+          <Waiting fill={false} label={L.loading} />
         ) : onPage ? (
           nothingSaved ? (
             <EmptyNote empty={EMPTY.want} onAction={() => router.push('/(app)/search' as Href)} styles={styles} />
