@@ -83,7 +83,7 @@ import { alsoAs, readAlsoAsSubject } from '../_shared/alsoAs.ts';
 import { createLoadingCache } from '../_shared/ttlCache.ts';
 import { searchAnilist } from '../_shared/catalogAnilist.ts';
 import { withinMs } from '../_shared/withinMs.ts';
-import { fetchAudiobookDetail, HARDCOVER_ID, hardcoverConfigured, hostCovers, searchAudiobooks } from '../_shared/catalogHardcover.ts';
+import { fetchAudiobookDetail, fillFromHardcover, HARDCOVER_ID, hardcoverConfigured, hostCovers, searchAudiobooks } from '../_shared/catalogHardcover.ts';
 import { collectPicks, picksSources, readPicksRequest } from '../_shared/catalogPicks.ts';
 import {
   cacheItems, fetchWorkDescription, ISBN, type Item, lookupIsbns, MAX_ISBNS, OPENLIBRARY_WORK_ID, searchBooks,
@@ -428,7 +428,13 @@ Deno.serve(async (req) => {
   }
 
   const searches: Record<Kind, () => Promise<Item[]>> = {
-    book: () => (isbnMode ? lookupIsbns(isbns) : searchBooks(q)),
+    // What Open Library lacks about a book (cover, description, year) is
+    // filled from Hardcover's record of the same book.
+    book: async () => {
+      if (isbnMode) return lookupIsbns(isbns);
+      const found = await fillFromHardcover(q, await searchBooks(q));
+      return hostCovers(admin, found, 'catalog-search');
+    },
     // Only covers Plot holds go out; the missing ones are copied after the answer.
     audiobook: async () => {
       const found = await searchAudiobooks(q);

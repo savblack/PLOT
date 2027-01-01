@@ -145,6 +145,10 @@ Deno.test("for a Hardcover audiobook only a cover in Plot's bucket is stored: a 
   assertEquals(row('1').cover_url, held);
   assertEquals('cover_url' in row('2'), false);
   assertEquals('cover_url' in row('3'), false);
+  // A book whose cover was borrowed carries a sealed address until the copy lands: left out too.
+  const [book] = await cacheItems(admin, [{ ...audiobook('OL5W', 'https://plot.example/functions/v1/catalog-cover?c=def'), kind: 'book', source: 'openlibrary' }], 'test');
+  assertEquals('cover_url' in row('OL5W'), false);
+  assertEquals(book.coverUrl, 'https://plot.example/functions/v1/catalog-cover?c=def');
   // The app still gets what the search found, sealed address included.
   assertEquals(saved.map((i: { coverUrl: string | null }) => i.coverUrl), [held, 'https://plot.example/functions/v1/catalog-cover?c=abc', null]);
 });

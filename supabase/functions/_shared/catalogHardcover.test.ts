@@ -1,6 +1,6 @@
 import { assertEquals, assertRejects } from 'jsr:@std/assert@1';
 import {
-  fetchAudiobookDetail, hardcoverConfigured, hardcoverImageUrl, hardcoverPaused, coversSettled, downloadCover, hostCovers, openPendingCover, pendingCoverAddress, plotCoverAddress, sealCoversWith, rateLimitWaitMs, searchAudiobooks,
+  fetchAudiobookDetail, fillFromHardcover, hardcoverConfigured, hardcoverImageUrl, hardcoverPaused, coversSettled, downloadCover, hostCovers, sameBook, openPendingCover, pendingCoverAddress, plotCoverAddress, sealCoversWith, rateLimitWaitMs, searchAudiobooks,
 } from './catalogHardcover.ts';
 
 // The suite runs with no permissions; nothing here reaches Hardcover. fetch is
@@ -176,6 +176,8 @@ function fakeAdmin(storedCovers: Record<string, string | null> = {}, uploadError
   // What copyLater writes back: the catalog row's new cover address, by source id.
   const saved: Record<string, string> = {};
   const rows = { missingFor: 0 };
+  // Rows that had no cover and were given the sealed address, by source id.
+  const filled: Record<string, string> = {};
   // What hostCovers creates for an audiobook the catalog has never held.
   const created: Array<{ table: string; rows: Array<Record<string, unknown>>; options: Record<string, unknown> }> = [];
   const admin = {
@@ -187,6 +189,11 @@ function fakeAdmin(storedCovers: Record<string, string | null> = {}, uploadError
       update: (values: { cover_url: string }) => ({
         eq: () => ({
           eq: (_column: string, id: string) => ({
+            // A row that has no cover at all is given the sealed address after the answer.
+            is: () => {
+              if (table === 'media_items') filled[id] = values.cover_url;
+              return Promise.resolve({ error: null });
+            },
             select: () => {
               // `missingFor` writes find no row yet, as when the search is still saving it.
               if (rows.missingFor > 0) {
@@ -200,10 +207,11 @@ function fakeAdmin(storedCovers: Record<string, string | null> = {}, uploadError
         }),
       }),
       select: () => ({
-        eq: () => ({
+        in: () => ({
           in: (_column: string, ids: string[]) => Promise.resolve({
             data: table === 'media_items'
-              ? ids.filter((id) => id in storedCovers).map((id) => ({ source_id: id, cover_url: storedCovers[id] }))
+              ? ids.filter((id) => id in storedCovers)
+                .map((id) => ({ source: id.startsWith('OL') ? 'openlibrary' : 'hardcover', source_id: id, cover_url: storedCovers[id] }))
               : [],
             error: null,
           }),
@@ -220,7 +228,7 @@ function fakeAdmin(storedCovers: Record<string, string | null> = {}, uploadError
       }),
     },
   };
-  return { admin, uploads, saved, rows, created };
+  return { admin, uploads, saved, rows, created, filled };
 }
 const image = (type = 'image/jpeg', size = 2048) => () =>
   new Response(new Uint8Array(size), { status: 200, headers: { 'content-type': type } });
@@ -489,6 +497,104 @@ Deno.test('downloading a cover takes only a JPEG, PNG or WebP from Hardcover, wi
     globalThis.fetch = real;
   }
   assertEquals(redirect, 'error');
+});
+
+Deno.test('two records are the same book only with the same main title and the same lead author', () => {
+  const book = (title: string, ...names: string[]) => ({ title, creators: names.map((name) => ({ name, role: 'author' })) });
+  assertEquals(sameBook(book('Citizen Kim', 'Jonathan Van Meter'), book('Citizen Kim: The Woman Who Created the Future', 'Jonathan Van Meter')), true);
+  assertEquals(sameBook(book('Les Mis\u00e9rables', 'Victor Hugo'), book('Les Miserables (Abridged)', 'VICTOR HUGO', 'Someone Else')), true);
+  // The same title by somebody else is another book.
+  assertEquals(sameBook(book('Dune', 'Frank Herbert'), book('Dune', 'Brian Herbert')), false);
+  // An adaptation that lists the original author second is another book.
+  assertEquals(sameBook(book('The Hobbit', 'Charles Dixon', 'J.R.R. Tolkien'), book('The Hobbit', 'J.R.R. Tolkien')), false);
+  // The same author's other book.
+  assertEquals(sameBook(book('Dune', 'Frank Herbert'), book('Dune Messiah', 'Frank Herbert')), false);
+  // Nothing to compare.
+  assertEquals(sameBook(book('', 'A'), book('', 'A')), false);
+  assertEquals(sameBook(book('Dune'), book('Dune')), false);
+});
+
+Deno.test("a book's cover borrowed from Hardcover is served by Plot, copied under Hardcover's id and saved on the book's own row", async () => {
+  sealCoversWith({ base: 'https://plot.example', secret: 'test-secret' });
+  try {
+    const { admin, uploads, saved, created, filled } = fakeAdmin({ OL2W: null });
+    const borrowed = (id: string) => ({
+      kind: 'book', source: 'openlibrary', sourceId: id, title: `Book ${id}`, coverUrl: null,
+      sourceCoverUrl: 'https://assets.hardcover.app/books/77/cover.jpg', coverFrom: '77',
+    });
+    const { result } = await withFetch([image(), image()], async () => {
+      const answer = await hostCovers(admin, [borrowed('OL1W'), borrowed('OL2W')], 'test');
+      await coversSettled();
+      return answer;
+    });
+    for (const item of result) {
+      assertEquals(item.coverUrl.startsWith('https://plot.example/functions/v1/catalog-cover?c='), true);
+      assertEquals('sourceCoverUrl' in item, false);
+      assertEquals('coverFrom' in item, false);
+    }
+    assertEquals(JSON.stringify(result).includes('hardcover.app'), false);
+    assertEquals(uploads.map((u) => u.path), ['hardcover/77.jpg', 'hardcover/77.jpg']);
+    const mine = 'https://plot.example/storage/v1/object/public/catalog-covers/hardcover/77.jpg';
+    assertEquals(saved, { OL1W: mine, OL2W: mine });
+    // Both are offered for creation (only a new one is created); neither row carries Hardcover's address or id.
+    assertEquals(created[0].rows.map((r) => r.source_id), ['OL1W', 'OL2W']);
+    assertEquals(JSON.stringify(created).includes('hardcover.app'), false);
+    assertEquals(JSON.stringify(created).includes('coverFrom'), false);
+    // The row that existed with no cover gets the sealed address after the answer.
+    assertEquals(Object.keys(filled), ['OL2W']);
+    assertEquals(filled.OL2W, result[1].coverUrl);
+  } finally {
+    sealCoversWith(null);
+  }
+});
+
+Deno.test("what Open Library lacks about a book is filled from Hardcover's record of the same book, gaps only, with one request shared with the audiobook search", async () => {
+  const olBook = (sourceId: string, title: string, extra: Record<string, unknown> = {}) => ({
+    kind: 'book', group: 'books', source: 'openlibrary', sourceId, title, releaseDate: null, year: null, coverUrl: null,
+    description: null, genres: [], creators: [{ name: 'Avery Writer', role: 'author' }], externalIds: {}, ...extra,
+  });
+  const complete = olBook('OL3W', 'Complete', { year: 1999, coverUrl: 'https://covers.openlibrary.org/b/id/3-L.jpg', description: 'Known.' });
+  const { result, calls } = await withFetch(
+    [searchAnswer([
+      doc(41, { title: 'Gap Fixture: A Subtitle', has_audiobook: false, description: 'What it is about.' }),
+      doc(42, { title: 'Half Known', has_audiobook: false, description: 'From Hardcover.', release_year: 2010, release_date: '2010-01-02' }),
+    ])],
+    async () => {
+      const audiobooks = await searchAudiobooks('gap fixture');
+      const books = await fillFromHardcover('Gap  Fixture', [
+        olBook('OL1W', 'Gap Fixture'),
+        olBook('OL2W', 'Half Known', { year: 2001, releaseDate: '2001-01-01', description: 'From Open Library.' }),
+        complete,
+        olBook('OL4W', 'Nobody Has This'),
+      ]);
+      return { audiobooks, books };
+    },
+  );
+  // The book has no audiobook, so the audiobook search does not show it.
+  assertEquals(result.audiobooks, []);
+  assertEquals(calls.length, 1);
+  const [gap, half, whole, unknown] = result.books;
+  assertEquals([gap.description, gap.year, gap.releaseDate, gap.genres], ['What it is about.', 2021, '2021-05-04', ['Science fiction']]);
+  assertEquals([gap.sourceCoverUrl, gap.coverFrom], ['https://assets.hardcover.app/editions/41/cover.jpg', '41']);
+  assertEquals([gap.kind, gap.source, gap.sourceId, gap.title], ['book', 'openlibrary', 'OL1W', 'Gap Fixture']);
+  // What Open Library gave stays; only the missing cover is borrowed.
+  assertEquals([half.description, half.year, half.releaseDate, half.coverFrom], ['From Open Library.', 2001, '2001-01-01', '42']);
+  assertEquals(whole, complete);
+  assertEquals('coverFrom' in unknown, false);
+});
+
+Deno.test('filling from Hardcover never fails a book search', async () => {
+  const book = { kind: 'book', source: 'openlibrary', sourceId: 'OL9W', title: 'Down Fixture', coverUrl: null, creators: [{ name: 'A', role: 'author' }] };
+  const { result } = await withFetch([() => new Response('no', { status: 500 })], () => fillFromHardcover('down fixture', [book]));
+  assertEquals(result, [book]);
+  secret = undefined;
+  try {
+    const { result: off, calls } = await withFetch([searchAnswer([])], () => fillFromHardcover('off fixture', [book]));
+    assertEquals(off, [book]);
+    assertEquals(calls.length, 0);
+  } finally {
+    secret = 'Bearer made-up-token';
+  }
 });
 
 // Last in the file: it leaves this worker paused, as a real 429 would.

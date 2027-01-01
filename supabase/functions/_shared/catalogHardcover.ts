@@ -139,9 +139,37 @@ function searchDocuments(data: any): any[] {
  * limit is the tightest of the three. A failed search is never kept
  * (retryAfterMs 0: the next one asks again).
  */
-const searches = createLoadingCache<Item[]>({
+const searches = createLoadingCache<{ audiobooks: Item[]; books: Item[] }>({
   name: 'hardcover_search', ttlMs: 60 * 60_000, maxStaleMs: 0, retryAfterMs: 0, loadTimeoutMs: TIMEOUT_MS * 3, maxEntries: 500,
 });
+
+/**
+ * One Hardcover search, remembered: the audiobooks it found, and the facts it
+ * gave about every book in the answer (`books`, with or without an audiobook),
+ * which fillFromHardcover uses. Both come from the same request. Null, and
+ * nothing sent, for a search under three characters and while Hardcover's
+ * limit is reached (unless the answer is remembered).
+ */
+async function searchHardcover(q: string): Promise<{ audiobooks: Item[]; books: Item[] } | null> {
+  const search = q.replace(/\s+/g, ' ').trim();
+  if (search.length < MIN_SEARCH) return null;
+  if (hardcoverPaused() && !searches.peek(search.toLowerCase())) return null;
+  let reason: unknown;
+  const hit = await searches.get(search.toLowerCase(), () =>
+    ask(SEARCH_QUERY, { q: search, per: ASKED })
+      .then((data) => {
+        const docs = searchDocuments(data).filter((doc) => !studyAid({ title: doc?.title, author_name: doc?.author_names }));
+        return {
+          audiobooks: docs.map(normalizeHardcoverAudiobook).filter(Boolean).slice(0, LIMIT),
+          // The same mapping, for a book whether or not it has an audiobook:
+          // only its facts are read (fillFromHardcover), never the item itself.
+          books: docs.map((doc) => normalizeHardcoverAudiobook({ ...doc, has_audiobook: true })).filter(Boolean),
+        };
+      })
+      .catch((error) => { reason = error; throw error; }));
+  if (!hit) throw reason ?? new Error('hardcover search failed');
+  return hit.value;
+}
 
 /**
  * Audiobooks whose book matches the search, in Hardcover's order (best match,
@@ -157,19 +185,71 @@ const searches = createLoadingCache<Item[]>({
  * failure on every keystroke.
  */
 export async function searchAudiobooks(q: string): Promise<Item[]> {
-  const search = q.replace(/\s+/g, ' ').trim();
-  if (search.length < MIN_SEARCH) return [];
-  if (hardcoverPaused() && !searches.peek(search.toLowerCase())) return [];
-  let reason: unknown;
-  const hit = await searches.get(search.toLowerCase(), () =>
-    ask(SEARCH_QUERY, { q: search, per: ASKED })
-      .then((data) => searchDocuments(data)
-        .filter((doc) => !studyAid({ title: doc?.title, author_name: doc?.author_names }))
-        .map(normalizeHardcoverAudiobook).filter(Boolean).slice(0, LIMIT))
-      .catch((error) => { reason = error; throw error; }));
-  if (!hit) throw reason ?? new Error('hardcover search failed');
+  const found = await searchHardcover(q);
   // Copies, so whatever the caller adds to an item never lands in the memory.
-  return hit.value.map((item: Item) => ({ ...item }));
+  return (found?.audiobooks ?? []).map((item: Item) => ({ ...item }));
+}
+
+/** A name or title reduced to its letters and digits, for comparing two sources. */
+const plain = (text: unknown) => (typeof text === 'string' ? text : '')
+  .normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+/** A title without its subtitle: "Citizen Kim: The Woman Who Created the Future" is "citizen kim". */
+const mainTitle = (text: unknown) => plain((typeof text === 'string' ? text : '').split(/[:(]|\s[-\u2013\u2014]\s/)[0]);
+const authorsOf = (item: Item): string[] => (Array.isArray(item?.creators) ? item.creators : [])
+  .map((c: Item) => plain(c?.name)).filter(Boolean);
+
+/**
+ * Whether two sources' records are the same book: the titles are equal once
+ * any subtitle is dropped, and each one's first author is among the other's
+ * authors. Both are needed: a title alone ("Dune") is shared by books that
+ * have nothing to do with each other, and any shared author is not enough
+ * (the graphic novel of The Hobbit lists Tolkien second).
+ */
+export function sameBook(a: Item, b: Item): boolean {
+  const title = mainTitle(a?.title);
+  if (!title || title !== mainTitle(b?.title)) return false;
+  const ours = authorsOf(a);
+  const theirs = authorsOf(b);
+  return ours.length > 0 && theirs.length > 0 && theirs.includes(ours[0]) && ours.includes(theirs[0]);
+}
+
+/**
+ * Fills what Open Library does not know about a book from Hardcover's record
+ * of the same book (sameBook): its cover, description, year and genres. Open
+ * Library had none of the four for "Citizen Kim" and Hardcover had them all
+ * (Savannah, 31 Dec 2026). Only gaps are filled: whatever Open Library gave
+ * stays. These are facts about a book, which Hardcover's rules allow; a cover
+ * is carried as `sourceCoverUrl` with `coverFrom` (Hardcover's id for the
+ * book), so pass the result through hostCovers before it is stored or sent.
+ *
+ * It asks Hardcover the same search the audiobooks did, so it is answered
+ * from memory and costs no request when both run. Books come back untouched
+ * when Hardcover is not set up, has nothing, or fails. Never throws.
+ */
+export async function fillFromHardcover(q: string, books: Item[]): Promise<Item[]> {
+  const lacking = (b: Item) => b?.source === 'openlibrary' && (!b.coverUrl || !b.description || !b.year);
+  if (!hardcoverConfigured() || !books.some(lacking)) return books;
+  let known: Item[] = [];
+  try {
+    known = (await searchHardcover(q))?.books ?? [];
+  } catch {
+    return books;
+  }
+  if (!known.length) return books;
+  return books.map((book) => {
+    if (!lacking(book)) return book;
+    const match = known.find((theirs) => sameBook(book, theirs));
+    if (!match) return book;
+    const cover = !book.coverUrl && match.sourceCoverUrl ? { sourceCoverUrl: match.sourceCoverUrl, coverFrom: match.sourceId } : {};
+    return {
+      ...book,
+      ...cover,
+      description: book.description || match.description || null,
+      year: book.year ?? match.year ?? null,
+      releaseDate: book.releaseDate ?? match.releaseDate ?? null,
+      genres: Array.isArray(book.genres) && book.genres.length ? book.genres : (match.genres ?? book.genres),
+    };
+  });
 }
 
 const DETAIL_QUERY = `query ($id: Int!) {
@@ -469,6 +549,18 @@ function drain(): Promise<void> {
   return Promise.all(lanes).then(() => {});
 }
 
+/** Hardcover's id for the book an item's cover comes from: its own, or the one fillFromHardcover matched. */
+const coverId = (item: Item): string => String(item?.source === 'hardcover' ? item.sourceId : item?.coverFrom ?? '');
+/** One catalog row, as a key. */
+const rowKey = (item: Item): string => `${item.source}:${item.sourceId}`;
+
+/** Keeps the worker alive until this is done; the answer does not wait. */
+function afterAnswer(work: Promise<unknown>) {
+  settled = Promise.all([settled, work.catch(() => {})]).then(() => {});
+  const runtime = (globalThis as { EdgeRuntime?: { waitUntil?: (p: Promise<unknown>) => void } }).EdgeRuntime;
+  runtime?.waitUntil?.(work);
+}
+
 /**
  * Copies these covers after the search has answered, and puts Plot's address
  * for each on its catalog row, so the next search has it. A cover already
@@ -477,17 +569,17 @@ function drain(): Promise<void> {
 // deno-lint-ignore no-explicit-any
 function copyLater(admin: any, wanted: Item[], caller: string, retryMs: number) {
   for (const item of wanted) {
-    const id = String(item.sourceId);
-    if (queued.has(id)) continue;
-    queued.add(id);
+    const key = rowKey(item);
+    if (queued.has(key)) continue;
+    queued.add(key);
     queue.push(async () => {
       try {
-        const url = await copyCover(admin, id, item.sourceCoverUrl, caller);
+        const url = await copyCover(admin, coverId(item), item.sourceCoverUrl, caller);
         if (!url) return;
         for (const wait of [0, retryMs]) {
           if (wait) await new Promise((resolve) => setTimeout(resolve, wait));
           const { data, error } = await admin.from('media_items').update({ cover_url: url })
-            .eq('source', 'hardcover').eq('source_id', id).select('id');
+            .eq('source', item.source).eq('source_id', String(item.sourceId)).select('id');
           if (error) {
             reportError(caller, `[${caller}] cover address not saved`, error.message);
             return;
@@ -497,15 +589,11 @@ function copyLater(admin: any, wanted: Item[], caller: string, retryMs: number) 
       } catch {
         // The next search for it tries again.
       } finally {
-        queued.delete(id);
+        queued.delete(key);
       }
     });
   }
-  const work = drain();
-  settled = Promise.all([settled, work]).then(() => {});
-  // Keep the worker alive until the copies are done; the answer does not wait.
-  const runtime = (globalThis as { EdgeRuntime?: { waitUntil?: (p: Promise<unknown>) => void } }).EdgeRuntime;
-  runtime?.waitUntil?.(work);
+  afterAnswer(drain());
 }
 
 /** Resolves once every cover queued so far has been copied or given up on. For tests. */
@@ -514,60 +602,78 @@ export function coversSettled(): Promise<void> {
 }
 
 /**
- * Gives every Hardcover item a cover Plot serves itself, and removes
- * `sourceCoverUrl` so Hardcover's address is never stored or sent to an app.
- * An item the catalog already has a cover for keeps it (one read, no
- * download). One it has none for gets a sealed address on Plot's catalog-cover
- * function (pendingCoverAddress), so it shows a cover straight away, and the
- * copy into the bucket is made after the answer (copyLater).
+ * Gives every item whose cover comes from Hardcover a cover Plot serves
+ * itself, and removes `sourceCoverUrl` and `coverFrom` so Hardcover's address
+ * is never stored or sent to an app. That is every audiobook, and a book that
+ * fillFromHardcover found a cover for. An item the catalog already has a cover
+ * for keeps it (one read, no download). One it has none for gets a sealed
+ * address on Plot's catalog-cover function (pendingCoverAddress), so it shows
+ * a cover straight away, and the copy into the bucket is made after the
+ * answer (copyLater).
  *
- * An audiobook the catalog has never held is also created here, with that
- * sealed address as its cover, so its own page (which reads the catalog row,
- * not the search) has a cover in the seconds before the copy lands (Savannah,
- * 31 Dec 2026). It only ever creates: a row that exists is left exactly as it
- * is, so a stored cover is never replaced, and cacheItems fills in the rest.
- * It runs alongside the read, so the search waits no longer for it.
+ * An item the catalog has never held is also created here, with that sealed
+ * address as its cover, so its own page (which reads the catalog row, not the
+ * search) has a cover in the seconds before the copy lands (Savannah, 31 Dec
+ * 2026). It only ever creates: a row that exists is left exactly as it is, so
+ * a stored cover is never replaced, and cacheItems fills in the rest. It runs
+ * alongside the read, so the search waits no longer for it. A row that exists
+ * with no cover at all gets the sealed address after the answer, for the same
+ * reason; one that has any cover is not touched.
  *
- * Items from other sources pass through untouched. Never throws.
+ * Every other item passes through untouched. Never throws.
  */
 // deno-lint-ignore no-explicit-any
 export async function hostCovers(admin: any, items: Item[], caller: string, retryMs = ROW_RETRY_MS): Promise<Item[]> {
-  const ours = items.filter((i) => i?.source === 'hardcover');
+  const mine = (i: Item) => i?.source === 'hardcover' || (i?.sourceCoverUrl && i?.coverFrom);
+  const ours = items.filter(mine);
   if (!ours.length) return items;
   // Sealing is local and quick, so every item gets an address before the catalog is asked.
   const pending = new Map<string, string>();
   await Promise.all(ours.map(async (i) => {
-    const address = i.sourceCoverUrl ? await pendingCoverAddress(String(i.sourceId), i.sourceCoverUrl) : null;
-    if (address) pending.set(i.sourceId, address);
+    const address = i.sourceCoverUrl ? await pendingCoverAddress(coverId(i), i.sourceCoverUrl) : null;
+    if (address) pending.set(rowKey(i), address);
   }));
   const stored = new Map<string, string>();
+  const bare: string[] = [];
   const read = async () => {
     try {
-      const { data } = await admin.from('media_items').select('source_id, cover_url')
-        .eq('source', 'hardcover').in('source_id', ours.map((i) => String(i.sourceId)));
+      const { data } = await admin.from('media_items').select('source, source_id, cover_url')
+        .in('source', [...new Set(ours.map((i) => i.source))]).in('source_id', ours.map((i) => String(i.sourceId)));
       for (const row of Array.isArray(data) ? data : []) {
+        const key = `${row?.source}:${row?.source_id}`;
         // Only a cover in Plot's bucket counts as stored.
-        if (plotCoverAddress(row?.cover_url)) stored.set(row.source_id, row.cover_url);
+        if (plotCoverAddress(row?.cover_url)) stored.set(key, row.cover_url);
+        else if (!row?.cover_url) bare.push(key);
       }
     } catch { /* nothing known: copy them all */ }
   };
   const create = async () => {
-    const rows = ours.filter((i) => pending.has(i.sourceId)).map((i) => {
-      const { sourceCoverUrl: _source, ...item } = i;
-      return catalogRow({ ...item, coverUrl: pending.get(i.sourceId) });
+    const rows = ours.filter((i) => pending.has(rowKey(i))).map((i) => {
+      const { sourceCoverUrl: _source, coverFrom: _from, ...item } = i;
+      return catalogRow({ ...item, coverUrl: pending.get(rowKey(i)) });
     });
     if (!rows.length) return;
     try {
       // ON CONFLICT DO NOTHING: rows the catalog already has are not touched.
       const { error } = await admin.from('media_items').upsert(rows, { onConflict: 'source,source_id', ignoreDuplicates: true });
-      if (error) reportError(caller, `[${caller}] new audiobook rows not created`, error.message);
+      if (error) reportError(caller, `[${caller}] new catalog rows not created`, error.message);
     } catch { /* cacheItems creates them, without a cover until the copy lands */ }
   };
   await Promise.all([read(), create()]);
-  copyLater(admin, ours.filter((i) => !stored.has(i.sourceId) && i.sourceCoverUrl), caller, retryMs);
+  const waiting = ours.filter((i) => bare.includes(rowKey(i)) && pending.has(rowKey(i)));
+  if (waiting.length) {
+    afterAnswer(Promise.all(waiting.map(async (i) => {
+      try {
+        // Only while it still has none: the copy may land first.
+        await admin.from('media_items').update({ cover_url: pending.get(rowKey(i)) })
+          .eq('source', i.source).eq('source_id', String(i.sourceId)).is('cover_url', null);
+      } catch { /* the copy puts the lasting address there */ }
+    })));
+  }
+  copyLater(admin, ours.filter((i) => !stored.has(rowKey(i)) && i.sourceCoverUrl), caller, retryMs);
   return items.map((item) => {
-    if (item?.source !== 'hardcover') return item;
-    const { sourceCoverUrl: _source, ...rest } = item;
-    return { ...rest, coverUrl: stored.get(item.sourceId) ?? pending.get(item.sourceId) ?? null };
+    if (!mine(item)) return item;
+    const { sourceCoverUrl: _source, coverFrom: _from, ...rest } = item;
+    return { ...rest, coverUrl: stored.get(rowKey(item)) ?? pending.get(rowKey(item)) ?? null };
   });
 }
