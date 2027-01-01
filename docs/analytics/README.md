@@ -377,8 +377,13 @@ boolean.
 
 1. **The visitor said no.** Cookie `plot_dnt=1`, one year, scoped to
    `.theplot.tv` so theplot.tv and app.theplot.tv share it. Set by "Decline"
-   on the consent card, by "Turn analytics off" on the privacy page, or by
-   visiting any page once with `?dnt=1`.
+   on the consent card, by "Turn analytics off" on the privacy page, by the
+   "Analytics preferences" switch in the web app's Settings › Privacy (since
+   1 Jan 2027), or by visiting any page once with `?dnt=1`. The web app reads
+   the cookie again whenever a tab is looked at, so a no given in another tab
+   or on theplot.tv stops an app tab that was already open: the running
+   PostHog client is opted out and its session recording stopped
+   (`_setAnalyticsBlocked` in `apps/web/src/lib/analytics.js`).
 2. **The visitor has not been asked yet and must be.** A device whose time zone
    is in the EU, the EEA, the UK or Switzerland gets no PostHog, no Google
    Analytics, no Tag Manager, no session recording and no heatmaps until the

@@ -46,6 +46,7 @@ import { isPremiumProfile } from '@plot/core/premium.js';
 import { beginPremiumFirstWeek } from '../utils/premiumFirstWeekState.js';
 import { SETTINGS_SECTIONS, settingsSelectionSummary } from '@plot/core/settings.js';
 import SettingsPage, { SettingsPreferenceRow, SettingsSwitch, SettingsTextAction } from './SettingsPage.jsx';
+import AnalyticsSetting from './AnalyticsSetting.jsx';
 import SettingsBilling from './SettingsBilling.jsx';
 import FreePlanSetting from './FreePlanSetting.jsx';
 import GoPremiumLink from './GoPremiumLink.jsx';
@@ -2037,6 +2038,9 @@ export default function SettingsView() {
         <div className="settings-row" style={{ cursor: 'default', display: 'block' }}>
           <WatchlistVisibilitySetting />
         </div>
+
+        {/* Analytics in this browser: the same answer as the cookie question. */}
+        <AnalyticsSetting />
 
         {/* Shareable link — works for private profiles too (logged-in visitors
             can still request to follow). Hidden with public profiles. The two

@@ -57,3 +57,29 @@ for (const width of [1024, 1440]) {
     await context.close();
   });
 }
+
+// Settings › Privacy carries the same answer as the card: flipping the switch
+// answers the question (the card goes) and writes the shared cookie, and
+// flipping it back turns analytics off again.
+test('the Settings switch answers the analytics question and can take the answer back', async ({ browser, baseURL }) => {
+  const context = await browser.newContext({ timezoneId: 'Europe/Berlin', viewport: { width: 1280, height: 800 } });
+  const page = await context.newPage();
+  const profile = await setup(page);
+  profile.onboarding_complete = true;
+  await page.goto(gateUrl(baseURL, '/settings?section=privacy'));
+  const card = page.locator('.analytics-consent');
+  const toggle = page.getByRole('switch', { name: 'Analytics preferences' });
+  await expect(card).toBeVisible();
+  await expect(toggle).not.toBeChecked();
+  const choice = async () => (await context.cookies()).find(cookie => cookie.name === 'plot_dnt')?.value;
+
+  await toggle.click();
+  await expect(toggle).toBeChecked();
+  await expect(card).toHaveCount(0);
+  expect(await choice()).toBe('0');
+
+  await toggle.click();
+  await expect(toggle).not.toBeChecked();
+  expect(await choice()).toBe('1');
+  await context.close();
+});

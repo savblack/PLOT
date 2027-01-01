@@ -28,6 +28,27 @@ function start() {
   }
   choice = readAnalyticsChoice(document.cookie);
   if (choice === 'declined' || (choice === null && globalPrivacyControl())) forgetAnalyticsIdentifiers();
+  // The answer can change while this tab sits in the background: the switch on
+  // theplot.tv/privacy, or Settings in another tab, writes the same cookie.
+  // Read it again each time the tab is looked at, so a no given elsewhere
+  // stops this tab too instead of waiting for a reload.
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') refresh();
+  });
+}
+
+function notify() {
+  const state = analyticsChoiceState();
+  listeners.forEach((fn) => { try { fn(state); } catch { /* a listener must not block the answer */ } });
+}
+
+/** Take up an answer another tab or the marketing site saved since this one last looked. */
+function refresh() {
+  const next = readAnalyticsChoice(document.cookie);
+  if (next === choice) return;
+  choice = next;
+  if (next === 'declined') forgetAnalyticsIdentifiers();
+  notify();
 }
 
 /** The browser's Global Privacy Control signal: a no unless they answered. */
@@ -74,8 +95,7 @@ export function setAnalyticsChoice(next) {
   choice = next;
   document.cookie = analyticsChoiceCookie(next, window.location.hostname);
   if (next === 'declined') forgetAnalyticsIdentifiers();
-  const state = analyticsChoiceState();
-  listeners.forEach((fn) => { try { fn(state); } catch { /* a listener must not block the answer */ } });
+  notify();
 }
 
 /**

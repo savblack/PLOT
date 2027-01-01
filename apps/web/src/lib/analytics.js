@@ -23,9 +23,12 @@ const pendingCalls = [];
 let blocked = false;
 
 function withPostHog(fn) {
+  // A no given after analytics had started (Settings, the privacy page,
+  // another tab): the client exists, and nothing more goes through it.
+  if (blocked) return;
   if (posthogClient) {
     try { fn(posthogClient); } catch { /* analytics must never break UX */ }
-  } else if (!blocked) {
+  } else {
     pendingCalls.push(fn);
   }
 }
@@ -40,10 +43,24 @@ function withPostHog(fn) {
 export function _setAnalyticsBlocked(next) {
   blocked = Boolean(next);
   if (blocked) pendingCalls.length = 0;
+  // A client that is already running also captures by itself (page views,
+  // clicks, session recordings), so it is told directly. Opting out is
+  // PostHog's own stop for all of those; opting back in undoes it.
+  if (!posthogClient) return;
+  try {
+    if (blocked) {
+      posthogClient.opt_out_capturing();
+      posthogClient.stopSessionRecording?.();
+    } else if (posthogClient.has_opted_out_capturing?.()) {
+      posthogClient.opt_in_capturing();
+    }
+  } catch { /* analytics must never break UX */ }
 }
 
 export function _setPostHogClient(client) {
   posthogClient = client;
+  // The answer became no while posthog-js was still loading.
+  if (blocked) { try { client.opt_out_capturing(); } catch { /* analytics must never break UX */ } }
   const queued = pendingCalls.splice(0, pendingCalls.length);
   queued.forEach(fn => { try { fn(client); } catch { /* analytics must never break UX */ } });
 }
