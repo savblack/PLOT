@@ -9,7 +9,7 @@
     "@plot/ui": "*",
     "@react-native-async-storage/async-storage": "2.2.0",
     "@react-native-community/datetimepicker": "9.2.1",
-    "@supabase/supabase-js": "^2.120.1",
+    "@supabase/supabase-js": "^2.121.0",
     "aes-js": "^3.1.2",
     "expo": "~58.1.5",
     "expo-alternate-app-icons": "^8.0.0",
