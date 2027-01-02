@@ -15,7 +15,7 @@
  * reminders (this app has no guide reminders to list).
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Image, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Image, ScrollView, StyleSheet, Text, TouchableOpacity, View, type ScrollViewInstance } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   CALENDAR_SCOPES, calendarDayLabel, calendarDays, calendarRowText, dayOnOrAfter, monthTitle, monthWeeks, shiftMonth,
@@ -77,7 +77,7 @@ export default function CalendarStageB() {
 
   // Where each day sits, so a tap in the month can scroll to it. Written as
   // the list lays out and read only in the tap handler.
-  const scrollRef = useRef<ScrollView>(null);
+  const scrollRef = useRef<ScrollViewInstance>(null);
   const listTop = useRef(0);
   const dayTops = useRef<Record<string, number>>({});
   // An empty day lands on the next day that has something.

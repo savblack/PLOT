@@ -338,7 +338,8 @@ Black.
   described under "Current set" above, in both the 6.9" and 6.5" slots. The
   old ones are still in the Asset Library. Not submitted.
 - iOS 27 needs the UIScene lifecycle. `apps/mobile` is on
-  Expo 57.0.29 with `ios.enableSceneSupport`. The `ios/` tree is gitignored,
+  Expo 58, which includes it (the `ios.enableSceneSupport` setting Expo 57
+  needed is gone). The `ios/` tree is gitignored,
   so EAS prebuild generates the AppDelegate on the builder.
 - Production build 3 (`d27afc63-52ea-439c-8bc6-d00be0f1b969`) failed because
   the App Store profile had no Push Notifications or Sign in with Apple.

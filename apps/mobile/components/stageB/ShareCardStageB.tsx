@@ -20,7 +20,7 @@
  * the link instead, where Copy is the first action.
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { StyleSheet, Text, TouchableOpacity, useWindowDimensions, View, type View as RNView } from 'react-native';
+import { StyleSheet, Text, TouchableOpacity, useWindowDimensions, View, type ViewInstance } from 'react-native';
 import { CARD_FORMATS, presetIndex, shareCaption } from '@plot/core/shareCards.js';
 import { copyText } from '../../lib/clipboard';
 import { shareRoutes, shareSheetLink, shareSheetTitle, shareStep, shareUnlockLine, type ShareRoute } from '@plot/core/shareCardStageB.js';
@@ -61,7 +61,7 @@ export default function ShareCardStageB({ cards, preset, profile, source, loadin
   const [busy, setBusy] = useState<'share' | 'save' | null>(null);
   const [status, setStatus] = useState<string | null>(null);
   const [stageWidth, setStageWidth] = useState(0);
-  const shotRef = useRef<RNView>(null);
+  const shotRef = useRef<ViewInstance>(null);
   const opened = useRef(false);
 
   const count = cards.length;

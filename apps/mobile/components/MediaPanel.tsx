@@ -23,6 +23,8 @@ import {
   View, Text, Image, ScrollView, TouchableOpacity, Pressable,
   StyleSheet, Dimensions, Animated, Easing, PanResponder, Linking,
   Platform, KeyboardAvoidingView, Keyboard, type HostInstance,
+  type ScrollViewInstance,
+  type ViewInstance,
 } from 'react-native';
 import AppModal from './AppModal';
 import { TextInput } from './TextInput';
@@ -177,7 +179,7 @@ function IconBookmark({ saved }: { saved: boolean }) {
   );
 }
 // ── Episode guide ─────────────────────────────────────────────────────
-function EpisodeGuide({ tvId, progress, details, watching, onSeriesFinished, onSeasonChange, scrollRef }: { tvId: number; progress: any; details: any; watching: any; onSeriesFinished?: () => Promise<{ ok: boolean; error?: string }>; onSeasonChange?: (season: number) => void; scrollRef?: RefObject<ScrollView | null> }) {
+function EpisodeGuide({ tvId, progress, details, watching, onSeriesFinished, onSeasonChange, scrollRef }: { tvId: number; progress: any; details: any; watching: any; onSeriesFinished?: () => Promise<{ ok: boolean; error?: string }>; onSeasonChange?: (season: number) => void; scrollRef?: RefObject<ScrollViewInstance | null> }) {
   const { colors } = useTheme();
   // screenReadOnly: their free plan keeps Books, Games or Anime, so a tick (a write
   // either way, even un-ticking) would be refused. The guide stays to read.
@@ -228,7 +230,7 @@ function EpisodeGuide({ tvId, progress, details, watching, onSeriesFinished, onS
   // rating already work.
   const [episodeQuery, setEpisodeQuery] = useState('');
   const [foundEp, setFoundEp] = useState<{ season: number; episode: number } | null>(null);
-  const rowRefs = useRef(new Map<number, View>());
+  const rowRefs = useRef(new Map<number, ViewInstance>());
   const search = useEpisodeSearch({
     tvId,
     seasonNumbers: seasons.map((s: { season_number?: number }) => Number(s.season_number)),
@@ -936,7 +938,7 @@ export default function MediaPanel({ itemId, itemType, onClose }: MediaPanelProp
   }
 
   const [slideY] = useState(() => new Animated.Value(PANEL_H));
-  const scrollRef = useRef<ScrollView>(null);
+  const scrollRef = useRef<ScrollViewInstance>(null);
 
   const isMovie    = itemType === 'movie';
   const inList     = watchlist.isInList(itemId, { media_type: itemType, title: details?.title || details?.name });

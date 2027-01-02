@@ -21,7 +21,7 @@
  * elsewhere the pick shows with no saves, so there is never a dead button.
  */
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { AccessibilityInfo, Animated, Pressable, ScrollView, StyleSheet, Text, TouchableOpacity, View, useWindowDimensions } from 'react-native';
+import { AccessibilityInfo, Animated, Pressable, ScrollView, StyleSheet, Text, TouchableOpacity, View, useWindowDimensions, type ViewInstance } from 'react-native';
 import { useFocusEffect, useRouter, type Href } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRecommendationShelves } from '@plot/core/useHomeShelves.js';
@@ -399,7 +399,7 @@ function FeedTrailer({ videoKeys, primeKey, active, onPlayed }: {
   // The player itself lives above the tabs (TrailerHost.tsx). This is its slot:
   // it tells the player where to sit, what to play and when to show.
   const place = useTrailerSlot();
-  const box = useRef<View>(null);
+  const box = useRef<ViewInstance>(null);
   const [frame, setFrame] = useState<TrailerFrame | null>(null);
   const measure = useCallback(() => {
     box.current?.measureInWindow((x, y, width, height) => {

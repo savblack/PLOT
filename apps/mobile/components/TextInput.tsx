@@ -15,10 +15,10 @@
  * It also matches the keyboard to Plot's theme (see below).
  */
 import { forwardRef } from 'react';
-import { TextInput as RNTextInput, type TextInputProps } from 'react-native';
+import { TextInput as RNTextInput, type TextInputInstance, type TextInputProps } from 'react-native';
 import { useTheme } from '../contexts/ThemeContext';
 
-export const TextInput = forwardRef<RNTextInput, TextInputProps>(function TextInput({ style, ...props }, ref) {
+export const TextInput = forwardRef<TextInputInstance, TextInputProps>(function TextInput({ style, ...props }, ref) {
   // The iOS keyboard follows the system setting, not Plot's own Light/Dark
   // choice, so a light keyboard opened over the dark theme. A caller's own
   // keyboardAppearance still wins.
@@ -27,6 +27,6 @@ export const TextInput = forwardRef<RNTextInput, TextInputProps>(function TextIn
 });
 
 // Lets `useRef<TextInput>(null)` keep working where callers already wrote it.
-export type TextInput = RNTextInput;
+export type TextInput = TextInputInstance;
 
 const BASE = { letterSpacing: 0 } as const;

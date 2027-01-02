@@ -322,7 +322,7 @@ export default function OnboardingPick5() {
           <View style={styles.row}>
             {SKELETON.slice(0, COLUMNS).map(item => <View key={item.id}>{renderTile({ item })}</View>)}
           </View>
-        ) : null}
+        ) : undefined}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       />

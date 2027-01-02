@@ -16,7 +16,7 @@ export async function shareDataExport(payload: unknown, format: ExportFormat) {
   const text = isCsv ? `\ufeff${buildExportCsv(payload)}` : JSON.stringify(payload, null, 2);
   const file = new File(Paths.cache, name);
   file.create({ overwrite: true });
-  file.write(text);
+  await file.write(text);
   const result = Platform.OS === 'ios'
     ? await Share.share({ url: file.uri, title: name })
     : await Share.share({ title: name, message: text });

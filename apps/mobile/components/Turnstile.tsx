@@ -122,7 +122,7 @@ export default function Turnstile({
   baseUrl = 'https://app.theplot.tv',
   start = true,
 }: TurnstileProps) {
-  const ref = useRef<WebView>(null);
+  const ref = useRef<WebView<object>>(null);
   const executeSignalRef = useRef(executeSignal);
   // Whether Cloudflare is currently showing something a visitor could see or
   // tap — drives pointerEvents below so the (normally invisible) widget never
@@ -156,7 +156,7 @@ export default function Turnstile({
 
   return (
     <View style={styles.wrap} pointerEvents={visible ? 'auto' : 'none'}>
-      <WebView
+      <WebView<object>
         ref={ref}
         source={{ html: html(siteKey), baseUrl }}
         onLoadEnd={() => injectExecute(executeSignalRef.current)}

@@ -16,9 +16,9 @@ export default defineConfig({
   // Supabase when started through the documented root pnpm command.
   envDir: '../..',
   resolve: {
-    // MANDATORY under pnpm. apps/mobile pins react 19.2.3 exactly (react-native
-    // 0.86.3 requires that patch), so 19.2.3 takes the hoisted root slot and
-    // every 19.3.0 consumer nests its own physical copy instead — apps/web,
+    // MANDATORY under pnpm. apps/mobile pins react 19.3.0 exactly (react-native
+    // 0.88.2 requires that patch), so 19.3.0 takes the hoisted root slot and
+    // every 19.3.1 consumer nests its own physical copy instead — apps/web,
     // packages/core, react-router, react-router-dom and posthog-js each ended
     // up with one. Same version, different paths, so
     // Rollup treats them as distinct modules and the bundle ships several React

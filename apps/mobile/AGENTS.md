@@ -1,7 +1,7 @@
 # Expo HAS CHANGED
 
-Read the exact versioned docs at https://docs.expo.dev/versions/v57.0.0/ before writing any code.
-(`package.json` pins `expo ~57.0.29` and `react-native 0.86.3`. This pointer said
+Read the exact versioned docs at https://docs.expo.dev/versions/v58.0.0/ before writing any code.
+(`package.json` pins `expo ~58.1.5` and `react-native 0.88.2`. This pointer said
 v56 until 2026-09-11, one minor behind what is installed.)
 
 ## Share behavior, not screens

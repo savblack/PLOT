@@ -18,8 +18,8 @@ updates:
     cooldown:
       default-days: 7
 
-    # Expo owns these versions, not Dependabot. Expo SDK 57 pins an exact
-    # react-native (0.86.3) and exact or tilde ranges for the rest, and the
+    # Expo owns these versions, not Dependabot. Expo SDK 58 pins an exact
+    # react-native (0.88.2) and exact or tilde ranges for the rest, and the
     # native build only compiles against that set — apps/mobile's Swift is built
     # against Expo's and React Native's headers, so a mismatch is a build
     # failure, not a runtime warning.

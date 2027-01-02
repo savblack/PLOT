@@ -45,7 +45,7 @@ export function TrailerPlayer({ videoKey, muted = false, onPlaying, onFailed }: 
   if (!isValidVideoKey(videoKey)) return null;
 
   return (
-    <WebView
+    <WebView<object>
       source={{ html: html(videoKey, muted, !!onPlaying), baseUrl: BASE_URL }}
       onMessage={(e: WebViewMessageEvent) => {
         if (e.nativeEvent.data === 'playing') onPlaying?.();
@@ -103,7 +103,7 @@ export function TrailerDeck({ videoKey, primeKey = null, onPlaying, onFailed }: 
   primeKey?: string | null;
   onPlaying: (key: string) => void; onFailed: (key: string) => void;
 }) {
-  const web = useRef<WebView>(null);
+  const web = useRef<WebView<object>>(null);
   const [ready, setReady] = useState(false);
   const key = videoKey && isValidVideoKey(videoKey) ? videoKey : null;
   const prime = !key && primeKey && isValidVideoKey(primeKey) ? primeKey : null;
@@ -112,7 +112,7 @@ export function TrailerDeck({ videoKey, primeKey = null, onPlaying, onFailed }: 
     web.current?.injectJavaScript(key ? `plotLoad('${key}');true;` : prime ? `plotPrime('${prime}');true;` : 'plotStop();true;');
   }, [ready, key, prime]);
   return (
-    <WebView
+    <WebView<object>
       ref={web}
       source={{ html: deckHtml, baseUrl: BASE_URL }}
       onMessage={(e: WebViewMessageEvent) => {

@@ -18,10 +18,7 @@
       "distribution": "internal"
     },
     "production": {
-      "autoIncrement": true,
-      "ios": {
-        "image": "macos-tahoe-26.6-xcode-27.2"
-      }
+      "autoIncrement": true
     }
   },
   "submit": {

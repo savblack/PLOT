@@ -8,7 +8,7 @@ import { File, Paths } from 'expo-file-system';
 export async function shareCalendarFile(ics: string) {
   const file = new File(Paths.cache, 'plot-calendar.ics');
   file.create({ overwrite: true });
-  file.write(ics);
+  await file.write(ics);
   if (Platform.OS === 'ios') {
     await Share.share({ url: file.uri, title: 'plot-calendar.ics' });
     return;

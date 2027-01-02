@@ -41,10 +41,10 @@ not from the symlink layout.
 
 ### `strict-peer-dependencies=false`
 
-`apps/mobile` pins react 19.2.3 (react-native 0.86.3 requires that exact patch)
-while `apps/web` takes `^19.2.8`. Under npm this needed `legacy-peer-deps=true`;
+`apps/mobile` pins react 19.3.0 (react-native 0.88.2 requires that exact patch)
+while `apps/web` takes `^19.3.1`. Under npm this needed `legacy-peer-deps=true`;
 this is the pnpm equivalent. pnpm nests the two correctly — mobile resolves
-19.2.3, web resolves 19.3.0 — rather than forcing one on both.
+19.3.0, web resolves 19.3.1 — rather than forcing one on both.
 
 There is also `link-workspace-packages=true`, because the internal `@plot/*`
 dependencies are declared as `"*"` rather than `"workspace:*"`. npm resolved
