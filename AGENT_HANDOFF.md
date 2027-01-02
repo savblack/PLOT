@@ -1,6 +1,6 @@
 # Handoff: two iPhone faults found in the Expo 58 test pass
 
-Status: active (Claude, bb thread thr_htbged7tdn). Last updated 2027-01-02 02:20 AEDT.
+Status: paused (Claude, bb thread thr_htbged7tdn). Last updated 2027-01-02 17:15 AEDT.
 
 ## In everyday words
 
@@ -34,14 +34,28 @@ asked for the follow-ups on 2027-01-02.
 
 ## Checks
 
-- Passed: mobile `tsc --noEmit`.
-- Pending: `pnpm run check`, `pnpm run test:unit`, and both fixes seen on a
-  simulator (Release build, Staging, test account `plot-test+sdk58a@theplot.tv`).
+- Passed: mobile `tsc --noEmit`, `pnpm run check`, `pnpm run test:unit` (one
+  test needs Postgres shared memory and only passes outside the agent sandbox).
+- Passed: a Release build of this branch for the simulator (Xcode 27.2).
+- **Not done: neither fix has been seen on screen.** The Mac's load average was
+  between 100 and 330 from other work on 2 Jan, a single tap took 20 to 70
+  seconds, and taps and typed characters were dropped. Sign-in got as far as
+  the "Verify you are human" box and no further.
 
 ## Next action
 
-Finish the Release build, confirm both fixes on screen, then open a pull
-request. After that, delete the Staging test account and its rows.
+When the Mac is quiet, install the built app on a new simulator without
+rebuilding (`xcrun simctl install <udid>
+/Volumes/LaCie/Xcode/DerivedData/Plot-bjhjmglgsugqurgtujdyjpfglpio/Build/Products/Release-iphonesimulator/Plot.app`,
+valid while this branch's mobile code is unchanged), sign in as
+`plot-test+sdk58a@theplot.tv` (Staging; reset its password if needed), then:
+
+1. Home: tick a movie in Up next. It should leave the list.
+2. Profile, Insights, Share a card, Share, tap outside the system share sheet.
+   The card sheet should still be there, and Cancel, then the tabs, should work.
+
+Then mark the pull request ready, and delete the test account and that
+DerivedData folder.
 
 ## Approvals
 
