@@ -8,6 +8,7 @@ import { useContinueWatching, useRecommendationShelves } from '@plot/core/useHom
 import { ownedKeys } from '@plot/core/recommendations.js';
 import { pickKind } from '@plot/core/onboardingPick5.js';
 import { logLastEpisodeSeen } from '@plot/core/watchingProgress.js';
+import { markMediaAsWatched } from '@plot/core/mediaStatus.js';
 import { APP_NAV_ITEMS, titleForView } from '@plot/core/navigation.js';
 import {
   countOwnTitles, deriveHomeSetup, homeForYouPicks,
@@ -124,7 +125,16 @@ export default function HomeStageB() {
     setMarkFailed(false);
     const run = async () => {
       if (row.mediaType === 'movie') {
-        return !!(await history.logWatched({ id: row.tmdbId, media_type: 'movie', title: row.title, poster_path: row.posterPath }));
+        // A saved movie also leaves Saved, or it stays in Up next, unticked.
+        return (await markMediaAsWatched({
+          logWatched: () => history.logWatched({ id: row.tmdbId, media_type: 'movie', title: row.title, poster_path: row.posterPath }),
+          clearWatching: () => true,
+          removeFromSaved: () => watchlist.removeFromList(row.tmdbId, { mediaType: 'movie', title: row.title }),
+          rollbackHistory: () => history.removeEntry(row.tmdbId, 'movie'),
+          mediaType: 'movie',
+          isWatching: false,
+          inList: row.source === 'saved',
+        })).ok;
       }
       if (row.source === 'watching') {
         return (await watching.markEpisodeWatched(row.tmdbId, { undo: true }))?.ok !== false;
@@ -145,7 +155,7 @@ export default function HomeStageB() {
     const ok = await run().catch(() => false);
     setMarkBusy(null);
     setMarkFailed(!ok);
-  }, [history, watching]);
+  }, [history, watching, watchlist]);
 
   /* ── Rails and For You ── */
   const owned = useMemo(() => ownedKeys(history.entries, watchlist.items, watching.items), [history.entries, watchlist.items, watching.items]);

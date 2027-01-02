@@ -127,6 +127,12 @@ export default function ShareCardStageB({ cards, preset, profile, source, loadin
     setBusy(null);
   };
 
+  // The tap that closes the system share sheet also lands on this sheet's
+  // backdrop or Cancel. Closing this sheet while the system one is still on top
+  // of it left the app deaf to touch until it was restarted (SUH-719), so the
+  // sheet stays until the share or save has finished.
+  const closeSheet = () => { if (!busy) onClose(); };
+
   const copyLink = async () => {
     setStatus(null);
     const url = shareSheetLink(profile);
@@ -142,7 +148,7 @@ export default function ShareCardStageB({ cards, preset, profile, source, loadin
   };
 
   return (
-    <BottomSheet visible onClose={onClose} title={S.titles[shareSheetTitle(card)]} maxHeight="92%">
+    <BottomSheet visible onClose={closeSheet} title={S.titles[shareSheetTitle(card)]} maxHeight="92%">
       <View style={styles.head}>
         <View style={styles.formats} accessibilityRole="radiogroup" accessibilityLabel={S.formatLabel}>
           {FORMATS.map(option => {
