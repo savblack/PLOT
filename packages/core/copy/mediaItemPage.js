@@ -4,6 +4,7 @@
 // (Book, Audiobook, Game, Anime, Manga) are CATALOG_SEARCH.kind.
 import { MEDIA } from './media.js';
 import { SEARCH_STAGE_B } from './searchStageB.js';
+import { MEDIA_PANEL } from './mediaPanel.js';
 
 export const MEDIA_ITEM = {
   back: 'Back to Library',
@@ -31,9 +32,26 @@ export const MEDIA_ITEM = {
   minutes: (count) => `${count} min`,
 
   aboutHeading: 'About',
+  // The labels in the Details table ("Mobile / Title / Book" and "Audiobook"
+  // in the Plot design system file). Its heading is TITLE_STAGE_B.details, the
+  // same table a movie has. A fact the catalog does not have gets no row.
+  // "Format" and "Length" are also words in tonightPicker.js and smartLists.js,
+  // where they name a filter, and "Episodes" in titleStageB.js heads the
+  // episode list (that module imports this one): different things, so not shared.
+  details: {
+    author: 'Author', narrator: 'Narrator', length: 'Length', pages: 'Pages', published: 'Published',
+    developer: 'Developer', platforms: 'Platforms', released: MEDIA.released, studio: 'Studio', format: 'Format',
+    episodes: 'Episodes', volumes: 'Volumes', chapters: 'Chapters',
+  },
   detailsPending: 'More details are on the way. Check back soon.',
   noDescription: 'No description yet.',
 
+  // The second of the two buttons on an item not in the Library yet: it saves
+  // the item as started. The first is the kind's planned word from statusLabel
+  // ("Want to read"). Plot keeps track; it does not open a reader or a player.
+  start: {
+    book: "I'm reading", audiobook: "I'm listening", game: "I'm playing", anime: MEDIA_PANEL.foot.imWatching, manga: "I'm reading",
+  },
   // Picking a status is the save, so the heading says so until one is picked.
   saveHeading: 'Save to your Library as',
   statusHeading: 'Your status',

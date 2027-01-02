@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { ALSO_AS_SHORT, alsoAsFolds, alsoAsInCatalog, alsoAsLabel, alsoAsShown, descriptionText, formatLength, itemFacts, itemNoteState, parseProgress, ratingFromTen, ratingToTen } from '../../mediaItemPage.js';
+import { ALSO_AS_SHORT, alsoAsFolds, alsoAsInCatalog, alsoAsLabel, alsoAsShown, descriptionText, formatLength, itemDetails, itemFacts, itemHeroLine, itemNoteState, parseProgress, ratingFromTen, ratingToTen } from '../../mediaItemPage.js';
 import { mediaItemPath } from '../../navigation.js';
 
 // Inline rows stand in for catalog items; nothing here names a real title.
@@ -205,4 +205,35 @@ test('a long Also as list shows its first few links until See all is opened', ()
   assert.deepEqual(alsoAsShown(long, false), long.slice(0, ALSO_AS_SHORT));
   assert.equal(alsoAsShown(long, true), long);
   assert.equal(alsoAsFolds(undefined), false);
+});
+
+test('the line on the artwork names who made it plainly, then the year and the facts', () => {
+  assert.equal(itemHeroLine({
+    kind: 'audiobook', year: 2020, creators: [{ name: 'Author One', role: 'author' }],
+    media_audiobook: [{ narrators: ['Reader One'], length_min: 970 }],
+  }), 'Author One · 2020 · 16 h 10 min');
+  assert.equal(itemHeroLine({ kind: 'book', year: 2021, creators: [{ name: 'Author One', role: 'author' }], media_book: { page_count: 476 } }), 'Author One · 2021 · 476 pages');
+  // Nothing known leaves nothing, not separators.
+  assert.equal(itemHeroLine({ kind: 'book', creators: [] }), '');
+  assert.equal(itemHeroLine({ kind: 'game', year: 2017, media_game: { developers: ['Studio One'] } }), 'Studio One · 2017');
+});
+
+test('the Details table lists what the catalog knows, in the design order, and leaves out what it does not', () => {
+  assert.deepEqual(itemDetails({
+    kind: 'audiobook', year: 2020, creators: [{ name: 'Author One', role: 'author' }],
+    media_audiobook: [{ narrators: ['Reader One', 'Reader Two'], length_min: 970 }],
+  }), [
+    { label: 'Author', value: 'Author One' }, { label: 'Narrator', value: 'Reader One, Reader Two' },
+    { label: 'Length', value: '16 h 10 min' }, { label: 'Published', value: '2020' },
+  ]);
+  assert.deepEqual(itemDetails({ kind: 'book', year: 2021, creators: [{ name: 'Author One', role: 'author' }], media_book: { page_count: 476 } }), [
+    { label: 'Author', value: 'Author One' }, { label: 'Pages', value: '476' }, { label: 'Published', value: '2021' },
+  ]);
+  // A book the catalog knows only by name and author: one row.
+  assert.deepEqual(itemDetails({ kind: 'book', year: null, creators: [{ name: 'Author One', role: 'author' }], media_book: null }), [{ label: 'Author', value: 'Author One' }]);
+  assert.deepEqual(itemDetails({ kind: 'book', creators: [] }), []);
+  assert.deepEqual(itemDetails({ kind: 'manga', year: 1999, creators: [{ name: 'Author One', role: 'author' }], media_manga: { format: 'MANGA', volumes: 12, chapters: 0 } }), [
+    { label: 'Author', value: 'Author One' }, { label: 'Format', value: 'Manga' }, { label: 'Volumes', value: '12' }, { label: 'Published', value: '1999' },
+  ]);
+  assert.deepEqual(itemDetails({ kind: 'podcast' }), []);
 });

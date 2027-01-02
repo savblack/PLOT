@@ -137,6 +137,65 @@ export function itemFacts(item) {
   return { kindLabel: CATALOG_SEARCH.kind[kind] || '', year, credits, facts, genres };
 }
 
+/** Who made it, as plain names: a book's or manga's authors, a game's developers, an anime's studios. */
+function makersOf(item) {
+  const creators = Array.isArray(item?.creators) ? item.creators : [];
+  const byRole = (role) => names(creators.filter((c) => c?.role === role).map((c) => c?.name));
+  if (item?.kind === 'game') {
+    const developers = names(one(item.media_game).developers);
+    return developers.length ? developers : byRole('developer');
+  }
+  if (item?.kind === 'anime') {
+    const studios = names(one(item.media_anime).studios);
+    return studios.length ? studios : byRole('studio');
+  }
+  return byRole('author');
+}
+
+/**
+ * The one line under the title where the page sets it on the artwork: who
+ * made it, the year, then the same facts as itemFacts ("Andy Weir · 2021 ·
+ * 16 h 10 min"). The names stand alone here, with no "By": the Details table
+ * below says who is the author and who the narrator.
+ * @param {any} item
+ * @returns {string}
+ */
+export function itemHeroLine(item) {
+  const { year, facts } = itemFacts(item);
+  return [few(makersOf(item)), year, ...facts].filter(Boolean).join(' · ');
+}
+
+/**
+ * The rows of the Details table, in the order the design lists them. A fact
+ * the catalog does not have gets no row, so the list may be empty.
+ * @param {any} item
+ * @returns {{ label: string, value: string }[]}
+ */
+export function itemDetails(item) {
+  const kind = item?.kind;
+  const label = MEDIA_ITEM.details;
+  const count = (value) => { const n = Math.round(positive(value)); return n ? String(n) : ''; };
+  const year = Number.isInteger(item?.year) && item.year > 0 ? String(item.year) : '';
+  const makers = few(makersOf(item));
+  /** @type {[string, string][]} */
+  let rows = [];
+  if (kind === 'book') {
+    rows = [[label.author, makers], [label.pages, count(one(item.media_book).page_count)], [label.published, year]];
+  } else if (kind === 'audiobook') {
+    const audio = one(item.media_audiobook);
+    rows = [[label.author, makers], [label.narrator, few(names(audio.narrators))], [label.length, formatLength(audio.length_min)], [label.published, year]];
+  } else if (kind === 'game') {
+    rows = [[label.developer, makers], [label.platforms, names(one(item.media_game).platforms).slice(0, 4).join(', ')], [label.released, year]];
+  } else if (kind === 'anime') {
+    const anime = one(item.media_anime);
+    rows = [[label.studio, makers], [label.format, formatLabel(anime.format)], [label.episodes, count(anime.episodes)], [label.released, year]];
+  } else if (kind === 'manga') {
+    const manga = one(item.media_manga);
+    rows = [[label.author, makers], [label.format, formatLabel(manga.format)], [label.volumes, count(manga.volumes)], [label.chapters, count(manga.chapters)], [label.published, year]];
+  }
+  return rows.filter(([, value]) => value).map(([name, value]) => ({ label: name, value }));
+}
+
 /**
  * What the person typed into the progress box, as the number to store.
  * `null` clears it (an empty box). `undefined` means it cannot be saved: not

@@ -39,7 +39,18 @@ const HIT = { top: 8, bottom: 8, left: 8, right: 8 };
 export type Styles = ReturnType<typeof makeTitleStyles>;
 type Common = { styles: Styles; colors: Palette };
 
-export type HeroTitle = { name: string; kind: TitleKind; facts: string; backdrop: string | null };
+export type HeroTitle = {
+  name: string; facts: string; backdrop: string | null;
+  /** A movie's, show's or anime's kind. A book, audiobook, game or manga page passes `kindLabel` instead. */
+  kind?: TitleKind;
+  kindLabel?: string;
+  /**
+   * Softens the artwork. For a book's or a game's cover, which is upright: cut to
+   * this wide frame it would show a sharp strip of its middle, lettering and all,
+   * under the title. Blurred, it is the cover's colours, as a backdrop is.
+   */
+  blurRadius?: number;
+};
 
 export function Hero({ title, topInset = 0, onBack, onShare, onMore, favorite = null, styles, colors }: Common & {
   title: HeroTitle | null; onBack: () => void; onShare: (() => void) | null; onMore: (() => void) | null;
@@ -63,6 +74,7 @@ export function Hero({ title, topInset = 0, onBack, onShare, onMore, favorite = 
             source={{ uri: title.backdrop }}
             style={topInset > 0 ? [styles.heroArt, { top: topInset }] : StyleSheet.absoluteFill}
             resizeMode="cover"
+            blurRadius={title.blurRadius}
           />
         </>
       ) : null}
@@ -100,7 +112,7 @@ export function Hero({ title, topInset = 0, onBack, onShare, onMore, favorite = 
         <View style={styles.heroText}>
           <Text style={styles.title} accessibilityRole="header" maxFontSizeMultiplier={DISPLAY_MAX_FONT_SCALE}>{title.name}</Text>
           {/* No kind chip over the artwork (Savannah, 27 Dec 2026): the kind leads the facts line. */}
-          <Text style={styles.facts}>{[KIND_NAMES[title.kind], title.facts].filter(Boolean).join(' · ')}</Text>
+          <Text style={styles.facts}>{[title.kindLabel ?? (title.kind ? KIND_NAMES[title.kind] : ''), title.facts].filter(Boolean).join(' · ')}</Text>
         </View>
       ) : null}
     </View>
@@ -377,14 +389,18 @@ export function CastRow({ cast, styles, people }: { cast: TitleCastMember[]; sty
   );
 }
 
-export function DetailsTable({ rows, styles, people = null }: { rows: TitleDetailRow[]; styles: Styles; people?: DetailPeopleActions | null }) {
+/** A row whose label the caller already has in words (a book's Author, an audiobook's Narrator). */
+export type NamedDetailRow = { key: string; label: string; value: string; people?: undefined };
+const detailLabel = (row: TitleDetailRow | NamedDetailRow) => ('label' in row ? row.label : DETAIL_LABELS[row.key]);
+
+export function DetailsTable({ rows, styles, people = null }: { rows: Array<TitleDetailRow | NamedDetailRow>; styles: Styles; people?: DetailPeopleActions | null }) {
   return (
     <View style={styles.section}>
       <Text style={styles.h2} accessibilityRole="header">{T.details}</Text>
       <View>
         {rows.map(row => (row.people?.length && people ? (
           <View key={row.key} style={styles.tableRow}>
-            <Text style={styles.tableLabel}>{DETAIL_LABELS[row.key]}</Text>
+            <Text style={styles.tableLabel}>{detailLabel(row)}</Text>
             <View style={styles.tablePeople}>
               {row.people.map(person => (
                 <View key={person.id} style={styles.tablePerson}>
@@ -404,7 +420,7 @@ export function DetailsTable({ rows, styles, people = null }: { rows: TitleDetai
           </View>
         ) : (
           <View key={row.key} style={styles.tableRow} accessible>
-            <Text style={styles.tableLabel}>{DETAIL_LABELS[row.key]}</Text>
+            <Text style={styles.tableLabel}>{detailLabel(row)}</Text>
             <Text style={styles.tableValue}>{row.value}</Text>
           </View>
         )))}
